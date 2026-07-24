@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The timezone bug that quietly ruins session studies — SMC Replay</title>
+<meta name="description" content="A vendor labelled its timestamps EST when they were really US Eastern with daylight saving, shifting every killzone by an hour for eight months a year." />
+<link rel="canonical" href="https://smcreplay.app/blog/timezone-trap/" />
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../../assets/css/fonts.css" />
+<link rel="stylesheet" href="../../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../../app/">Replay</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../../blog/" aria-current="page">Notes</a>
+      <a href="../../about/">About</a>
+      <a href="../../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">24 July 2026 · Data</p>
+      <h1>The timezone bug that quietly ruins session studies</h1>
+      <p class="lede">It did not crash anything. It just made every result slightly worse, which is far more dangerous.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>This is the bug that cost the most time for the least interesting reason, and it is
+        common enough that it is worth writing down.</p>
+        
+        <h2>The setup</h2>
+        <p>Session-based trading methods care enormously about time of day. The London killzone,
+        the New York killzone and the various sub-windows inside them are all defined in New York
+        wall-clock time. A study that tests them has to map every bar to the right session, and
+        that mapping is the entire foundation everything else is built on.</p>
+        
+        <h2>The bug</h2>
+        <p>The historical data came from a vendor whose files describe their timestamps as
+        <strong>EST</strong>. Eastern Standard Time is UTC−5, fixed, all year round. So the obvious
+        thing to do — and the thing that was done — is to add five hours and move on.</p>
+        <p>Except the timestamps were not EST. They were <em>US Eastern</em>: UTC−5 in winter and
+        UTC−4 during daylight saving. The label was wrong, or at best a colloquialism.</p>
+        <p>The result is that for roughly eight months of every year, every bar was assigned to a
+        session one hour off. A killzone defined as 02:00–05:00 was actually reading 03:00–06:00 of
+        market time. The London open — the single most important hour in the entire method — was
+        partly outside the window it was supposed to define.</p>
+        
+        <h2>Why nothing looked broken</h2>
+        <p>This is the genuinely dangerous part. An hour's shift does not produce empty results, or
+        a crash, or an obviously silly equity curve. It produces <em>slightly worse</em> results
+        that are entirely plausible. You conclude the edge is weak and start tuning other
+        parameters to compensate — which is to say, you start fitting noise to correct for a bug.</p>
+        <p>There were no failing tests, because the tests asserted that the session tagger did what
+        the session tagger did. The error was one level up, in what the data meant.</p>
+        
+        <h2>The fix, and the discipline that came out of it</h2>
+        <p>Two things changed. First, all timestamps are stored as UTC and converted to
+        <code>America/New_York</code> through a real timezone database at the point of use, so
+        daylight saving is resolved per bar rather than assumed.</p>
+        <pre><code>et = timestamp.tz_convert("America/New_York")
+        in_london = et.weekday() &lt; 5 and time(2, 0) &lt;= et.time() &lt; time(5, 0)</code></pre>
+        <p>Second, the session windows live in exactly one module, and nothing downstream is allowed
+        to restate them. Every place that needs to know whether a bar is in a killzone asks that
+        module. The same definitions are used by this replay tool, and the data build cross-checks
+        its own vectorised implementation against the canonical one bar-for-bar before shipping.</p>
+        
+        <h2>The general lesson</h2>
+        <p>A timezone label in a data file is a claim, not a fact, and it is a claim that is wrong
+        often enough to be worth verifying. The cheap check is to find a known daylight-saving
+        transition date in your data and confirm the bar timestamps move by an hour relative to the
+        session you expect. If they do not, your vendor's "EST" is really Eastern.</p>
+        <p>More broadly: bugs that make results <em>impossible</em> get found in an afternoon. Bugs
+        that make results merely <em>disappointing</em> can survive for months, because
+        disappointment is what a researcher expects to see.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../../app/">Replay workspace</a></li>
+          <li><a href="../../docs/">Documentation</a></li>
+          <li><a href="../../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../../about/">About</a></li>
+          <li><a href="../../blog/">Research notes</a></li>
+          <li><a href="../../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../../terms/">Terms of use</a></li>
+          <li><a href="../../privacy/">Privacy</a></li>
+          <li><a href="../../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

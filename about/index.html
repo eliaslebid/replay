@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>About — SMC Replay</title>
+<meta name="description" content="What SMC Replay is, where it came from, and who maintains it." />
+<link rel="canonical" href="https://smcreplay.app/about/" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../app/">Replay</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/">Notes</a>
+      <a href="../about/" aria-current="page">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">About</p>
+      <h1>An honest instrument, not a strategy.</h1>
+      <p class="lede">SMC Replay is a free bar-replay tool for discretionary FX traders, built out of a research project that spends most of its time disproving things.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>SMC Replay is a free, browser-based bar-replay tool for discretionary FX traders. It
+        exists because the author needed one and could not find a version that was honest about
+        costs.</p>
+        
+        <h2>Where it came from</h2>
+        <p>The tool grew out of a private research project: an attempt to take a discretionary
+        trading method — Smart Money Concepts, as taught in the ICT tradition — and find out
+        whether any of it actually survives measurement. That project has a backtesting engine, a
+        pattern-detection library, and a validation battery that tries very hard to prove its own
+        results wrong.</p>
+        <p>Manual replay turned out to be the missing half. A statistical engine can tell you
+        whether a rule has an edge across ten thousand bars; it cannot tell you whether
+        <em>you</em> can see the setup in real time, under uncertainty, without the answer already
+        on screen. That needs a chart that refuses to show you the future, and the same cost
+        assumptions applied to both.</p>
+        
+        <h2>What it is not</h2>
+        <p>It is not a broker, a signal service, a course, or a strategy. No orders are placed
+        anywhere, no money changes hands, and nothing on this site is a recommendation to trade.
+        It is a practice instrument, in the sense that a metronome is a practice instrument.</p>
+        
+        <h2>How it is built</h2>
+        <p>Everything is static. The bars are pre-built JSON files, the charting is
+        <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> under Apache-2.0, and
+        the trade pricing runs in your browser. There is no backend, which is why there is no
+        account and no subscription — there is nothing to pay for.</p>
+        <p>Historical data comes from Dukascopy Bank SA's publicly available feed, downloaded as
+        one-minute candles and aggregated to five minutes. The build steps, coverage and known
+        gaps are all written down in <a href="../docs/#data">the documentation</a>.</p>
+        
+        <h2>Who maintains it</h2>
+        <p>SMC Replay is built and maintained by Illia Lebid, an independent trader and software
+        engineer. It is a solo project, funded by nobody, with no commercial relationship to any
+        broker, prop firm or data vendor.</p>
+        <p>Bug reports, data problems and disagreements about the fill model are all welcome:
+        <a href="../contact/">get in touch</a>.</p>
+        
+        <h2>Editorial position</h2>
+        <p>The research notes on this site report negative results as readily as positive ones,
+        because most honest results in this field are negative. If a strategy is described here as
+        unproven, that is not modesty — it means it failed its own tests. A tool that helps you
+        practise is worth building; a claim that a method prints money is not one this project
+        will make.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy — SMC Replay</title>
+<meta name="description" content="SMC Replay collects nothing: no accounts, no analytics, no cookies, no third-party requests." />
+<link rel="canonical" href="https://smcreplay.app/privacy/" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../app/">Replay</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/">Notes</a>
+      <a href="../about/">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">Privacy</p>
+      <h1>We collect nothing.</h1>
+      <p class="lede">There is no server, no account and no analytics. Your journal never leaves your browser.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p class="fine">Last updated 24 July 2026.</p>
+        
+        <p>The short version: this site does not collect anything about you, because it has no
+        server to collect it with.</p>
+        
+        <h2>No accounts, no tracking</h2>
+        <ul>
+          <li>There is no sign-up, no login and no user profile.</li>
+          <li>There are no analytics of any kind — no page-view counters, no heat maps, no session
+              recording.</li>
+          <li>There are no advertising or tracking cookies. The site sets no cookies at all.</li>
+          <li>There are no third-party requests. Fonts, stylesheets, scripts and market data are all
+              served from this domain, so no external company sees that you visited.</li>
+        </ul>
+        
+        <h2>What is stored on your device</h2>
+        <p>The replay workspace uses your browser's <strong>local storage</strong> — not cookies —
+        for two things:</p>
+        <table>
+          <thead><tr><th>Key</th><th>Contents</th></tr></thead>
+          <tbody>
+            <tr><td><code>smcreplay.journal.v1</code></td><td>Your logged practice trades</td></tr>
+            <tr><td><code>smcreplay.session.v1</code></td><td>The instrument, timeframe, date and bar you were last on</td></tr>
+          </tbody>
+        </table>
+        <p>This data never leaves your machine. It is not transmitted anywhere, because there is
+        nowhere for it to be transmitted to. You can delete it at any time with the
+        <strong>Reset</strong> button in the journal panel, or by clearing site data in your
+        browser.</p>
+        
+        <h2>Hosting</h2>
+        <p>The site is served as static files by GitHub Pages. Like any web host, GitHub processes
+        technical request information such as IP addresses in order to deliver the page and protect
+        the service. That processing is GitHub's, governed by the
+        <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub
+        Privacy Statement</a>, and this project has no access to those logs and does not receive
+        any report derived from them.</p>
+        
+        <h2>Email</h2>
+        <p>If you email us, we hold that email in order to reply to it. We do not add you to any
+        list and there is no newsletter.</p>
+        
+        <h2>Children</h2>
+        <p>This site is not directed at children and is not appropriate for them, given its
+        subject.</p>
+        
+        <h2>Changes</h2>
+        <p>If this notice changes, the date at the top changes with it. Since there is no mailing
+        list, there is no way to notify you — checking this page is the only mechanism.</p>
+        
+        <h2>Contact</h2>
+        <p>Questions about privacy: <a href="mailto:hello@smcreplay.app">hello@smcreplay.app</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

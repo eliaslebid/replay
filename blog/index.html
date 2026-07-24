@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Research notes — SMC Replay</title>
+<meta name="description" content="Notes from the research project behind SMC Replay: method, data traps and negative results." />
+<link rel="canonical" href="https://smcreplay.app/blog/" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../app/">Replay</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/" aria-current="page">Notes</a>
+      <a href="../about/">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">Research notes</p>
+      <h1>Notes, mostly about things that failed.</h1>
+      <p class="lede">Working notes from the project this tool grew out of.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>Notes from the research project this tool grew out of. Most of them are about things
+        that did not work, because that is what most careful measurement produces.</p>
+        
+        <ul class="post-list">
+          <li class="post-item">
+            <p class="post-meta">24 July 2026 · Data</p>
+            <h3><a href="timezone-trap/">The timezone bug that quietly ruins session studies</a></h3>
+            <p>A vendor labelled its timestamps "EST". They were not EST — they were US Eastern
+               <em>with</em> daylight saving. Every killzone in the study was an hour out for eight
+               months of the year, and nothing looked broken.</p>
+          </li>
+          <li class="post-item">
+            <p class="post-meta">24 July 2026 · Method</p>
+            <h3><a href="placebo/">Every backtest needs a placebo</a></h3>
+            <p>If your strategy makes money and a deliberately meaningless version of it makes the
+               same money, you have measured the market, not your idea. How the validation battery
+               is built, and what it keeps killing.</p>
+          </li>
+          <li class="post-item">
+            <p class="post-meta">24 July 2026 · Results</p>
+            <h3><a href="exits-dont-transfer/">Exits do not transfer between trade types</a></h3>
+            <p>A structural exit rule that helped a continuation model actively damaged a reversal
+               model built on the same data. A negative result worth keeping.</p>
+          </li>
+          <li class="post-item">
+            <p class="post-meta">24 July 2026 · Method</p>
+            <h3><a href="honest-fills/">Pricing a practice trade honestly</a></h3>
+            <p>Why this tool books the stop when a bar touches both levels, and what that one
+               decision does to a backtested edge.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

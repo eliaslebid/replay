@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pricing a practice trade honestly — SMC Replay</title>
+<meta name="description" content="Why the replay books the stop when a bar spans both levels, and what that decision does to a measured edge." />
+<link rel="canonical" href="https://smcreplay.app/blog/honest-fills/" />
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../../assets/css/fonts.css" />
+<link rel="stylesheet" href="../../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../../app/">Replay</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../../blog/" aria-current="page">Notes</a>
+      <a href="../../about/">About</a>
+      <a href="../../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">24 July 2026 · Method</p>
+      <h1>Pricing a practice trade honestly</h1>
+      <p class="lede">Ambiguous bars are not rare and not randomly distributed. How you resolve them decides whether your edge is real.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>Every replay tool has to decide what happens when a bar touches both your stop and your
+        target. This one always books the stop, and that single decision matters more than
+        everything else in the fill model combined.</p>
+        
+        <h2>The ambiguity</h2>
+        <p>A five-minute candle is a summary. It records that price reached a high, reached a low,
+        opened here and closed there — but not the order in which the high and low happened. If
+        your stop sits below the bar's low and your target above its high, the bar alone cannot
+        tell you which you hit first.</p>
+        <p>On tick data the question is answerable. On OHLC bars it is not, so every backtest and
+        every replay tool has to pick an assumption.</p>
+        
+        <h2>Why the choice is not neutral</h2>
+        <p>It is tempting to treat this as a rare edge case. It is not, and it is not randomly
+        distributed either. Bars that span both levels are large bars, and large bars cluster
+        exactly where you are most likely to be in a trade: news, session opens, the volatile
+        expansion after a liquidity sweep.</p>
+        <p>So resolving ties in favour of the target does not add a small random bonus. It
+        systematically pays you on the trades where a real fill would most likely have stopped you
+        out first, and it does so precisely in the conditions your strategy is designed to trade.
+        It is one of the most reliable ways to manufacture a backtested edge that vanishes with
+        real money.</p>
+        
+        <h2>What this tool charges</h2>
+        <pre><code>spread   1.0 pip  inside a killzone
+                 2.5 pips outside one
+        stop     + 0.5 pip additional slippage
+        tie      stop books first</code></pre>
+        <p>Half the spread is applied against you on every exit; stops give up a further half pip on
+        top of that. In practice a nominal 2R winner books around 1.9R, and a nominal 1R loser
+        books around 1.08R. Roughly a tenth of an R disappears on every trade, in both directions.</p>
+        
+        <h2>What that does to an edge</h2>
+        <p>Consider a strategy winning 40% of the time at a nominal 2R. On paper that is
+        0.4 × 2 − 0.6 × 1 = +0.2R per trade, a decent edge. Apply the costs above and the same
+        strategy books 0.4 × 1.9 − 0.6 × 1.08 = +0.11R. Not dead, but almost half the edge was
+        never real.</p>
+        <p>Now run a strategy that only clears the bar because ambiguous bars were resolved
+        generously, and the same arithmetic takes it below zero. That is the strategy this tool is
+        designed to catch before it catches you.</p>
+        
+        <h2>Where it is still optimistic</h2>
+        <p>Honesty about pessimism cuts both ways. The model does not charge spread on entry, does
+        not model swap or commission, and uses fixed spread constants where a real broker widens
+        around news. A multi-day hold is flattered. These are documented in the
+        <a href="../../docs/#limits">limitations section</a> rather than buried, because the point
+        of the exercise is to know which direction you are being lied to in.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../../app/">Replay workspace</a></li>
+          <li><a href="../../docs/">Documentation</a></li>
+          <li><a href="../../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../../about/">About</a></li>
+          <li><a href="../../blog/">Research notes</a></li>
+          <li><a href="../../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../../terms/">Terms of use</a></li>
+          <li><a href="../../privacy/">Privacy</a></li>
+          <li><a href="../../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

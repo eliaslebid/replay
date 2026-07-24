@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Replay workspace — SMC Replay</title>
+<meta name="description" content="Bar-by-bar FX replay across six instruments and five timeframes. Place practice trades with honest, spread-and-slippage-inclusive fills." />
+<meta name="robots" content="index, follow" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/app.css" />
+</head>
+<body>
+<a class="skip" href="#chart">Skip to chart</a>
+
+<h1 class="visually-hidden">SMC Replay — replay workspace</h1>
+
+<header class="appbar">
+  <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
+
+  <div class="bar-group">
+    <label for="symbol">Symbol</label>
+    <select id="symbol" aria-label="Instrument"></select>
+
+    <label for="tf">TF</label>
+    <select id="tf" aria-label="Chart timeframe"></select>
+
+    <label for="start">From</label>
+    <input type="date" id="start" aria-label="Session start date" />
+
+    <button id="load" class="btn-amber">Load</button>
+    <button id="random" class="btn-ghost" title="Jump to a random date (R)">Random</button>
+  </div>
+
+  <div class="bar-group right">
+    <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
+    <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
+    <button id="play" class="btn-go" disabled title="Play/pause (Space)">Auto</button>
+    <label for="speed" class="visually-hidden">Playback speed</label>
+    <select id="speed" aria-label="Playback speed">
+      <option value="700">0.5×</option>
+      <option value="350" selected>1×</option>
+      <option value="150">2×</option>
+      <option value="60">5×</option>
+    </select>
+  </div>
+
+  <p class="clock" id="clock" role="status" aria-live="polite">Loading instruments…</p>
+</header>
+
+<main class="appmain">
+  <div class="chartwrap">
+    <div class="rail" role="toolbar" aria-label="Drawing tools">
+      <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor">✛</button>
+      <hr />
+      <button data-tool="segment" aria-pressed="false" title="Trend line" aria-label="Trend line">╱</button>
+      <button data-tool="rayLine" aria-pressed="false" title="Ray" aria-label="Ray">↗</button>
+      <button data-tool="horizontalStraightLine" aria-pressed="false" title="Horizontal line" aria-label="Horizontal line">―</button>
+      <button data-tool="fvgBox" aria-pressed="false" title="Zone / fair value gap box" aria-label="Zone or fair value gap box">▭</button>
+      <button data-tool="fibonacciLine" aria-pressed="false" title="Fibonacci retracement" aria-label="Fibonacci retracement">𝑓</button>
+      <hr />
+      <button id="clearDrawings" title="Remove all drawings" aria-label="Remove all drawings">🗑</button>
+    </div>
+    <div id="chart" tabindex="-1"></div>
+    <div class="veil" id="veil">loading…</div>
+  </div>
+
+  <aside class="panel" aria-label="Trading panel">
+    <section class="box">
+      <h2>New trade</h2>
+      <div class="seg" id="dirseg" role="group" aria-label="Trade direction">
+        <button data-dir="long" aria-pressed="true">Long</button>
+        <button data-dir="short" aria-pressed="false">Short</button>
+      </div>
+      <div class="fields">
+        <div class="field"><label for="entry">Entry</label><input id="entry" inputmode="decimal" /></div>
+        <div class="field"><label for="sl">Stop</label><input id="sl" inputmode="decimal" /></div>
+        <div class="field"><label for="tp">Target</label><input id="tp" inputmode="decimal" /></div>
+        <div class="field"><label for="risk">Risk %</label><input id="risk" inputmode="decimal" value="1" /></div>
+      </div>
+      <p class="readout" id="sizing" aria-live="polite"></p>
+      <div class="actions">
+        <button id="enter" class="btn-amber" disabled>Enter at bar</button>
+        <button id="cancel" disabled>Clear</button>
+      </div>
+      <p class="hint">
+        <kbd>N</kbd> next bar · <kbd>Space</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
+        Stop and target lines are draggable. The default stop is sized from recent range, with a 2R target.
+      </p>
+    </section>
+
+    <section class="box">
+      <h2>Open position</h2>
+      <p class="readout" id="posinfo" aria-live="polite">No open trade.</p>
+      <div class="actions">
+        <button id="log" class="btn-amber" disabled>Log trade</button>
+      </div>
+      <p class="hint" id="logmsg"></p>
+    </section>
+
+    <section class="box">
+      <h2>Journal <button id="reset" class="btn-ghost" style="font-size:.6rem;padding:2px 6px">Reset</button></h2>
+      <dl class="statgrid" id="stats"></dl>
+      <table>
+        <caption class="visually-hidden">Logged practice trades</caption>
+        <thead>
+          <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">Exit</th></tr>
+        </thead>
+        <tbody id="tradelog"></tbody>
+      </table>
+      <p class="empty" id="logempty">No trades logged yet.</p>
+      <div class="actions">
+        <button id="export">Export CSV</button>
+        <button id="share">Copy link</button>
+      </div>
+    </section>
+
+    <p class="hint">
+      Educational practice only — not financial advice, and not a broker.
+      <a href="../docs/">How fills are priced</a> · <a href="../">About the project</a>
+    </p>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="../assets/js/klinecharts.min.js"></script>
+<script src="../assets/js/data.js"></script>
+<script src="../assets/js/app.js"></script>
+</body>
+</html>

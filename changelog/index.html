@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Changelog — SMC Replay</title>
+<meta name="description" content="Release history for SMC Replay." />
+<link rel="canonical" href="https://smcreplay.app/changelog/" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../app/">Replay</a>
+      <a href="../docs/">Docs</a>
+      <a href="../blog/">Notes</a>
+      <a href="../about/">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">Changelog</p>
+      <h1>What changed, and when.</h1>
+      <p class="lede">Dated releases, including the bugs worth admitting to.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <h2>0.2.0 — 24 July 2026</h2>
+        <p>A near-total rebuild. The tool went from a single-instrument demo to something worth
+        using regularly.</p>
+        <ul>
+          <li><strong>Six instruments</strong> instead of one: EURUSD, GBPUSD, AUDUSD, USDCAD,
+              USDJPY and gold.</li>
+          <li><strong>6.5 years of history</strong> — 2,918,904 five-minute bars from January 2020
+              to July 2026, up from seven months.</li>
+          <li><strong>Five timeframes</strong> (M5, M15, H1, H4, D1), all folded from the
+              five-minute clock so they cannot contain unseen future.</li>
+          <li><strong>Journal statistics</strong>: win rate, total R, expectancy, profit factor and
+              maximum drawdown, updating as you log.</li>
+          <li><strong>CSV export</strong> of the full journal.</li>
+          <li><strong>Shareable links</strong> carrying instrument, timeframe, date and bar.</li>
+          <li><strong>Session persistence</strong> — the journal and your place in the replay
+              survive a reload.</li>
+          <li><strong>Volatility-scaled default stops</strong>, so the defaults are sensible on gold
+              and yen rather than only on EURUSD.</li>
+          <li><strong>Random date</strong> button, for practice without cherry-picking.</li>
+          <li><strong>Playback speed</strong> control from 0.5× to 5×.</li>
+          <li>Full site: documentation, research notes, and the legal pages a public tool ought to
+              have.</li>
+          <li>Rebuilt for phones and tablets, with keyboard navigation and visible focus states
+              throughout.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>The price axis assumed two decimal places, which padded the scale to ten 0.01 ticks
+              and squashed the candles into roughly five percent of the pane. Precision is now set
+              per instrument.</li>
+          <li>Default stop distances were calibrated for EURUSD and were nonsensical elsewhere.</li>
+        </ul>
+        
+        <h2>0.1.0 — 10 July 2026</h2>
+        <ul>
+          <li>First public release: EURUSD M5, seven months of history, bar replay, drawing tools,
+              a draggable stop and target bracket, and cost-inclusive trade pricing.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

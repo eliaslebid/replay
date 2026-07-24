@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Exits do not transfer between trade types — SMC Replay</title>
+<meta name="description" content="A structural exit that helped a continuation model actively damaged a reversal model on the same data." />
+<link rel="canonical" href="https://smcreplay.app/blog/exits-dont-transfer/" />
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../../assets/css/fonts.css" />
+<link rel="stylesheet" href="../../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../../app/">Replay</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../../blog/" aria-current="page">Notes</a>
+      <a href="../../about/">About</a>
+      <a href="../../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">24 July 2026 · Results</p>
+      <h1>Exits do not transfer between trade types</h1>
+      <p class="lede">Sharing the code was good engineering. Sharing the rule was bad research.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>A short note about a negative result that turned out to be more useful than the positive
+        one it came from.</p>
+        
+        <h2>The setup</h2>
+        <p>Two models, both built on the same instrument and the same five-minute data, but
+        opposite in character:</p>
+        <ul>
+          <li>A <strong>continuation</strong> model, entering in the direction of an established move
+              after a pullback.</li>
+          <li>A <strong>reversal</strong> model, entering against a manufactured move — the classic
+              liquidity sweep that reverses shortly after the session open.</li>
+        </ul>
+        <p>The continuation model had an exit rule that helped it: rather than a fixed target, close
+        the trade when market structure breaks against the position. Intuitively reasonable —
+        you are in a trend-following trade, so leave when the trend stops.</p>
+        
+        <h2>The experiment</h2>
+        <p>The obvious next step was to share the machinery. The order-construction code and the
+        structural exit were refactored so both models could use them, and the reversal model was
+        re-run with the structural exit in place of its fixed target.</p>
+        <p>It got worse. Not marginally — the structural exit actively damaged a model that was
+        otherwise the strongest thing the project had produced.</p>
+        
+        <h2>Why, in hindsight</h2>
+        <p>The two trade types disagree about what a structure break <em>means</em>.</p>
+        <p>In a continuation trade, the structure you are trading with is the thesis. When it
+        breaks, the thesis is dead and leaving is correct.</p>
+        <p>In a reversal trade, you have deliberately entered against the prevailing structure. The
+        prevailing structure breaking is not the failure of your thesis — it is the
+        <em>confirmation</em> of it, arriving slightly later than your entry. An exit that fires on
+        structure breaks will therefore close reversal trades at precisely the moment they start
+        working, and hold them exactly when the reversal has failed and the old structure is
+        reasserting itself.</p>
+        
+        <h2>The generalisation</h2>
+        <p>Exits are not a reusable component. They encode a thesis about why the trade should
+        work, and a thesis that suits one trade type can be exactly inverted for another. The
+        refactor that made the code shareable was fine; the assumption that the <em>rule</em> was
+        shareable was not.</p>
+        <p>This is easy to get wrong because sharing an exit looks like good engineering — less
+        duplication, one place to fix bugs. It is good engineering. It is just bad research, unless
+        you re-validate the shared piece in each context rather than assuming it carries over.</p>
+        
+        <h2>What it cost, and what it saved</h2>
+        <p>One experiment. The saving is larger: the reversal model's exit is now understood to be a
+        first-class part of the model, to be designed for reversals specifically rather than
+        borrowed, and the next thing to build is obvious in a way it was not before.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../../app/">Replay workspace</a></li>
+          <li><a href="../../docs/">Documentation</a></li>
+          <li><a href="../../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../../about/">About</a></li>
+          <li><a href="../../blog/">Research notes</a></li>
+          <li><a href="../../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../../terms/">Terms of use</a></li>
+          <li><a href="../../privacy/">Privacy</a></li>
+          <li><a href="../../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="SMC Replay">
+  <rect width="32" height="32" rx="7" fill="#0b0e13"/>
+  <rect x="7" y="9" width="1.4" height="15" fill="#4cc286"/>
+  <rect x="5.4" y="12" width="4.6" height="9" rx="1" fill="#4cc286"/>
+  <rect x="15.3" y="6" width="1.4" height="20" fill="#e0687a"/>
+  <rect x="13.7" y="10" width="4.6" height="11" rx="1" fill="#e0687a"/>
+  <rect x="23.6" y="8" width="1.4" height="16" fill="#d9a441"/>
+  <rect x="22" y="11" width="4.6" height="8" rx="1" fill="#d9a441"/>
+</svg>

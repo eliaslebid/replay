@@ -3,140 +3,329 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>SMC Replay — free FX bar-replay practice</title>
-<meta name="description" content="Free educational bar-replay backtesting tool for FX (EURUSD M5). Practice Smart Money Concepts entries on historical data with realistic, pessimistic fill simulation." />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>" />
-<style>
-  :root{
-    --bg:#0e1116; --panel:#151a21; --panel2:#11151b; --line:#242b34; --text:#e7e9ee;
-    --muted:#9aa1ac; --up:#4cc286; --down:#e0687a; --amber:#d9a441; --accent:#e0ad4c;
-    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px}
-  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 18px;
-    border-bottom:1px solid var(--line);background:var(--panel2)}
-  header h1{font-size:15px;margin:0;letter-spacing:.02em;font-weight:700}
-  header .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
-  .spacer{flex:1}
-  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  label{font-size:12px;color:var(--muted)}
-  input,select,button{font-family:var(--sans);font-size:13px;border-radius:7px;border:1px solid var(--line);
-    background:var(--panel);color:var(--text);padding:6px 10px}
-  input{width:96px;font-family:var(--mono)}
-  button{cursor:pointer;background:var(--panel);transition:background .12s,border-color .12s}
-  button:hover{border-color:var(--amber)}
-  button.primary{background:var(--amber);color:#1a1205;border-color:var(--amber);font-weight:650}
-  button.go{background:#1c3b2c;border-color:#2f6b4c;color:var(--up)}
-  button:disabled{opacity:.4;cursor:not-allowed}
-  main{display:grid;grid-template-columns:1fr 320px;gap:0;height:calc(100vh - 58px - 34px)}
-  #chartwrap{position:relative;border-right:1px solid var(--line)}
-  #chart{position:absolute;inset:0 0 0 44px}
-  #tools{position:absolute;left:0;top:0;bottom:0;width:44px;display:flex;flex-direction:column;
-    gap:2px;padding:8px 4px;border-right:1px solid var(--line);background:var(--panel2);z-index:5}
-  #tools button{width:36px;height:32px;padding:0;font-size:15px;line-height:1;border-radius:6px;
-    border:1px solid transparent;background:transparent;color:var(--muted)}
-  #tools button:hover{border-color:var(--line);color:var(--text)}
-  #tools button.armed{background:var(--panel);border-color:var(--amber);color:var(--amber)}
-  #tools .sep{height:1px;background:var(--line);margin:6px 2px}
-  aside{padding:16px;overflow:auto;background:var(--panel2)}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
-  .card h2{font-size:12px;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .field{display:flex;flex-direction:column;gap:4px}
-  .field input,.field select{width:100%}
-  .seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-  .seg button{border:0;border-radius:0;flex:1}
-  .seg button.active-long{background:#1c3b2c;color:var(--up)}
-  .seg button.active-short{background:#3a2029;color:var(--down)}
-  .status{font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.7}
-  .status b{color:var(--text)}
-  .r-pos{color:var(--up);font-weight:700}
-  .r-neg{color:var(--down);font-weight:700}
-  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
-  th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line)}
-  th{color:var(--muted);font-weight:600;text-transform:uppercase;font-size:10px;letter-spacing:.06em}
-  td.l,th.l{text-align:left}
-  kbd{font-family:var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px}
-  footer{height:34px;display:flex;align-items:center;gap:14px;padding:0 18px;border-top:1px solid var(--line);
-    background:var(--panel2);font-size:11px;color:var(--muted)}
-  footer a{color:var(--muted)}
-</style>
+<title>SMC Replay — honest bar-replay practice for FX traders</title>
+<meta name="description" content="Free browser-based bar replay for six FX instruments and gold, 2.9 million M5 bars back to 2020. Practice Smart Money Concepts entries with spread- and slippage-inclusive fills. No account, no backend." />
+<link rel="canonical" href="https://smcreplay.app/" />
+<meta property="og:title" content="SMC Replay — honest bar-replay practice for FX traders" />
+<meta property="og:description" content="Replay six instruments bar by bar across five timeframes and price every practice trade the way a broker would." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://smcreplay.app/" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="assets/css/fonts.css" />
+<link rel="stylesheet" href="assets/css/site.css" />
 </head>
 <body>
-<header>
-  <div><div class="eyebrow">SMC Replay · free practice tool</div><h1>EURUSD · M5 bar replay</h1></div>
-  <div class="row">
-    <label>Start</label><input id="start" value="2025-08-04" style="width:110px" />
-    <button id="load" class="primary">Load</button>
-  </div>
-  <div class="spacer"></div>
-  <div class="row">
-    <button id="next1" class="go" disabled>▶ Next</button>
-    <button id="next10" class="go" disabled>▶▶ +10</button>
-    <button id="play" class="go" disabled>Auto</button>
-    <span id="clock" class="status"></span>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="./">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="app/">Replay</a>
+      <a href="docs/">Docs</a>
+      <a href="blog/">Notes</a>
+      <a href="about/">About</a>
+      <a href="contact/">Contact</a>
+    </nav>
   </div>
 </header>
-<main>
-  <div id="chartwrap">
-    <div id="tools">
-      <button data-tool="cursor" class="armed" title="Cursor">✛</button>
-      <div class="sep"></div>
-      <button data-tool="segment" title="Trend line">╱</button>
-      <button data-tool="rayLine" title="Ray">↗</button>
-      <button data-tool="horizontalStraightLine" title="Horizontal line">―</button>
-      <button data-tool="fvgBox" title="Zone / FVG box">▭</button>
-      <button data-tool="fibonacciLine" title="Fibonacci">𝑓</button>
-      <div class="sep"></div>
-      <button id="clearDrawings" title="Remove all drawings">🗑</button>
+
+<main id="main">
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow rise">Bar replay · six instruments · 2020–2026</p>
+        <h1 class="rise">Practice the trade,<br />not the <em>hindsight</em>.</h1>
+        <p class="lede rise">
+          A chart you already know the answer to teaches you nothing. SMC Replay reveals
+          real history one bar at a time, makes you commit before the next candle prints,
+          and prices the result the way a broker would — spread paid, stops slipped,
+          ambiguity resolved against you.
+        </p>
+        <div class="btn-row rise">
+          <a class="btn btn-primary" href="app/">Open the replay →</a>
+          <a class="btn" href="docs/#pricing">How fills are priced</a>
+        </div>
+        <p class="fine rise" style="margin-top:18px">
+          Free, no account, nothing to install. Runs entirely in your browser.
+        </p>
+      </div>
+
+      <figure class="hero-chart rise" style="margin:0">
+        <figcaption class="hero-chart-bar">
+          <span class="dot" aria-hidden="true"></span>
+          <span>EURUSD · M5 · 10 Mar 2025</span>
+          <span style="margin-left:auto" id="heroCount">0 / 120</span>
+        </figcaption>
+        <canvas id="heroChart" height="336" style="height:336px" role="img"
+          aria-label="Animated replay of a EURUSD five-minute session on 10 March 2025, with London and New York killzones shaded."></canvas>
+        <div class="hero-chart-foot">London killzone shaded amber · New York blue · replayed bar by bar</div>
+      </figure>
     </div>
-    <div id="chart"></div>
+  </section>
+
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><div class="stat-n">6</div><div class="stat-l">Instruments</div></div>
+      <div class="stat"><div class="stat-n">2.9M</div><div class="stat-l">M5 bars</div></div>
+      <div class="stat"><div class="stat-n">6.5</div><div class="stat-l">Years of history</div></div>
+      <div class="stat"><div class="stat-n">5</div><div class="stat-l">Timeframes</div></div>
+      <div class="stat"><div class="stat-n">0</div><div class="stat-l">Accounts needed</div></div>
+    </div>
   </div>
-  <aside>
-    <div class="card">
-      <h2>New trade</h2>
-      <div class="seg" id="dirseg">
-        <button data-dir="long" class="active-long">Long</button>
-        <button data-dir="short">Short</button>
-      </div>
-      <div class="grid2" style="margin-top:10px">
-        <div class="field"><label>Entry</label><input id="entry" /></div>
-        <div class="field"><label>Stop</label><input id="sl" /></div>
-        <div class="field"><label>Target</label><input id="tp" /></div>
-        <div class="field"><label>Risk %</label><input id="risk" value="1" /></div>
-      </div>
-      <div id="sizing" class="status" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:10px">
-        <button id="enter" class="primary" disabled>Enter at current bar</button>
-        <button id="cancel" disabled>Clear</button>
-      </div>
-      <p class="status" style="margin:8px 0 0">Tip: <kbd>N</kbd> next bar · defaults are 6-pip stop / 2R target.
-        Fills are pessimistic: spread + slippage included, stop-first on ambiguous bars.</p>
-    </div>
 
-    <div class="card">
-      <h2>Open position</h2>
-      <div id="posinfo" class="status">No open trade.</div>
-      <button id="log" class="primary" style="width:100%;margin-top:8px" disabled>Log trade</button>
-      <div id="logmsg" class="status" style="margin-top:6px"></div>
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">The problem</p>
+      <h2 style="max-width:20ch">Backtesting on a finished chart is a memory test.</h2>
+      <p class="lede" style="margin-top:20px">
+        Scroll back on any chart and the setups leap out — because you can already see what
+        happened next. The eye finds the entry that worked and skips the twenty that looked
+        identical and failed. Every honest measurement of a discretionary edge has to remove
+        that information before the decision, not after it.
+      </p>
+      <div class="grid grid-3" style="margin-top:38px">
+        <div class="cell">
+          <span class="cell-n">01</span>
+          <h3>Information, withheld</h3>
+          <p>The chart stops at the current bar. Higher timeframes fold only from bars you have
+             actually been shown, so an H4 candle can never contain the future.</p>
+        </div>
+        <div class="cell">
+          <span class="cell-n">02</span>
+          <h3>Commitment, forced</h3>
+          <p>Entry, stop and target go in before you advance. Drag the bracket while you are
+             deciding; once you are in, the bars decide.</p>
+        </div>
+        <div class="cell">
+          <span class="cell-n">03</span>
+          <h3>Costs, charged</h3>
+          <p>Every fill crosses the spread. Stops give up an extra half pip. A bar that touches
+             both stop and target books the stop.</p>
+        </div>
+      </div>
     </div>
+  </section>
 
-    <div class="card">
-      <h2>Session log</h2>
-      <table><thead><tr><th class="l">#</th><th class="l">Dir</th><th>R</th><th>Exit</th></tr></thead>
-      <tbody id="tradelog"></tbody></table>
-      <div id="summary" class="status" style="margin-top:8px"></div>
+  <hr class="rule" />
+
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">What you get</p>
+      <h2>Built for one job, done properly.</h2>
+      <div class="grid grid-2" style="margin-top:38px">
+        <div class="cell">
+          <h3>Six instruments, 6.5 years</h3>
+          <p>EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY and gold — 2.9 million five-minute bars
+             from January 2020 to July 2026, sourced from Dukascopy's public feed and shipped
+             as static files.</p>
+        </div>
+        <div class="cell">
+          <h3>Five timeframes, one clock</h3>
+          <p>View M5, M15, H1, H4 or D1. The five-minute series always drives the replay and
+             every higher timeframe is folded from it, so the timeframes can never disagree.</p>
+        </div>
+        <div class="cell">
+          <h3>Killzones, correctly</h3>
+          <p>London and New York sessions are tagged in New York wall-clock time with daylight
+             saving resolved per bar — the detail that quietly ruins session studies when it
+             is got wrong.</p>
+        </div>
+        <div class="cell">
+          <h3>Markup while you think</h3>
+          <p>Trend lines, rays, horizontals, fair-value-gap boxes and Fibonacci retracements,
+             plus a draggable stop and target bracket on the chart itself.</p>
+        </div>
+        <div class="cell">
+          <h3>A journal that does the arithmetic</h3>
+          <p>Win rate, total R, expectancy, profit factor and maximum drawdown update as you
+             log. Export the lot to CSV whenever you want it somewhere else.</p>
+        </div>
+        <div class="cell">
+          <h3>Nothing leaves the browser</h3>
+          <p>No account, no server, no analytics. Your journal sits in local storage on your
+             own machine. Share a link and it carries the instrument, date and bar — never
+             your trades.</p>
+        </div>
+      </div>
     </div>
-  </aside>
+  </section>
+
+  <hr class="rule" />
+
+  <section>
+    <div class="wrap">
+      <p class="eyebrow">How it works</p>
+      <h2>Four steps, about thirty seconds.</h2>
+      <div class="grid grid-3" style="margin-top:38px">
+        <div class="cell">
+          <span class="cell-n">Step 01</span>
+          <h3>Pick your spot</h3>
+          <p>Choose an instrument and a date, or press <code>R</code> for somewhere random in
+             the six and a half years. You get two months of prior context to read.</p>
+        </div>
+        <div class="cell">
+          <span class="cell-n">Step 02</span>
+          <h3>Walk it forward</h3>
+          <p><code>N</code> reveals the next bar, <code>Space</code> plays automatically at up
+             to five times speed. Switch timeframes at any point without losing your place.</p>
+        </div>
+        <div class="cell">
+          <span class="cell-n">Step 03</span>
+          <h3>Commit</h3>
+          <p>Set entry, stop and target, then enter at the current bar. Position size is
+             computed from your risk percentage and the instrument's real pip value.</p>
+        </div>
+        <div class="cell">
+          <span class="cell-n">Step 04</span>
+          <h3>Book it honestly</h3>
+          <p>Log the trade and it is repriced with costs applied. A nominal two-R winner
+             lands nearer 1.9R. That gap is the point.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="rule" />
+
+  <section id="method">
+    <div class="wrap">
+      <p class="eyebrow">Methodology</p>
+      <h2 style="max-width:22ch">The number you get is deliberately worse than the number you want.</h2>
+      <div class="grid grid-2" style="margin-top:36px">
+        <div class="cell">
+          <p style="color:var(--text-2)">
+            Most replay tools settle a trade at the exact level you typed. Real fills are not
+            like that, and a practice loop that pays you more than a broker would is training
+            you to expect money that will not arrive. Every exit here is charged:
+          </p>
+          <pre style="margin-top:16px"><code>spread  1.0 pip  inside a killzone
+        2.5 pips outside one
+stop    + 0.5 pip additional slippage
+tie     stop books first</code></pre>
+        </div>
+        <div class="cell">
+          <h3>Why the tie rule matters</h3>
+          <p style="margin-bottom:14px">
+            When a single five-minute bar trades through both your stop and your target, the
+            bar alone cannot say which came first. Assuming the target is how backtests
+            manufacture edges that evaporate live. This one always assumes the stop.
+          </p>
+          <h3>Same model as the research engine</h3>
+          <p>
+            These are the cost assumptions from the private backtester this tool was built
+            alongside, ported to the browser unchanged — so a result here means the same thing
+            a result there does.
+          </p>
+        </div>
+      </div>
+      <p class="fine" style="margin-top:22px">
+        Read the full treatment in <a href="docs/#pricing">the documentation</a>.
+      </p>
+    </div>
+  </section>
+
+  <hr class="rule" />
+
+  <section>
+    <div class="wrap-narrow">
+      <p class="eyebrow">Questions</p>
+      <h2 style="margin-bottom:26px">Frequently asked</h2>
+
+      <details class="faq">
+        <summary>Is it really free?</summary>
+        <p>Yes, and there is no account to create. The tool is static files and a folder of
+           historical bars; there is no server cost to recover and nothing is sold.</p>
+      </details>
+      <details class="faq">
+        <summary>Where does the data come from?</summary>
+        <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute
+           candles and aggregated to five minutes. Provenance, gaps and the exact build steps
+           are documented in <a href="docs/#data">the data section of the docs</a>.</p>
+      </details>
+      <details class="faq">
+        <summary>Do I need to know Smart Money Concepts to use it?</summary>
+        <p>No. The killzone shading and fair-value-gap tool reflect how the author trades, but
+           the replay itself is method-agnostic — it is a chart that will not show you the
+           future, which is useful whatever you trade.</p>
+      </details>
+      <details class="faq">
+        <summary>Why is my logged result worse than what the chart showed?</summary>
+        <p>Because the logged result includes costs. The live readout during replay is the raw
+           level-to-level figure; logging reprices it with spread and stop slippage applied.
+           The difference is typically five to ten percent of one R.</p>
+      </details>
+      <details class="faq">
+        <summary>Can I lose my journal?</summary>
+        <p>It lives in your browser's local storage, so clearing site data or using private
+           browsing will remove it. Export to CSV if you want to keep it.</p>
+      </details>
+      <details class="faq">
+        <summary>Is this trading advice, or a broker?</summary>
+        <p>Neither. It is an educational practice tool. No orders are placed anywhere, no money
+           is involved, and nothing here is a recommendation. See the
+           <a href="disclaimer/">risk disclaimer</a>.</p>
+      </details>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap-narrow">
+      <h2>Open a chart that doesn't know the answer.</h2>
+      <p class="lede">Six instruments, six and a half years, and no way to peek.</p>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="app/">Start replaying →</a>
+        <a class="btn" href="docs/">Read the docs</a>
+      </div>
+    </div>
+  </section>
+
 </main>
-<footer>
-  <span>Educational bar-replay practice on historical EURUSD M5 (Apr–Nov 2025). Not financial advice.</span>
-  <span class="spacer"></span>
-  <a href="https://github.com/eliaslebid" target="_blank" rel="noopener">github.com/eliaslebid</a>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="./">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="app/">Replay workspace</a></li>
+          <li><a href="docs/">Documentation</a></li>
+          <li><a href="changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="about/">About</a></li>
+          <li><a href="blog/">Research notes</a></li>
+          <li><a href="contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="terms/">Terms of use</a></li>
+          <li><a href="privacy/">Privacy</a></li>
+          <li><a href="disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
 </footer>
-<script src="js/klinecharts.min.js"></script>
-<script src="js/replay.js"></script>
+
+<script src="assets/js/hero.js"></script>
 </body>
 </html>

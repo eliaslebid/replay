@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Documentation — SMC Replay</title>
+<meta name="description" content="How the replay works: timeframes, the fill model, position sizing, killzones, data provenance and known limitations." />
+<link rel="canonical" href="https://smcreplay.app/docs/" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../app/">Replay</a>
+      <a href="../docs/" aria-current="page">Docs</a>
+      <a href="../blog/">Notes</a>
+      <a href="../about/">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">Documentation</p>
+      <h1>How it works, in detail.</h1>
+      <p class="lede">Everything the tool assumes on your behalf, written down — including the places where it is still too generous.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <div class="toc">
+          <p>On this page</p>
+          <ul>
+            <li><a href="#start">Getting started</a></li>
+            <li><a href="#keys">Keyboard shortcuts</a></li>
+            <li><a href="#timeframes">Timeframes and the clock</a></li>
+            <li><a href="#pricing">How fills are priced</a></li>
+            <li><a href="#sizing">Position sizing</a></li>
+            <li><a href="#killzones">Killzones and sessions</a></li>
+            <li><a href="#data">Data and coverage</a></li>
+            <li><a href="#journal">Journal, CSV and sharing</a></li>
+            <li><a href="#storage">What is stored, and where</a></li>
+            <li><a href="#limits">Known limitations</a></li>
+          </ul>
+        </div>
+        
+        <h2 id="start">Getting started</h2>
+        <p>Open <a href="../app/">the replay workspace</a>. It loads an instrument and a date
+        immediately — there is nothing to configure first.</p>
+        <ol>
+          <li>Pick an <strong>instrument</strong> and a <strong>start date</strong>, then press
+              <strong>Load</strong>. Or press <strong>Random</strong> to be dropped somewhere
+              arbitrary in the six and a half years of history.</li>
+          <li>You start sixty bars into the session, with roughly two months of prior price action
+              available to scroll back through as context.</li>
+          <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>.</li>
+          <li>Set entry, stop and target — the defaults are sized from recent range — and press
+              <strong>Enter at bar</strong>.</li>
+          <li>When the trade resolves, press <strong>Log trade</strong> to book it with costs
+              applied.</li>
+        </ol>
+        
+        <h2 id="keys">Keyboard shortcuts</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Action</th></tr></thead>
+          <tbody>
+            <tr><td><code>N</code> or <code>→</code></td><td>Reveal the next bar</td></tr>
+            <tr><td><code>Space</code></td><td>Start or pause automatic playback</td></tr>
+            <tr><td><code>B</code></td><td>Switch to long</td></tr>
+            <tr><td><code>S</code></td><td>Switch to short</td></tr>
+            <tr><td><code>R</code></td><td>Jump to a random date</td></tr>
+            <tr><td><code>Enter</code></td><td>Enter at the current bar</td></tr>
+          </tbody>
+        </table>
+        <p>Shortcuts are ignored while you are typing in a field.</p>
+        
+        <h2 id="timeframes">Timeframes and the clock</h2>
+        <p>The five-minute series is always the replay clock. Every higher timeframe — M15, H1, H4,
+        D1 — is folded from the five-minute bars you have already been shown, never loaded
+        separately.</p>
+        <p>This matters more than it sounds. If higher timeframes came from their own data files,
+        the newest H4 candle would be a <em>finished</em> candle containing four hours of future
+        you have not seen yet. Folding guarantees that cannot happen: the newest higher-timeframe
+        bar is always partially formed, exactly as it would be live.</p>
+        <p>Buckets are anchored to UTC. A D1 bar is therefore a UTC day, not the 17:00 New York
+        rollover that some brokers use — worth knowing if you are comparing candles against your
+        own platform.</p>
+        <p>Switching timeframe does not move the clock. You can drop to M5 to time an entry and
+        step back up to H4 without losing your position in the replay.</p>
+        
+        <h2 id="pricing">How fills are priced</h2>
+        <p>This is the part most replay tools get flattering. Every exit here is charged, using the
+        same cost assumptions as the private research engine the tool was built alongside:</p>
+        <table>
+          <thead><tr><th>Component</th><th class="num">Cost</th><th>Applies to</th></tr></thead>
+          <tbody>
+            <tr><td>Spread, inside a killzone</td><td class="num">1.0 pip</td><td>Every exit</td></tr>
+            <tr><td>Spread, outside a killzone</td><td class="num">2.5 pips</td><td>Every exit</td></tr>
+            <tr><td>Stop slippage</td><td class="num">+0.5 pip</td><td>Stop exits only</td></tr>
+          </tbody>
+        </table>
+        <p>Half the spread is applied adversely to the exit price, and stops give up a further half
+        pip on top. The practical effect is that a nominal 2R winner books around 1.9R and a
+        nominal 1R loser books around 1.08R.</p>
+        <blockquote>When a single five-minute bar trades through both your stop and your target, the
+        bar cannot say which happened first. This tool always books the stop.</blockquote>
+        <p>That tie-break is not pessimism for its own sake. Assuming the target on ambiguous bars
+        is one of the most reliable ways to manufacture a backtested edge that disappears the
+        moment real money is involved, because ambiguous bars cluster exactly where volatility —
+        and therefore your stop — lives.</p>
+        <p>The running R-multiple shown while a trade is open is the raw level-to-level figure, so
+        it will look slightly better than the logged result. The logged number is the honest one.</p>
+        
+        <h2 id="sizing">Position sizing</h2>
+        <p>Sizing assumes a 100,000-unit practice account and the risk percentage you set. Lot size
+        is computed from the real pip value of the instrument, which is not the same across the
+        board:</p>
+        <ul>
+          <li><strong>USD-quoted pairs</strong> (EURUSD, GBPUSD, AUDUSD): a pip is a flat $10 per
+              standard lot.</li>
+          <li><strong>USD-base pairs</strong> (USDJPY, USDCAD): the pip value depends on the current
+              rate, so it is recalculated from the price on screen.</li>
+          <li><strong>Gold</strong>: a 100-ounce contract with a 0.1 pip, so $10 per pip per lot.</li>
+        </ul>
+        <p>Default stops are sized from the average five-minute range over the preceding bars rather
+        than a fixed pip count. A six-pip stop is sensible on EURUSD, absurd on gold, and
+        meaningless on USDJPY; scaling to recent range keeps the default honest on all six.</p>
+        
+        <h2 id="killzones">Killzones and sessions</h2>
+        <p>Two sessions are shaded on intraday timeframes:</p>
+        <table>
+          <thead><tr><th>Session</th><th>Window (New York time)</th><th>Shading</th></tr></thead>
+          <tbody>
+            <tr><td>London</td><td>02:00 – 05:00</td><td>Amber</td></tr>
+            <tr><td>New York</td><td>07:00 – 11:00</td><td>Blue</td></tr>
+          </tbody>
+        </table>
+        <p>Windows are half-open — a bar opening exactly at the close of a window is outside it —
+        and weekdays only. Crucially they are defined in <strong>New York wall-clock time with
+        daylight saving resolved per bar</strong>, not as a fixed UTC offset. Getting this wrong
+        shifts every session by an hour for about eight months of the year without ever looking
+        obviously broken; there is
+        <a href="../blog/timezone-trap/">a note about that</a>.</p>
+        <p>Shading is only drawn on M5 and M15. An H4 or D1 candle spans several sessions at once,
+        so colouring it would be a lie.</p>
+        
+        <h2 id="data">Data and coverage</h2>
+        <table>
+          <thead><tr><th>Instrument</th><th>Symbol</th><th class="num">M5 bars</th></tr></thead>
+          <tbody>
+            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">490,812</td></tr>
+            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">490,696</td></tr>
+            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">490,714</td></tr>
+            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">490,599</td></tr>
+            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">490,827</td></tr>
+            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">465,256</td></tr>
+          </tbody>
+        </table>
+        <p>All six run from <strong>1 January 2020 to 23 July 2026</strong>: 2,918,904 five-minute
+        bars in total.</p>
+        <h3>Provenance</h3>
+        <p>Source is the publicly available historical feed published by Dukascopy Bank SA,
+        retrieved as one-minute bid candles and aggregated to five-minute OHLC. Bars with no ticks
+        are dropped rather than forward-filled, so weekend gaps and holidays are genuine gaps and
+        not flat synthetic candles.</p>
+        <h3>Things to know</h3>
+        <ul>
+          <li>Prices are <strong>bid</strong>, not mid. Spread is applied separately by the cost
+              model rather than being baked into the bars.</li>
+          <li>Volume is tick volume, not traded volume — spot FX has no central exchange, so there
+              is no true volume figure to report. It is not displayed anywhere in the app.</li>
+          <li>Gold has slightly fewer bars because its trading week is shorter.</li>
+          <li>The data set is a snapshot. It does not update live and is not a real-time feed.</li>
+        </ul>
+        
+        <h2 id="journal">Journal, CSV and sharing</h2>
+        <p>Logged trades accumulate in a journal that computes win rate, total R, expectancy,
+        profit factor and maximum drawdown in R. <strong>Export CSV</strong> gives you one row per
+        trade with entry and exit timestamps in UTC, both prices, the exit reason and the R
+        multiple, ready for a spreadsheet or a notebook.</p>
+        <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date and
+        bar index — so you can send someone the exact bar you are looking at. Links carry chart
+        position only. They never contain your trades.</p>
+        
+        <h2 id="storage">What is stored, and where</h2>
+        <p>Your journal and your last session are kept in your browser's local storage, on your own
+        machine. There is no server to send them to. Clearing site data or browsing privately will
+        remove them, so export anything you want to keep. Details are in the
+        <a href="../privacy/">privacy notice</a>.</p>
+        
+        <h2 id="limits">Known limitations</h2>
+        <ul>
+          <li><strong>One position at a time.</strong> No scaling in, no partial exits, no pyramiding.</li>
+          <li><strong>No spread on entry.</strong> Costs are charged on the exit only; entry is
+              filled at your stated level.</li>
+          <li><strong>No swap or commission.</strong> Overnight financing is not modelled, so
+              multi-day holds are flattered.</li>
+          <li><strong>Fixed spread assumptions.</strong> Real spreads widen around news and at the
+              session roll; the model uses two constants.</li>
+          <li><strong>A session is capped</strong> at 2,880 five-minute bars, roughly ten trading
+              days. Load a new date to continue.</li>
+          <li><strong>Bid data only</strong>, as noted above.</li>
+        </ul>
+        <p>None of these make the tool useless, but all of them make it optimistic in places. If a
+        setup only works with the tightest assumptions here, it does not work.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

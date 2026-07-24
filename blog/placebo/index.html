@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Every backtest needs a placebo — SMC Replay</title>
+<meta name="description" content="Testing a strategy against zero is meaningless; it has to beat a deliberately meaningless version of itself." />
+<link rel="canonical" href="https://smcreplay.app/blog/placebo/" />
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../../assets/css/fonts.css" />
+<link rel="stylesheet" href="../../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../../app/">Replay</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../../blog/" aria-current="page">Notes</a>
+      <a href="../../about/">About</a>
+      <a href="../../contact/">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">24 July 2026 · Method</p>
+      <h1>Every backtest needs a placebo</h1>
+      <p class="lede">If a strategy and its own nonsense twin make the same money, you have measured the market rather than the idea.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <p>The uncomfortable question at the centre of any strategy research is not "does this make
+        money in the backtest" — plenty of nonsense does — but "does this make more money than an
+        equally-shaped piece of nonsense".</p>
+        
+        <h2>The problem with a good-looking equity curve</h2>
+        <p>Any rule that puts you in a trending market during its trend will produce a rising equity
+        curve. So will a rule that enters at random but happens to hold during the same period.
+        Testing a strategy against zero is close to meaningless; it has to be tested against the
+        thing it would be if the idea in it were removed.</p>
+        
+        <h2>What the battery does</h2>
+        <p>Every claim in the research project has to survive a fixed set of tests before it is
+        allowed to be called an edge:</p>
+        <ul>
+          <li><strong>Permutation tests.</strong> Shuffle the thing the strategy claims to exploit
+              — the order of returns, the placement of the signal — and re-run. If the real result
+              sits comfortably inside the distribution of shuffled results, there is nothing there.</li>
+          <li><strong>Placebo strategies.</strong> Build a version with the reasoning removed but the
+              shape intact: same instrument, same session, same holding period, same number of
+              trades, entry chosen without the signal. The real strategy has to beat its own
+              placebo.</li>
+          <li><strong>Multiple-testing corrections.</strong> Reality's Check and the deflated Sharpe
+              ratio, because after you have tried forty variants the best one looks good by
+              construction.</li>
+          <li><strong>Walk-forward and combinatorial splits</strong>, to estimate how much of the
+              performance is a function of where the train/test boundary happened to fall.</li>
+        </ul>
+        
+        <h2>What it keeps killing</h2>
+        <p>Almost everything, which is the point. Some examples from this project, stated as they
+        came out rather than as anyone hoped:</p>
+        <ul>
+          <li>A journal-derived filter that looked strong in-sample did not survive the
+              multiple-testing correction. Verdict: plausible, not proven.</li>
+          <li>An order-flow continuation model turned out to have an entry with no measurable edge at
+              all once permuted — the apparent performance was coming from the exit and the session
+              filter, not the idea.</li>
+          <li>A reversal model did genuinely beat its placebo, the best result the project has
+              produced, and it <em>still</em> did not clear the bar once multiple-testing was
+              accounted for.</li>
+        </ul>
+        
+        <h2>Why publish negative results</h2>
+        <p>Two reasons. The obvious one is that a research log which only records successes is not a
+        research log, it is marketing. The less obvious one is that negative results are far more
+        transferable than positive ones: knowing that an entry has no edge saves everyone who reads
+        it from rebuilding the same thing, whereas a positive result is usually so entangled with
+        its own parameters that it does not survive contact with another data set anyway.</p>
+        
+        <h2>What this has to do with a replay tool</h2>
+        <p>Statistical validation answers whether a <em>rule</em> has an edge. It cannot answer
+        whether a human can execute it — whether you can see the setup in real time, size it, and
+        sit through the drawdown. That question needs a chart that will not show you the answer,
+        and it needs the same cost assumptions applied so the two halves of the research are
+        comparable. Which is what this tool is for.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../../">SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../../app/">Replay workspace</a></li>
+          <li><a href="../../docs/">Documentation</a></li>
+          <li><a href="../../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../../about/">About</a></li>
+          <li><a href="../../blog/">Research notes</a></li>
+          <li><a href="../../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../../terms/">Terms of use</a></li>
+          <li><a href="../../privacy/">Privacy</a></li>
+          <li><a href="../../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,90 @@
+# Deploying, and what must be true before reapplying to TradingView
+
+The site is currently written for the domain **`smcreplay.app`** — that is the
+one assumption in here you have to either honour or change. It appears in
+exactly four places:
+
+| Where | What |
+|---|---|
+| `CNAME` | the domain GitHub Pages serves (create this file, see below) |
+| `index.html` and generated pages | `<link rel="canonical">` and `og:url` |
+| `robots.txt`, `sitemap.xml` | absolute URLs |
+| `contact/`, `privacy/`, `terms/` | the `hello@smcreplay.app` address |
+
+To use a different domain, edit `DOMAIN` in `scripts/build_site.py`, re-run it,
+and update `index.html`, `robots.txt` and `sitemap.xml` by hand.
+
+## 1. Domain and email (do this first)
+
+1. Register the domain.
+2. Point it at GitHub Pages. For an apex domain, four `A` records:
+   `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   (and the matching `AAAA` records if you want IPv6). For `www`, a `CNAME` to
+   `<user>.github.io`.
+3. Add a file called `CNAME` at the root of this repo containing just the
+   domain, e.g. `smcreplay.app`, and push it.
+4. In the repo's **Settings → Pages**, set the custom domain and tick
+   **Enforce HTTPS**. Certificate issuance takes a few minutes.
+5. Set up email routing so **`hello@smcreplay.app` actually receives mail** —
+   Cloudflare Email Routing works and is free. Send yourself a test message and
+   confirm it arrives.
+
+> Do not push a `CNAME` for a domain whose DNS is not live yet. GitHub will
+> start serving the site at that hostname and the `github.io` URL will redirect
+> to it, which takes the current demo offline until DNS resolves.
+
+## 2. Publish
+
+GitHub Pages, deploy from branch, root folder. Nothing to build — the HTML in
+this repo is what gets served.
+
+```bash
+git add -A && git commit -m "…" && git push
+```
+
+## 3. Before you reply to TradingView
+
+The rejection said the site was "not developed enough" and asked for something
+"fully accessible, interactive and contains comprehensive information about your
+company and the project". Their published policy is stricter than that sentence
+suggests:
+
+> "At this time, we don't provide the Advanced Charts and the Trading Platform
+> libraries for personal use, hobbies, studies, or testing. These licenses are
+> only available to companies for use in public web projects and/or
+> applications."
+
+So the site being good is necessary but not sufficient. Checklist:
+
+- [ ] **Custom domain live** with HTTPS, and the `github.io` URL redirecting to
+      it. A `user.github.io/project/` URL reads as a hobby no matter what is on
+      the page.
+- [ ] **Business email working** on that domain, and used in the application.
+- [ ] **A real legal entity.** Sole-proprietor registration is enough — you need
+      a company name, a country and a registration number you can state
+      truthfully. Then put it in the footer, in `about/` and in `terms/`.
+      **Do not invent a team, an address or a headcount.** TradingView checks,
+      and a fabricated detail ends the conversation permanently.
+- [ ] Replace the "An independent research project…" line in the footer (in
+      `scripts/build_site.py` and `index.html`) with the registered entity.
+- [ ] **Reply in Pawel Milek's existing thread** rather than submitting a new
+      form, so the history is attached.
+
+Include in the reply: entity name, country and registration number; the new
+URL; what the product does and who it is for; any usage numbers you have; where
+Advanced Charts would be used; and confirmation that the TradingView attribution
+will remain visible.
+
+## 4. Honest read on timing
+
+Traction is the strongest argument available, and it is the one thing that
+cannot be produced in an afternoon. If the reply can wait, launch first, let
+people use it, and reapply with real numbers. The current build is a genuine
+product — six instruments, 6.5 years, five timeframes, a journal — but it has
+been public for a day.
+
+Meanwhile the tool works fine on KLineChart. Advanced Charts would buy the
+TradingView-familiar UX, the full drawing toolkit and built-in indicators; it is
+an upgrade, not a prerequisite. Ignore the suggestion to fall back to
+Lightweight Charts — it has no drawing tools, which is a downgrade from what is
+already here.
