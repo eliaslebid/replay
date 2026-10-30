@@ -65,7 +65,9 @@
               available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>.</li>
           <li>Set entry, stop and target — the defaults are sized from recent range — and press
-              <strong>Enter at bar</strong>.</li>
+              <strong>Place order</strong>. An entry at the current close is a market order; an entry
+              away from it rests as a limit or stop order until price reaches it (see
+              <a href="#pricing">how fills are priced</a>).</li>
           <li>When the trade resolves, press <strong>Log trade</strong> to book it with costs
               applied.</li>
         </ol>
@@ -79,7 +81,7 @@
             <tr><td><code>B</code></td><td>Switch to long</td></tr>
             <tr><td><code>S</code></td><td>Switch to short</td></tr>
             <tr><td><code>R</code></td><td>Jump to a random date</td></tr>
-            <tr><td><code>Enter</code></td><td>Enter at the current bar</td></tr>
+            <tr><td><code>Enter</code></td><td>Place the order</td></tr>
           </tbody>
         </table>
         <p>Shortcuts are ignored while you are typing in a field.</p>
@@ -114,6 +116,22 @@
         nominal 1R loser books around 1.08R.</p>
         <blockquote>When a single five-minute bar trades through both your stop and your target, the
         bar cannot say which happened first. This tool always books the stop.</blockquote>
+        <h3>Order types</h3>
+        <p>Where you put the entry, relative to the close of the bar on screen, decides the order:</p>
+        <table>
+          <thead><tr><th>Entry</th><th>Order</th><th>Fills</th></tr></thead>
+          <tbody>
+            <tr><td>At the close</td><td>Market</td><td>At that close</td></tr>
+            <tr><td>Better than the close</td><td>Limit</td><td>At your level, on a later bar that trades through it</td></tr>
+            <tr><td>Worse than the close</td><td>Stop</td><td>At your level, or at the open if price gaps through it</td></tr>
+          </tbody>
+        </table>
+        <p>A resting order never fills unless price actually reaches it. On the bar it fills, the
+        high and low cannot say what printed before your fill, so <strong>only the stop can trigger
+        on the fill bar, never the target</strong>. An order is cancelled if a bar closes beyond its
+        stop before it fills.</p>
+        <p>Dragging the stop or target of an open trade takes effect from the next bar. Moving a
+        stop to breakeven cannot re-write bars you have already seen.</p>
         <p>That tie-break is not pessimism for its own sake. Assuming the target on ambiguous bars
         is one of the most reliable ways to manufacture a backtested edge that disappears the
         moment real money is involved, because ambiguous bars cluster exactly where volatility —

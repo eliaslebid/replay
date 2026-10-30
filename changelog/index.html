@@ -38,6 +38,24 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.3.0 — 30 October 2026</h2>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>Entries away from price were filled instantly.</strong> Typing an entry below
+              the market on a long booked the trade as filled at that price on the current bar, even
+              if price never got there. Entries away from the close now rest as limit or stop orders
+              and fill only when a later bar trades through them.</li>
+          <li>On the bar a resting order fills, only the stop can now trigger — a target that may
+              have printed before the fill is never credited.</li>
+          <li>Moving the stop or target mid-trade used to re-price the whole trade with the new
+              levels, including bars already played. Edits now apply from the next bar.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li>Limit and stop entry orders, with the order type shown on the position and in the CSV
+              export (<code>order_type</code>, <code>placed_time_utc</code>, <code>fill_time_utc</code>).</li>
+        </ul>
+        
         <h2>0.2.0 — 24 July 2026</h2>
         <p>A near-total rebuild. The tool went from a single-instrument demo to something worth
         using regularly.</p>

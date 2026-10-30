@@ -15,6 +15,7 @@
   "use strict";
 
   var D = window.ReplayData;
+  var F = window.ReplayFill;
   var $ = function (id) { return document.getElementById(id); };
 
   /* --- cost model (client-side port of smc_trading.backtest.costs) -------- */
@@ -83,33 +84,25 @@
     return level - sideSign * adverse;
   }
 
-  /* Walk every M5 bar after entry and settle the trade honestly. */
+  /* Settle the trade over every M5 bar after placement, with costs. Whether
+     and when the order filled comes from ReplayFill — the same function the
+     live replay uses — so the booked trade is the one you watched. */
   function priceTrade(t) {
     var side = t.dir === "long" ? 1 : -1;
-    var risk = Math.abs(t.entry - t.sl);
+    var st = F.resolve(t, S.bars, S.bars.length - 1);
+    if (st.status === "pending" || st.status === "cancelled") return null;
+    var risk = Math.abs(st.fillPrice - t.sl);
     if (!risk) return null;
-    var start = -1;
-    for (var k = 0; k < S.bars.length; k++) {
-      if (S.bars[k].time > t.entryTime) { start = k; break; }
-    }
-    if (start < 0) return null;
-
-    for (var i = start; i < S.bars.length; i++) {
-      var b = S.bars[i];
-      var inKz = !!b.session;
-      var slHit = side > 0 ? b.low <= t.sl : b.high >= t.sl;
-      var tpHit = side > 0 ? b.high >= t.tp : b.low <= t.tp;
-      if (slHit) { // stop first whenever a single bar spans both
-        return { r: (side * (exitPrice(side, t.sl, inKz, true) - t.entry)) / risk, reason: "stop", exitTime: b.time };
-      }
-      if (tpHit) {
-        return { r: (side * (exitPrice(side, t.tp, inKz, false) - t.entry)) / risk, reason: "target", exitTime: b.time };
-      }
-    }
-    var last = S.bars[S.bars.length - 1];
+    var i = st.status === "closed" ? st.exitIdx : S.bars.length - 1;
+    var b = S.bars[i];
+    var level = st.status === "closed" ? st.exitLevel : b.close;
+    var exit = exitPrice(side, level, !!b.session, st.reason === "stop");
     return {
-      r: (side * (exitPrice(side, last.close, !!last.session, false) - t.entry)) / risk,
-      reason: "open", exitTime: last.time,
+      r: (side * (exit - st.fillPrice)) / risk,
+      reason: st.status === "closed" ? st.reason : "open",
+      exitTime: b.time,
+      fillTime: S.bars[st.fillIdx].time,
+      fill: st.fillPrice,
     };
   }
 
@@ -265,7 +258,12 @@
       onPressedMoveEnd: function (e) {
         var v = e.overlay.points[0].value;
         $(key).value = fmt(v);
-        if (S.trade && !S.closed) S.trade[key] = v;
+        // A live edit applies from the next bar on, never to bars already seen.
+        if (S.trade && !S.closed) {
+          var ed = { idx: S.cursor };
+          ed[key] = v;
+          (S.trade.edits = S.trade.edits || []).push(ed);
+        }
         sizing();
         return false;
       },
@@ -277,7 +275,8 @@
     var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
     if (!(e && sl && tp) || !curBar()) return;
     var live = !!(S.trade && !S.closed);
-    S.lines.entry = priceLine("entry", e, "#d9a441", false);
+    var pending = !!(S.trade && !S.trade.filled);
+    S.lines.entry = priceLine("entry", e, pending ? "#8a93a3" : "#d9a441", false);
     S.lines.sl = priceLine("sl", sl, "#e0687a", !S.trade || live);
     S.lines.tp = priceLine("tp", tp, "#4cc286", !S.trade || live);
   }
@@ -426,7 +425,7 @@
         chart.updateData(kbar(folded.bar));
         if (shadingOn()) zoneAdd(folded.bar);
       }
-      if (S.trade && !S.closed) checkClose(S.cursor);
+      if (S.trade && !S.closed) stepTrade();
     }
     if (!S.trade) setDefaults();
     tick();
@@ -451,20 +450,35 @@
     if (!(entry && sl && tp) || entry === sl) { toast("Set an entry, stop and target first."); return; }
     var long = S.dir === "long";
     if ((long && sl >= entry) || (!long && sl <= entry)) { toast("A " + S.dir + " stop must sit on the losing side of entry."); return; }
+    if ((long && tp <= entry) || (!long && tp >= entry)) { toast("A " + S.dir + " target must sit on the winning side of entry."); return; }
+
+    var type = F.orderType(S.dir, entry, b.close, pip());
+    if (type === "market") entry = b.close; // "at the close" means the close
+    if (type === "stop" && ((long && sl >= b.close) || (!long && sl <= b.close))) {
+      toast("That stop order's stop is already through the current price."); return;
+    }
 
     S.trade = {
-      symbol: S.inst.symbol, dir: S.dir, entry: entry, sl: sl, tp: tp,
-      entryTime: b.time, risk: parseFloat($("risk").value) || 1,
+      symbol: S.inst.symbol, dir: S.dir, type: type, entry: entry, sl: sl, tp: tp,
+      placedIdx: S.cursor, entryTime: b.time, filled: type === "market",
+      risk: parseFloat($("risk").value) || 1,
       plannedRR: Math.abs(tp - entry) / Math.abs(entry - sl),
     };
     S.closed = null;
+    $("entry").value = fmt(entry);
     $("logmsg").textContent = "";
     redrawBracket();
-    mark(b.time, entry, S.dir.toUpperCase());
+    if (type === "market") mark(b.time, entry, S.dir.toUpperCase());
+    else toast(orderLabel(S.trade) + " placed at " + fmt(entry) + " — waiting for price.");
     $("cancel").disabled = false;
     $("enter").disabled = true;
     $("log").disabled = true;
     tick();
+  }
+
+  function orderLabel(t) {
+    var side = t.dir === "long" ? "Buy" : "Sell";
+    return t.type === "market" ? side : side + " " + t.type;
   }
 
   function clearTrade() {
@@ -477,18 +491,27 @@
     tick();
   }
 
-  /* Live in-replay close — indicative. The logged number comes from
-     priceTrade(), which applies spread and slippage. */
-  function checkClose(i) {
-    var t = S.trade, b = S.bars[i], long = t.dir === "long";
-    var slHit = long ? b.low <= t.sl : b.high >= t.sl;
-    var tpHit = long ? b.high >= t.tp : b.low <= t.tp;
-    var reason = slHit ? "stop" : tpHit ? "target" : null;
-    if (!reason) return;
-    var exit = reason === "stop" ? t.sl : t.tp;
-    var r = ((exit - t.entry) / Math.abs(t.entry - t.sl)) * (long ? 1 : -1);
-    S.closed = { reason: reason, r: r, exitTime: b.time };
-    mark(b.time, exit, (r > 0 ? "+" : "") + r.toFixed(1) + "R");
+  /* Live replay step — the same ReplayFill walk as the logged price, up to
+     the bar on screen. The live R is indicative (no costs); the logged number
+     comes from priceTrade(). */
+  function stepTrade() {
+    var t = S.trade;
+    var st = F.resolve(t, S.bars, S.cursor);
+    if (!t.filled && st.fillIdx >= 0) {
+      t.filled = true;
+      t.fillPrice = st.fillPrice;
+      mark(S.bars[st.fillIdx].time, st.fillPrice, "FILL " + S.dir.toUpperCase());
+      redrawBracket();
+    }
+    if (st.status === "cancelled") {
+      toast(orderLabel(t) + " cancelled — a bar closed beyond the stop before it filled.");
+      clearTrade();
+      return;
+    }
+    if (st.status !== "closed") return;
+    var r = ((st.exitLevel - st.fillPrice) / Math.abs(st.fillPrice - t.sl)) * (t.dir === "long" ? 1 : -1);
+    S.closed = { reason: st.reason, r: r, exitTime: S.bars[st.exitIdx].time };
+    mark(S.bars[st.exitIdx].time, st.exitLevel, (r > 0 ? "+" : "") + r.toFixed(1) + "R");
     stopAuto();
     $("log").disabled = false;
   }
@@ -498,10 +521,12 @@
     var priced = priceTrade(S.trade);
     if (!priced) { $("logmsg").textContent = "Could not price that trade."; return; }
     S.journal.push({
-      symbol: S.trade.symbol, dir: S.trade.dir, entry: S.trade.entry,
+      symbol: S.trade.symbol, dir: S.trade.dir, type: S.trade.type,
+      entry: priced.fill, fillTime: priced.fillTime,
       sl: S.trade.sl, tp: S.trade.tp, entryTime: S.trade.entryTime,
       exitTime: priced.exitTime, reason: priced.reason, r: priced.r,
       risk: S.trade.risk, plannedRR: S.trade.plannedRR, digits: digits(),
+      edits: (S.trade.edits || []).length,
     });
     store(STORE_JOURNAL, S.journal);
     renderJournal();
@@ -566,12 +591,12 @@
 
   function exportCsv() {
     if (!S.journal.length) { toast("Nothing to export yet."); return; }
-    var head = ["n", "symbol", "direction", "entry_time_utc", "entry", "stop", "target",
+    var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr"];
     var lines = [head.join(",")];
     S.journal.forEach(function (t, i) {
       lines.push([
-        i + 1, t.symbol, t.dir, iso(t.entryTime),
+        i + 1, t.symbol, t.dir, t.type || "market", iso(t.entryTime), iso(t.fillTime || t.entryTime),
         t.entry.toFixed(t.digits || 5), t.sl.toFixed(t.digits || 5), t.tp.toFixed(t.digits || 5),
         iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk, (t.plannedRR || 0).toFixed(2),
       ].join(","));
@@ -614,14 +639,18 @@
 
     if (!S.trade) { $("posinfo").textContent = "No open trade."; return; }
     var t = S.trade;
-    var html = "<b>" + t.dir.toUpperCase() + "</b> " + t.symbol + " @ " + fmt(t.entry) +
-      "<br>stop " + fmt(t.sl) + " · target " + fmt(t.tp) + "<br>";
-    if (S.closed) {
+    var html = "<b>" + orderLabel(t).toUpperCase() + "</b> " + t.symbol + " @ " +
+      fmt(t.filled ? t.fillPrice || t.entry : t.entry) +
+      "<br>stop " + fmt(F.levelsAt(t, S.cursor + 1).sl) + " · target " + fmt(F.levelsAt(t, S.cursor + 1).tp) + "<br>";
+    if (!t.filled) {
+      html += "pending — fills when a later bar trades through " + fmt(t.entry);
+    } else if (S.closed) {
       html += "closed <span class='" + (S.closed.r > 0 ? "pos" : "neg") + "'>" +
         (S.closed.r > 0 ? "+" : "") + S.closed.r.toFixed(2) + "R</span> (" + S.closed.reason +
         ") — log it to book the priced fill";
     } else {
-      var run = ((b.close - t.entry) / Math.abs(t.entry - t.sl)) * (t.dir === "long" ? 1 : -1);
+      var fp = t.fillPrice || t.entry;
+      var run = ((b.close - fp) / Math.abs(fp - t.sl)) * (t.dir === "long" ? 1 : -1);
       html += "open · running <span class='" + (run >= 0 ? "pos" : "neg") + "'>" +
         (run >= 0 ? "+" : "") + run.toFixed(2) + "R</span>";
     }
