@@ -641,7 +641,7 @@
     var t = S.trade;
     var html = "<b>" + orderLabel(t).toUpperCase() + "</b> " + t.symbol + " @ " +
       fmt(t.filled ? t.fillPrice || t.entry : t.entry) +
-      "<br>stop " + fmt(F.levelsAt(t, S.cursor + 1).sl) + " · target " + fmt(F.levelsAt(t, S.cursor + 1).tp) + "<br>";
+      "<br>stop " + fmt(F.resolve(t, S.bars, S.cursor).sl) + " · target " + fmt((F.resolve(t, S.bars, S.cursor).targets[0] || { price: t.tp }).price) + "<br>";
     if (!t.filled) {
       html += "pending — fills when a later bar trades through " + fmt(t.entry);
     } else if (S.closed) {
