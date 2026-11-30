@@ -164,6 +164,9 @@
         <strong>cancelled</strong> if a bar closes beyond its stop before it fills, because the
         setup it was waiting for has failed. You can also cancel a resting order by hand at any
         time.</p>
+        <p>A stop entry pays the spread but <strong>no market slippage</strong>: it fills at your
+        level, or <strong>at the bar's open when price gaps through it</strong>, which is already the
+        worse price.</p>
         <p><strong>The fill-bar rule.</strong> On the bar a resting order fills, the high and low
         cannot say what printed before your fill, so <strong>only the stop can trigger on the fill
         bar, never the target</strong>.</p>
@@ -192,12 +195,22 @@
         that armed it, because that bar's path is unknown. It never loosens a stop you have already
         tightened beyond that level. A breakeven exit is still a stop exit, so it
         <strong>still pays spread and slippage</strong> and books slightly below zero.</p>
+        <p>The <strong>BE button</strong> on an open position is offered <strong>only once the trade is
+        in profit</strong>, that is, once the close on screen is beyond your fill. Underwater, a stop
+        at entry would sit above the market and book a price that never traded.</p>
         
         <h3 id="manual">Closing by hand</h3>
         <p>A manual close, full or partial, executes <strong>at the close of the bar on screen</strong>,
         the last price you can actually see, and pays spread but no slippage. Dragging the stop
         or target of an open trade takes effect from the next bar; moving a stop cannot re-write bars
         you have already seen.</p>
+        <p>Manual stop and target edits <strong>must stay on the correct side of the current
+        price</strong>: a long's stop below the close and its targets above it, a short's the other
+        way round. An edit at or through the close is <strong>rejected</strong> and the line snaps
+        back; to get out at the market, use Close. On a resting order the stop must stay on the losing
+        side of the entry, and a dragged entry must stay between its stop and its targets. If a moved
+        stop is still gapped through by the next bar's open, it exits at that open, not at the
+        stop.</p>
         
         <h3 id="mfe">MFE and MAE</h3>
         <p>Maximum favourable and adverse excursion are recorded in R for every trade. They
@@ -216,6 +229,9 @@
           <li><strong>$ risk</strong>, a fixed cash amount at the stop;</li>
           <li><strong>lots</strong> directly.</li>
         </ul>
+        <p>Quick buttons set 0.25, 0.5, 1 or 2% risk in one click. A <strong>$ stop requires lots
+        sizing</strong>: a dollar stop's distance depends on the size, so sizing by risk from it would
+        be circular. The current balance used for sizing is the balance shown in the header.</p>
         <p>The stop can be entered as a price, in pips, or in dollars. Results are shown as
         <strong>R first, with the dollar figure next to it</strong>. Lot size is computed from the real
         pip value of the instrument, which is not the same across the board:</p>
