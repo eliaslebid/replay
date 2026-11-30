@@ -8,7 +8,8 @@
    disagree with the bars it is made of.
    ========================================================================== */
 
-window.ReplayData = (function () {
+(function (root) {
+  var api = (function () {
   "use strict";
 
   var BASE = "../data/"; // app lives at /app/, data at /data/
@@ -104,6 +105,13 @@ window.ReplayData = (function () {
     return job;
   }
 
+  /* The month after `month` that the instrument actually has, or null. */
+  function nextMonth(symbol, month) {
+    var inst = instrument(symbol);
+    var nm = shiftMonth(month, 1);
+    return inst && inst.months.indexOf(nm) !== -1 ? nm : null;
+  }
+
   function shiftMonth(month, delta) {
     var parts = month.split("-");
     var d = new Date(Date.UTC(+parts[0], +parts[1] - 1 + delta, 1));
@@ -190,5 +198,10 @@ window.ReplayData = (function () {
     pipValue: pipValue,
     decodeMonth: decodeMonth,
     shiftMonth: shiftMonth,
+    nextMonth: nextMonth,
+    loadChunk: loadChunk,
   };
-})();
+  })();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.ReplayData = api;
+})(this);

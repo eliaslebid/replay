@@ -35,6 +35,9 @@
   <div class="bar-group right">
     <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
     <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
+    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order">◀</button>
+    <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
+    <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
     <button id="play" class="btn-go" disabled title="Play/pause (Space)">Auto</button>
     <label for="speed" class="visually-hidden">Playback speed</label>
     <select id="speed" aria-label="Playback speed">
@@ -149,6 +152,7 @@
 
 <script src="../assets/js/klinecharts.min.js"></script>
 <script src="../assets/js/data.js"></script>
+<script src="../assets/js/calendar.js"></script>
 <script src="../assets/js/costs.js"></script>
 <script src="../assets/js/fill.js"></script>
 <script src="../assets/js/account.js"></script>

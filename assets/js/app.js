@@ -16,9 +16,9 @@
 
   var D = window.ReplayData;
   var F = window.ReplayFill;
+  var K = window.ReplayCalendar;
   var $ = function (id) { return document.getElementById(id); };
 
-  var SESSION_BARS = 2880; // 10 trading days of M5 per loaded session
   /* klinecharts 9.8.10 fits the price axis to every bar it holds, not to the
      visible window, so handing it the whole history squashes the candles into
      a few percent of the pane. Keep the charted series to a scroll-back window
@@ -342,9 +342,6 @@
     refresh();
   }
 
-  // Replaced by the replay controls (Task 1.10).
-  function goClosed(id) { toast("Go to position closed arrives with the replay controls."); }
-
   /* The single redraw entry point: recompute the book at the cursor, book any
      newly closed order into the journal, then redraw lines, panel, account. */
   function refresh() {
@@ -369,6 +366,8 @@
     session.start = S.start;
     session.cursor = S.cursor;
     save();
+    $("prev1").disabled = !canBack();
+    $("prev1").title = canBack() ? "Step back (⇧←)" : "Step back is only available while flat, and never before your last order";
   }
 
   function renderAccount(st) {
@@ -505,7 +504,7 @@
     // Everything before the start date is context the trader is allowed to see;
     // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
     S.context = all.slice(0, from);
-    S.bars = all.slice(from, from + SESSION_BARS + 3000); // extra tail so late trades can resolve
+    S.bars = all.slice(from); // later months are appended lazily by ensureAhead
     S.cursor = Math.min(cursorAt != null ? cursorAt : 60, S.bars.length - 1);
 
     if (switching) {
@@ -564,8 +563,9 @@
   /* --- replay control -------------------------------------------------------- */
   function next(n) {
     hideChartPopups();
+    if (S.cursor + n + 2 * 288 >= S.bars.length) ensureAhead(S.cursor + n); // fire and forget
     for (var k = 0; k < n; k++) {
-      if (S.cursor >= S.bars.length - 1 || S.cursor >= SESSION_BARS) { stopAuto(); break; }
+      if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
       S.cursor++;
       var b = curBar();
       var folded = foldInto(S.display, b);
@@ -583,6 +583,64 @@
     tick();
   }
 
+  /* --- step size, step back, jumps, go-to-closed ------------------------------ */
+  function stepBars() { return $("stepSel").value === "sync" ? Math.max(1, Math.round(S.tfSec / 300)) : 1; }
+
+  function canBack() { return !!lastState && O.canStepBack(lastState, S.cursor, stepBars()); }
+  function stepBack() {
+    if (!canBack()) {
+      toast(lastState && (lastState.open.length || lastState.pending.length)
+        ? "Step back is off while an order is open or pending."
+        : "You can't rewind past your last order \u2014 those bars are already traded.");
+      return;
+    }
+    S.cursor -= stepBars();
+    render();
+    tick();
+  }
+  // Load the next month(s) when `idx` is within two trading days of the loaded end.
+  // Append-only: placedIdx and every other stored bar index must stay valid.
+  async function ensureAhead(idx) {
+    var margin = 2 * 288;
+    if (idx + margin < S.bars.length) return true;
+    var lastMonth = iso(S.bars[S.bars.length - 1].time).slice(0, 7);
+    var nm = D.nextMonth(S.inst.symbol, lastMonth);
+    if (!nm) return false;
+    var more = await D.loadChunk(S.inst.symbol, nm);
+    var lastT = S.bars[S.bars.length - 1].time;
+    more.forEach(function (b) { if (b.time > lastT) S.bars.push(b); });
+    return more.length > 0;
+  }
+  // Advance to `target`, stopping early at the first order event so nothing is skipped.
+  async function advanceTo(target, excludeId) {
+    await ensureAhead(target);
+    var to = Math.min(target, S.bars.length - 1);
+    var ev = O.nextEvent(session.book, S.bars, S.cursor, to, excludeId);
+    var stopAt = ev > 0 && ev < to ? ev : to;
+    next(stopAt - S.cursor);
+    if (stopAt < to) toast("Stopped: an order changed on the way.");
+  }
+  async function jump(kind) {
+    var at = K.nextJump(S.bars, S.cursor, kind);
+    if (at < 0 && await ensureAhead(S.bars.length + 1)) at = K.nextJump(S.bars, S.cursor, kind);
+    if (at < 0) { toast("No more data ahead."); return; }
+    await advanceTo(at, null);
+  }
+  async function goClosed(id) {
+    var o = O.get(session.book, id);
+    for (var tries = 0; tries < 3; tries++) {
+      var r = F.resolve(o, S.bars, S.bars.length - 1, Co.model(o.costs || Co.snapshot("research"), o.pip || 0.0001));
+      if (r.exitIdx > 0) {
+        if (r.exitIdx <= S.cursor) return;
+        var ev = O.nextEvent(session.book, S.bars, S.cursor, r.exitIdx, id);
+        if (ev > 0 && ev < r.exitIdx) { await advanceTo(ev, id); toast("Stopped early: another order changed first."); return; }
+        return advanceTo(r.exitIdx, id);
+      }
+      if (!(await ensureAhead(S.bars.length + 1))) break;
+    }
+    toast("That position is still open at the end of the data.");
+  }
+
   function stopAuto() {
     if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").textContent = "Auto"; }
   }
@@ -590,7 +648,7 @@
     if (S.timer) return stopAuto();
     if ($("next1").disabled) return;
     $("play").textContent = "Pause";
-    S.timer = setInterval(function () { next(1); }, parseInt($("speed").value, 10));
+    S.timer = setInterval(function () { next(stepBars()); }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -695,9 +753,8 @@
     if (!b) return;
     var names = { 1: "lo", 2: "ny" };
     var tag = names[b.session];
-    var shown = Math.min(S.cursor + 1, SESSION_BARS);
     $("clock").innerHTML =
-      "bar <b>" + shown + "</b>/" + Math.min(S.bars.length, SESSION_BARS) +
+      "bar <b>" + (S.cursor + 1) + "</b>" +
       " · <b>" + iso(b.time) + "</b> UTC · " +
       (tag ? '<span class="tag ' + tag + '">' + tag + "</span>" : '<span class="tag">off</span>');
   }
@@ -803,8 +860,12 @@
   /* --- wiring --------------------------------------------------------------------- */
   $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
   $("random").onclick = randomDate;
-  $("next1").onclick = function () { next(1); };
+  $("next1").onclick = function () { next(stepBars()); };
   $("next10").onclick = function () { next(10); };
+  $("prev1").onclick = stepBack;
+  $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
+  $("stepSel").value = session.prefs.step === "sync" ? "sync" : "clock";
+  $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
   $("play").onclick = toggleAuto;
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
@@ -900,11 +961,14 @@
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
-    if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); next(1); }
+    if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
+    else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); next(stepBars()); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); toggleAuto(); }
     else if (k === "b") { ticket.setDir("long"); }
     else if (k === "s") { ticket.setDir("short"); }
     else if (k === "r") { randomDate(); }
+    else if (k === "j") { jump("session"); }
+    else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
     else if (k === "enter") { if (!$("enter").disabled) $("enter").onclick(); }
   });
 
