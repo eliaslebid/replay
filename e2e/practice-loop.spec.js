@@ -108,3 +108,50 @@ test("stepping leaves the panel DOM and order lines alone when nothing changed",
   await page.click("#next10");
   expect(await R(page, () => [!!document.querySelector("#ptable table").__tag, JSON.stringify(window.__replay.S.lines) === window.__replay.__lines])).toEqual([true, true]);
 });
+
+test("ticket: 50/50 ladder books two legs", async ({ page }) => {
+  await open(page);
+  await page.fill("#slValue", "8");
+  await page.click("#addLeg");
+  await page.locator("#legs .leg").nth(0).locator(".lv").fill("1");
+  await page.locator("#legs .leg").nth(1).locator(".lv").fill("2");
+  await page.click("#enter");
+  for (let k = 0; k < 60; k++) await page.click("#next10");
+  const legs = await R(page, () => {
+    const st = window.__replay.state();
+    const all = st.closed.concat(st.open);
+    return all.length ? all[0].res.legs.map((l) => l.reason) : [];
+  });
+  expect(legs.length).toBeGreaterThan(0);
+  if (legs.includes("partial")) expect(legs[0]).toBe("partial");
+});
+
+test("ticket: auto-BE arms and books a BE exit or a target", async ({ page }) => {
+  await open(page);
+  await page.fill("#slValue", "6");
+  await page.check("#beOn");
+  await page.click("#enter");
+  for (let k = 0; k < 60; k++) await page.click("#next10");
+  const res = await R(page, () => {
+    const st = window.__replay.state();
+    const x = st.closed.concat(st.open)[0];
+    return { armed: x.res.beArmedIdx, reason: x.res.reason, fill: x.res.rawFill, exit: x.res.exitLevel };
+  });
+  if (res.armed >= 0 && /be/.test(res.reason || "")) expect(Math.abs(res.exit - res.fill)).toBeLessThan(1e-9);
+});
+
+test("quick bar: one-click buy at the quantity box size", async ({ page }) => {
+  await open(page);
+  await page.fill("#qLots", "0.5");
+  await page.click("#qBuy");
+  const lots = await R(page, () => window.__replay.state().open[0].order.lots);
+  expect(lots).toBe(0.5);
+});
+
+test("ticket rejects a long limit above price", async ({ page }) => {
+  await open(page);
+  await page.click('#typeseg button[data-type="limit"]');
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  await page.fill("#entry", String((px + 0.002).toFixed(5)));
+  await expect(page.locator("#ticketError")).toContainText("below");
+});

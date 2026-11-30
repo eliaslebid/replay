@@ -32,12 +32,11 @@
     bars: [],      // M5 bars from the session start onward — the replay clock
     display: [],   // `bars` revealed so far, folded into the display timeframe
     cursor: 0,
-    dir: "long",
     start: null,   // the date string of the session actually loaded (not the date input)
     timer: null,
     overlays: { zones: [], marks: [], drawings: [] },
     lines: {},     // order id -> [overlay ids] for live order lines
-    draft: {},     // the ticket's bracket: {entry, sl, tp} overlay ids
+    draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
     lastZone: null,
   };
 
@@ -201,47 +200,41 @@
       return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session };
     });
     applyCharted();
-    redrawBracket();
+    removeBracket();
     S.linesSig = null;
     refresh();
+    if (ticket) ticket.refresh();
   }
 
   /* --- draft bracket (the ticket) -------------------------------------------- */
   function removeBracket() {
-    Object.keys(S.draft).forEach(function (k) {
-      if (S.draft[k]) { chart.removeOverlay(S.draft[k]); S.draft[k] = null; }
+    ["entry", "sl"].forEach(function (k) {
+      if (S.draft[k]) chart.removeOverlay(S.draft[k]);
     });
+    (S.draft.tp || []).forEach(function (id) { if (id) chart.removeOverlay(id); });
     S.draft = {};
+    S.draftSig = null;
   }
 
-  function priceLine(key, value, color, draggable) {
-    var b = curBar();
-    if (!b) return null;
+  function priceLineDraft(v, color) {
     return chart.createOverlay({
-      name: "priceLine",
-      lock: !draggable,
-      points: [{ timestamp: b.time * 1000, value: value }],
-      styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
-      onPressedMoveStart: function () { dragging = true; return false; },
-      onPressedMoveEnd: function (e) {
-        dragging = false;
-        $(key).value = fmt(e.overlay.points[0].value);
-        sizing();
-        return false;
-      },
+      name: "priceLine", lock: true,
+      points: [{ timestamp: curBar().time * 1000, value: v }],
+      styles: { line: { color: color, style: "dotted" }, text: { backgroundColor: color, color: "#0b0e13" } },
     });
   }
 
-  function redrawBracket() {
-    if (dragging) return;
+  /* The ticket's preview lines. Rebuilt only when a level or the bar changed, so
+     a click on the ticket never races a redraw. */
+  function drawDraft(o) {
+    if (!o || !curBar()) { if (S.draftSig) removeBracket(); return; }
+    var sig = [curBar().time, o.entry, o.sl].concat(o.targets.map(function (t) { return t.price; })).join(":");
+    if (sig === S.draftSig) return;
     removeBracket();
-    var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
-    if (!(e && sl && tp) || !curBar()) return;
-    S.draft = {
-      entry: priceLine("entry", e, "#d9a441", false),
-      sl: priceLine("sl", sl, "#e0687a", true),
-      tp: priceLine("tp", tp, "#4cc286", true),
-    };
+    S.draftSig = sig;
+    S.draft.entry = priceLineDraft(o.entry, "#8a93a3");
+    S.draft.sl = priceLineDraft(o.sl, "#e0687a");
+    S.draft.tp = o.targets.map(function (t) { return priceLineDraft(t.price, "#4cc286"); });
   }
 
   function mark(ts, value, text) {
@@ -473,10 +466,10 @@
     removeBracket();
     render();
 
-    ["next1", "next10", "play", "enter"].forEach(function (id) { $(id).disabled = false; });
+    ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
     $("veil").hidden = true;
 
-    setDefaults();
+    ticket.resetDefaults();
     tick();
   }
 
@@ -502,32 +495,6 @@
     return Math.max(2, Math.round((sum / count / pip()) * 3));
   }
 
-  function setDefaults() {
-    var b = curBar();
-    if (!b) return;
-    var sign = S.dir === "long" ? 1 : -1;
-    var stop = defaultStopPips();
-    $("entry").value = fmt(b.close);
-    $("sl").value = fmt(b.close - sign * stop * pip());
-    $("tp").value = fmt(b.close + sign * stop * 2 * pip());
-    sizing();
-    redrawBracket();
-  }
-
-  function sizing() {
-    var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
-    var riskPct = (parseFloat($("risk").value) || 1) / 100;
-    if (!(e && sl && tp) || e === sl || !S.inst) { $("sizing").textContent = ""; return; }
-    var stopPips = Math.abs(e - sl) / pip();
-    var rr = Math.abs(tp - e) / Math.abs(e - sl);
-    var cash = session.startBalance * riskPct;
-    var pv = D.pipValue(S.inst, e);
-    var lots = Math.max(Math.floor(cash / (stopPips * pv) / 0.01) * 0.01, 0);
-    $("sizing").innerHTML =
-      "stop <b>" + stopPips.toFixed(1) + "p</b> · plan <b>" + rr.toFixed(2) + "R</b> · " +
-      "<b>" + lots.toFixed(2) + "</b> lots · risk <b>$" + cash.toFixed(0) + "</b>";
-  }
-
   /* --- replay control -------------------------------------------------------- */
   function next(n) {
     for (var k = 0; k < n; k++) {
@@ -544,8 +511,8 @@
         if (shadingOn()) zoneAdd(folded.bar);
       }
     }
-    setDefaults();
     refresh();
+    ticket.refresh();
     tick();
   }
 
@@ -679,14 +646,6 @@
     loadSession(S.inst.symbol, picked);
   }
 
-  function setDir(dir) {
-    S.dir = dir;
-    document.querySelectorAll("#dirseg button").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.dataset.dir === dir));
-    });
-    setDefaults();
-  }
-
   function armTool(btn) {
     document.querySelectorAll(".rail button[data-tool]").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b === btn));
@@ -761,30 +720,25 @@
     return mid + "-05";
   }
 
+  /* --- ticket ---------------------------------------------------------------- */
+  var ticket = window.ReplayTicket.mount({
+    live: function () {
+      var b = curBar();
+      if (!b || !S.inst) return null;
+      return { close: b.close, pip: pip(), digits: digits(), pipValue: D.pipValue(S.inst, b.close),
+        startBalance: session.startBalance, balance: balanceNow(), defaultStopPips: defaultStopPips() };
+    },
+    place: place,
+    drawDraft: drawDraft,
+  });
+  function balanceNow() { return session.startBalance + (lastState ? lastState.realized : 0); }
+
   /* --- wiring --------------------------------------------------------------------- */
   $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
   $("random").onclick = randomDate;
   $("next1").onclick = function () { next(1); };
   $("next10").onclick = function () { next(10); };
   $("play").onclick = toggleAuto;
-  $("enter").onclick = function () {
-    var b = curBar();
-    if (!b) return;
-    var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
-    if (!(e && sl && tp) || e === sl) { toast("Set an entry, stop and target first."); return; }
-    var long = S.dir === "long";
-    if ((long && sl >= e) || (!long && sl <= e)) { toast("A " + S.dir + " stop must sit on the losing side of entry."); return; }
-    if ((long && tp <= e) || (!long && tp >= e)) { toast("A " + S.dir + " target must sit on the winning side of entry."); return; }
-    var type = F.orderType(S.dir, e, b.close, pip());
-    if (type === "stop" && ((long && sl >= b.close) || (!long && sl <= b.close))) {
-      toast("That stop order's stop is already through the current price."); return;
-    }
-    var A = window.ReplayAccount;
-    var size = A.sizeOrder({ mode: "pct", value: parseFloat($("risk").value) || 1, base: "initial",
-      startBalance: session.startBalance, entry: e, sl: sl, pip: pip(), pipValue: D.pipValue(S.inst, e) });
-    if (!(size.lots > 0)) { toast("Risk too small for the minimum lot size."); return; }
-    place({ dir: S.dir, type: type, entry: e, sl: sl, targets: [{ price: tp, pct: 1 }], lots: size.lots });
-  };
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
   $("share").onclick = shareLink;
@@ -816,17 +770,6 @@
     if (S.timer) { stopAuto(); toggleAuto(); }
   };
 
-  ["entry", "sl", "tp", "risk"].forEach(function (id) {
-    $(id).oninput = function () {
-      sizing();
-      redrawBracket();
-    };
-  });
-
-  document.querySelectorAll("#dirseg button").forEach(function (btn) {
-    btn.onclick = function () { setDir(btn.dataset.dir); };
-  });
-
   document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
     btn.onclick = function () {
       armTool(btn);
@@ -852,8 +795,8 @@
     var k = e.key.toLowerCase();
     if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); next(1); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); toggleAuto(); }
-    else if (k === "b") { setDir("long"); }
-    else if (k === "s") { setDir("short"); }
+    else if (k === "b") { ticket.setDir("long"); }
+    else if (k === "s") { ticket.setDir("short"); }
     else if (k === "r") { randomDate(); }
     else if (k === "enter") { if (!$("enter").disabled) $("enter").onclick(); }
   });

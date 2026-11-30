@@ -76,28 +76,44 @@
       </nav>
       <div class="ptable" id="ptable"></div>
     </section>
+    <div class="quickbar" id="quickbar">
+      <button id="qBuy" class="btn-go" disabled>Buy</button><button id="qSell" class="btn-sell" disabled>Sell</button>
+      <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" size="4" /> lots
+      <label class="chk"><input type="checkbox" id="qBrackets" checked /> default stop/2R</label>
+    </div>
   </div>
 
   <aside class="panel" aria-label="Trading panel">
     <section class="box">
-      <h2>New trade</h2>
-      <div class="seg" id="dirseg" role="group" aria-label="Trade direction">
-        <button data-dir="long" aria-pressed="true">Long</button>
-        <button data-dir="short" aria-pressed="false">Short</button>
+      <h2>New order</h2>
+      <div class="seg" id="dirseg" role="group" aria-label="Direction">
+        <button data-dir="long" aria-pressed="true">Buy</button><button data-dir="short" aria-pressed="false">Sell</button>
+      </div>
+      <div class="seg" id="typeseg" role="group" aria-label="Order type">
+        <button data-type="market" aria-pressed="true">Market</button><button data-type="limit" aria-pressed="false">Limit</button><button data-type="stop" aria-pressed="false">Stop</button>
       </div>
       <div class="fields">
         <div class="field"><label for="entry">Entry</label><input id="entry" inputmode="decimal" /></div>
-        <div class="field"><label for="sl">Stop</label><input id="sl" inputmode="decimal" /></div>
-        <div class="field"><label for="tp">Target</label><input id="tp" inputmode="decimal" /></div>
-        <div class="field"><label for="risk">Risk %</label><input id="risk" inputmode="decimal" value="1" /></div>
+        <div class="field"><label for="sizeValue">Size</label>
+          <div class="combo"><input id="sizeValue" inputmode="decimal" value="1" />
+            <select id="sizeMode" aria-label="Size mode"><option value="pct">% risk</option><option value="cash">$ risk</option><option value="lots">lots</option></select></div></div>
+        <div class="field"><label for="slValue">Stop</label>
+          <div class="combo"><input id="slValue" inputmode="decimal" />
+            <select id="slMode" aria-label="Stop mode"><option value="price">price</option><option value="pips">pips</option><option value="cash">$</option></select></div></div>
+        <div class="field"><label for="riskBase">Risk of</label>
+          <select id="riskBase"><option value="initial">initial balance</option><option value="current">current balance</option></select></div>
       </div>
+      <div id="legs" class="legs" aria-label="Take-profit legs"></div>
+      <button id="addLeg" class="btn-ghost">+ partial</button>
+      <label class="chk"><input type="checkbox" id="beOn" /> Auto-breakeven at <input id="beValue" value="1" size="3" aria-label="Breakeven trigger in R" /> R, offset <input id="beOffset" value="0" size="3" aria-label="Breakeven offset in pips" /> pips</label>
+      <div class="fields"><div class="field"><label for="tags">Tags</label><input id="tags" placeholder="comma,separated" /></div>
+        <div class="field"><label for="model">Model</label><select id="model"><option value="">—</option><option>OFC</option><option>Judas</option><option>Raid</option><option>Sweep-Fade</option><option>Other</option></select></div></div>
       <p class="readout" id="sizing" aria-live="polite"></p>
-      <div class="actions">
-        <button id="enter" class="btn-amber" disabled title="Market at the close, or a pending limit/stop if the entry is away from it">Place order</button>
-      </div>
+      <p class="error" id="ticketError" role="alert"></p>
+      <div class="actions"><button id="enter" class="btn-amber" disabled title="Market at the close, or a resting limit/stop order">Place order</button></div>
       <p class="hint">
         <kbd>N</kbd> next bar · <kbd>Space</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
-        Stop and target lines are draggable. The default stop is sized from recent range, with a 2R target.
+        Stop and target lines on open orders are draggable. The default stop is sized from recent range, with a 2R target.
       </p>
     </section>
 
@@ -135,6 +151,7 @@
 <script src="../assets/js/orders.js"></script>
 <script src="../assets/js/store.js"></script>
 <script src="../assets/js/positions.js"></script>
+<script src="../assets/js/ticket.js"></script>
 <script src="../assets/js/app.js"></script>
 </body>
 </html>
