@@ -5,8 +5,9 @@ Free, browser-based bar-replay practice for discretionary FX traders.
 **Live:** https://smcreplay.app/ · **App:** https://smcreplay.app/app/
 
 Reveal real historical bars one at a time, mark up the chart, place practice
-trades with a draggable stop/target bracket, and get results priced the way a
-broker would price them — spread paid, stops slipped, ambiguous bars resolved
+market, limit and stop orders (several at once) with draggable brackets, take-profit
+ladders and auto-breakeven, and get results priced the way a broker would price
+them — spread paid on entry and exit, stops slipped, ambiguous bars resolved
 against you.
 
 - **6 instruments** — EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY, XAUUSD
@@ -43,6 +44,21 @@ uv run python scripts/check_site.py   # verify every internal link resolves
 ```
 
 The generated HTML is committed, so the published site needs no build step.
+
+## Tests
+
+```bash
+npm ci
+npm test                       # node --test 'tests/*.test.js' — unit and parity tests
+npx playwright install chromium  # first run only
+npx playwright test            # end-to-end tests against a local static server
+```
+
+`tests/parity.test.js` pins the JavaScript fill engine to
+`smc_trading.backtest.execution` in the research repo on 40 fixture cases. If you
+change `assets/js/fill.js` or `costs.js`, regenerate `tests/fixtures/parity.json` with `scripts/replay_parity_fixtures.py` in that
+repo and keep the test green. CI (`.github/workflows/test.yml`) runs both suites on every push
+and pull request.
 
 ## Rebuilding the data set
 

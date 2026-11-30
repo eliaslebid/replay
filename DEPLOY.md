@@ -42,6 +42,11 @@ this repo is what gets served.
 git add -A && git commit -m "…" && git push
 ```
 
+Release checklist: before pushing, run `npm test` and `npx playwright test` here and
+`uv run python scripts/build_site.py && uv run python scripts/check_site.py` in the
+research repo (docs and changelog), then after the deploy open `/app/` and confirm every
+script loads with no console errors.
+
 ## 3. Before you reply to TradingView
 
 The rejection said the site was "not developed enough" and asked for something

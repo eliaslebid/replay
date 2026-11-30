@@ -46,6 +46,7 @@
             <li><a href="#timeframes">Timeframes and the clock</a></li>
             <li><a href="#pricing">How fills are priced</a></li>
             <li><a href="#sizing">Position sizing</a></li>
+            <li><a href="#stepping">Stepping, jumps and stepping back</a></li>
             <li><a href="#killzones">Killzones and sessions</a></li>
             <li><a href="#data">Data and coverage</a></li>
             <li><a href="#journal">Journal, CSV and sharing</a></li>
@@ -63,13 +64,17 @@
               arbitrary in the six and a half years of history.</li>
           <li>You start sixty bars into the session, with roughly two months of prior price action
               available to scroll back through as context.</li>
-          <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>.</li>
-          <li>Set entry, stop and target — the defaults are sized from recent range — and press
-              <strong>Place order</strong>. An entry at the current close is a market order; an entry
-              away from it rests as a limit or stop order until price reaches it (see
-              <a href="#pricing">how fills are priced</a>).</li>
-          <li>When the trade resolves, press <strong>Log trade</strong> to book it with costs
-              applied.</li>
+          <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
+              or jump to a session with the <strong>jump…</strong> menu.</li>
+          <li>Open the order ticket: choose <strong>Buy</strong> or <strong>Sell</strong>,
+              <strong>Market</strong>, <strong>Limit</strong> or <strong>Stop</strong>, a size and a
+              stop. An entry at the current close is a market order; an entry away from it rests as a
+              limit or stop order until price reaches it (see
+              <a href="#pricing">how fills are priced</a>). You can also use the quick Buy/Sell bar,
+              right-click the chart at a price to prefill an order, or drag the long/short position
+              tool and press <strong>Place order</strong>.</li>
+          <li>Place as many orders as you like. When a trade closes it is booked to the journal
+              automatically, with the cost preset it was priced under.</li>
         </ol>
         
         <h2 id="keys">Keyboard shortcuts</h2>
@@ -80,6 +85,11 @@
             <tr><td><code>Space</code></td><td>Start or pause automatic playback</td></tr>
             <tr><td><code>B</code></td><td>Switch to long</td></tr>
             <tr><td><code>S</code></td><td>Switch to short</td></tr>
+            <tr><td><code>Shift</code> + <code>←</code></td>
+                <td>Step back (only while flat, see <a href="#stepping">stepping back</a>)</td></tr>
+            <tr><td><code>J</code></td><td>Jump to the next session</td></tr>
+            <tr><td><code>E</code></td>
+                <td>Close every open position at the close of the bar on screen</td></tr>
             <tr><td><code>R</code></td><td>Jump to a random date</td></tr>
             <tr><td><code>Enter</code></td><td>Place the order</td></tr>
           </tbody>
@@ -101,48 +111,112 @@
         step back up to H4 without losing your position in the replay.</p>
         
         <h2 id="pricing">How fills are priced</h2>
-        <p>This is the part most replay tools get flattering. Every exit here is charged, using the
-        same cost assumptions as the private research engine the tool was built alongside:</p>
+        <p>This is the part most replay tools get flattering. By default every fill here, entry
+        <em>and</em> exit, is charged using the same cost assumptions as the private research engine
+        the tool was built alongside. Prices on the chart are bid; the cost model supplies the rest.</p>
+        
+        <h3 id="costs">Costs</h3>
+        <p>A <strong>cost preset</strong> decides what a fill pays. Half the spread is applied
+        against you on every fill, market orders add entry slippage, and stop exits add stop
+        slippage. A limit order never gets price improvement. All figures are in pips except
+        commission.</p>
         <table>
-          <thead><tr><th>Component</th><th class="num">Cost</th><th>Applies to</th></tr></thead>
+          <thead>
+            <tr><th>Preset</th><th class="num">Spread (killzone / outside)</th>
+                <th class="num">Market slippage</th><th class="num">Stop slippage</th>
+                <th>Commission</th></tr>
+          </thead>
           <tbody>
-            <tr><td>Spread, inside a killzone</td><td class="num">1.0 pip</td><td>Every exit</td></tr>
-            <tr><td>Spread, outside a killzone</td><td class="num">2.5 pips</td><td>Every exit</td></tr>
-            <tr><td>Stop slippage</td><td class="num">+0.5 pip</td><td>Stop exits only</td></tr>
+            <tr><td><strong>Research</strong> (default)</td><td class="num">1.0 / 2.5</td>
+                <td class="num">0.3</td><td class="num">0.5</td><td>none</td></tr>
+            <tr><td>Off (frictionless)</td><td class="num">0 / 0</td>
+                <td class="num">0</td><td class="num">0</td><td>none</td></tr>
+            <tr><td>Light</td><td class="num">1.0 / 2.5</td>
+                <td class="num">1</td><td class="num">2</td><td>none</td></tr>
+            <tr><td>Medium</td><td class="num">1.0 / 2.5</td>
+                <td class="num">3</td><td class="num">8</td><td>none</td></tr>
+            <tr><td>Custom</td><td class="num" colspan="3">every figure editable</td>
+                <td>$ per lot per side</td></tr>
           </tbody>
         </table>
-        <p>Half the spread is applied adversely to the exit price, and stops give up a further half
-        pip on top. The practical effect is that a nominal 2R winner books around 1.9R and a
-        nominal 1R loser books around 1.08R.</p>
-        <blockquote>When a single five-minute bar trades through both your stop and your target, the
-        bar cannot say which happened first. This tool always books the stop.</blockquote>
-        <h3>Order types</h3>
+        <p><strong>Why Research is the default.</strong> It is the model the backtests in the research
+        repository are charged with, so a result here can be compared with a result there. It is
+        deliberately not the cheapest option: a nominal 2R winner books a little under 2R and a
+        nominal 1R loser books a little over 1R, because both ends of the trade pay. Switch to Off to
+        see the frictionless figure, or to Medium to see how fragile a setup is when execution is
+        poor.</p>
+        <p>Each order records the preset it was priced under, and the journal shows a warning when
+        the logged trades mix presets, so the statistics are never silently a blend of two cost
+        models.</p>
+        
+        <h3 id="ordertypes">Order types</h3>
         <p>Where you put the entry, relative to the close of the bar on screen, decides the order:</p>
         <table>
           <thead><tr><th>Entry</th><th>Order</th><th>Fills</th></tr></thead>
           <tbody>
-            <tr><td>At the close</td><td>Market</td><td>At that close</td></tr>
+            <tr><td>At the close</td><td>Market</td><td>At that close, immediately</td></tr>
             <tr><td>Better than the close</td><td>Limit</td><td>At your level, on a later bar that trades through it</td></tr>
             <tr><td>Worse than the close</td><td>Stop</td><td>At your level, or at the open if price gaps through it</td></tr>
           </tbody>
         </table>
-        <p>A resting order never fills unless price actually reaches it. On the bar it fills, the
-        high and low cannot say what printed before your fill, so <strong>only the stop can trigger
-        on the fill bar, never the target</strong>. An order is cancelled if a bar closes beyond its
-        stop before it fills.</p>
-        <p>Dragging the stop or target of an open trade takes effect from the next bar. Moving a
-        stop to breakeven cannot re-write bars you have already seen.</p>
+        <p>A limit or stop order <strong>rests</strong> until price actually reaches it. It is
+        <strong>cancelled</strong> if a bar closes beyond its stop before it fills, because the
+        setup it was waiting for has failed. You can also cancel a resting order by hand at any
+        time.</p>
+        <p><strong>The fill-bar rule.</strong> On the bar a resting order fills, the high and low
+        cannot say what printed before your fill, so <strong>only the stop can trigger on the fill
+        bar, never the target</strong>.</p>
+        <blockquote>When a single five-minute bar trades through both your stop and your target, the
+        bar cannot say which happened first. This tool always books the stop.</blockquote>
         <p>That tie-break is not pessimism for its own sake. Assuming the target on ambiguous bars
         is one of the most reliable ways to manufacture a backtested edge that disappears the
-        moment real money is involved, because ambiguous bars cluster exactly where volatility —
-        and therefore your stop — lives.</p>
-        <p>The running R-multiple shown while a trade is open is the raw level-to-level figure, so
-        it will look slightly better than the logged result. The logged number is the honest one.</p>
+        moment real money is involved, because ambiguous bars cluster exactly where volatility,
+        and therefore your stop, lives.</p>
+        
+        <h3 id="several">Several orders at once</h3>
+        <p>Orders are independent. You can hold a long and a short in the same instrument at the
+        same time (hedging), or several longs, and each has its own entry, stop, targets and
+        breakeven. A stop on one never closes another. The positions / orders / history panel lists
+        all of them, with balance and open P&amp;L above it.</p>
+        
+        <h3 id="ladder">Take-profit ladder</h3>
+        <p>An order can carry several targets. Each leg closes a <strong>percentage of the initial
+        size</strong>, and the <strong>last leg takes whatever remains</strong>, so the legs always
+        add up to the whole position. Lot sizes round to 0.01. Each leg is priced as its own exit
+        and the trade's R is the size-weighted result of all of them.</p>
+        
+        <h3 id="breakeven">Breakeven</h3>
+        <p>Auto-breakeven <strong>arms when its trigger level trades</strong>. The stop then moves
+        to entry (plus an optional offset) <strong>from the next bar</strong>, never on the bar
+        that armed it, because that bar's path is unknown. It never loosens a stop you have already
+        tightened beyond that level. A breakeven exit is still a stop exit, so it
+        <strong>still pays spread and slippage</strong> and books slightly below zero.</p>
+        
+        <h3 id="manual">Closing by hand</h3>
+        <p>A manual close, full or partial, executes <strong>at the close of the bar on screen</strong>,
+        the last price you can actually see, and pays spread but no stop slippage. Dragging the stop
+        or target of an open trade takes effect from the next bar; moving a stop cannot re-write bars
+        you have already seen.</p>
+        
+        <h3 id="mfe">MFE and MAE</h3>
+        <p>Maximum favourable and adverse excursion are recorded in R for every trade. They
+        <strong>exclude the fill bar</strong>, for the same reason only the stop can trigger there,
+        and the exit bar is <strong>capped</strong> at the exit price: the part of that bar after you
+        were out does not count.</p>
+        <p>The running R shown while a trade is open is the raw level-to-level figure, so it looks
+        slightly better than the logged result. The logged number is the honest one.</p>
         
         <h2 id="sizing">Position sizing</h2>
-        <p>Sizing assumes a 100,000-unit practice account and the risk percentage you set. Lot size
-        is computed from the real pip value of the instrument, which is not the same across the
-        board:</p>
+        <p>The practice account starts at the <strong>starting balance</strong> you set (100,000 by
+        default; it is locked once you have placed an order). Size an order three ways:</p>
+        <ul>
+          <li><strong>% risk</strong> of the starting or the current balance;</li>
+          <li><strong>$ risk</strong>, a fixed cash amount at the stop;</li>
+          <li><strong>lots</strong> directly.</li>
+        </ul>
+        <p>The stop can be entered as a price, in pips, or in dollars. Results are shown as
+        <strong>R first, with the dollar figure next to it</strong>. Lot size is computed from the real
+        pip value of the instrument, which is not the same across the board:</p>
         <ul>
           <li><strong>USD-quoted pairs</strong> (EURUSD, GBPUSD, AUDUSD): a pip is a flat $10 per
               standard lot.</li>
@@ -153,6 +227,19 @@
         <p>Default stops are sized from the average five-minute range over the preceding bars rather
         than a fixed pip count. A six-pip stop is sensible on EURUSD, absurd on gold, and
         meaningless on USDJPY; scaling to recent range keeps the default honest on all six.</p>
+        
+        <h2 id="stepping">Stepping, jumps and stepping back</h2>
+        <p><strong>Step size</strong> is either the five-minute clock or the chart timeframe: with
+        the chart on H1, one step can reveal a whole hour. <strong>Jumps</strong> take you to the
+        next session, to Asia (19:00 New York), to the London or New York killzone, or to the next
+        day's 17:00 New York open.</p>
+        <p>Data is loaded <strong>lazily</strong>, a month at a time as the replay approaches the end
+        of what is loaded, so there is no fixed session length; you can keep going until the data
+        ends.</p>
+        <p><strong>Step back</strong> (Shift + ←) is allowed <strong>only while no order is open or
+        pending</strong>, and <strong>never to a bar before your last order or your last exit</strong>.
+        Without that rule you could place a trade, watch it lose, rewind and place a better one. Use
+        <em>go to position closed</em> to run forward to the exit of a trade you are in.</p>
         
         <h2 id="killzones">Killzones and sessions</h2>
         <p>Two sessions are shaded on intraday timeframes:</p>
@@ -204,8 +291,9 @@
         <h2 id="journal">Journal, CSV and sharing</h2>
         <p>Logged trades accumulate in a journal that computes win rate, total R, expectancy,
         profit factor and maximum drawdown in R. <strong>Export CSV</strong> gives you one row per
-        trade with entry and exit timestamps in UTC, both prices, the exit reason and the R
-        multiple, ready for a spreadsheet or a notebook.</p>
+        trade with placed, fill and exit timestamps in UTC, the order type, prices, the exit reason,
+        the R multiple and the cash result, size, costs, MFE/MAE and the number of exit legs, ready for
+        a spreadsheet or a notebook. Trades are booked automatically when they close.</p>
         <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date and
         bar index — so you can send someone the exact bar you are looking at. Links carry chart
         position only. They never contain your trades.</p>
@@ -218,15 +306,12 @@
         
         <h2 id="limits">Known limitations</h2>
         <ul>
-          <li><strong>One position at a time.</strong> No scaling in, no partial exits, no pyramiding.</li>
-          <li><strong>No spread on entry.</strong> Costs are charged on the exit only; entry is
-              filled at your stated level.</li>
-          <li><strong>No swap or commission.</strong> Overnight financing is not modelled, so
-              multi-day holds are flattered.</li>
+          <li><strong>No swap.</strong> Overnight financing is not modelled, so multi-day holds are
+              flattered. Commission is available only on the Custom preset.</li>
           <li><strong>Fixed spread assumptions.</strong> Real spreads widen around news and at the
-              session roll; the model uses two constants.</li>
-          <li><strong>A session is capped</strong> at 2,880 five-minute bars, roughly ten trading
-              days. Load a new date to continue.</li>
+              session roll; the model uses two constants per preset.</li>
+          <li><strong>Bar-level fills.</strong> Fills are resolved on five-minute bars, so what
+              happened inside a bar is unknown. Where that matters the tool assumes the worse case.</li>
           <li><strong>Bid data only</strong>, as noted above.</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a

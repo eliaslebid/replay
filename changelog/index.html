@@ -38,6 +38,53 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.4.0 — 1 December 2026</h2>
+        <p>The order engine and the ticket were rebuilt around several simultaneous orders, and the
+        cost model now matches the research backtester.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>Costs are charged on entry and exit.</strong> Spread was previously charged on
+              the exit only. The default <strong>Research</strong> preset (spread 1.0 pip in a
+              killzone / 2.5 outside, market slippage 0.3, stop slippage 0.5, no commission) now pays
+              on both ends, so results are a little lower than in 0.3.0.</li>
+          <li><strong>Several orders and positions at once</strong>, including a long and a short
+              together. Trades are booked to the journal automatically when they close; there is no
+              Log trade step.</li>
+          <li>The 2,880-bar session cap is gone. Months load ahead as you replay.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Cost presets</strong>: Research, Off, Light, Medium and Custom (including
+              commission per lot per side). Each order records its preset and the journal warns when
+              presets are mixed.</li>
+          <li><strong>Order ticket</strong>: Buy/Sell, Market/Limit/Stop, size by % risk, $ risk or
+              lots (of the initial or the current balance), stop as price, pips or $, tags and a model
+              field.</li>
+          <li><strong>Take-profit ladders</strong> in % of the initial size, with the last leg taking
+              the remainder.</li>
+          <li><strong>Auto-breakeven</strong>: arms when the trigger trades and moves the stop from
+              the next bar, without ever loosening a stop you have tightened.</li>
+          <li><strong>Manual close</strong>, full or partial, at the close of the bar on screen.</li>
+          <li><strong>Positions / orders / history panel</strong> with balance, open P&amp;L and a
+              starting balance. R is primary, with dollars next to it.</li>
+          <li><strong>Quick Buy/Sell bar</strong>, right-click at a price to prefill a limit or stop
+              order, and a long/short position tool with a Place order button.</li>
+          <li><strong>MFE and MAE</strong> per trade, excluding the fill bar.</li>
+          <li><strong>Step back</strong> while flat (never before your last order or exit), a step
+              size of 5 minutes or the chart timeframe, jumps to the next session, Asia, the London
+              and New York killzones and the next 17:00 ET open, and <em>go to position closed</em>.</li>
+          <li>Shortcuts <code>J</code> (next session), <code>E</code> (close all) and
+              <code>Shift</code>+<code>←</code> (step back).</li>
+          <li>CSV gains <code>cash_usd</code>, <code>costs</code>, <code>mfe_r</code>,
+              <code>mae_r</code> and <code>legs</code>.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>A bar spanning both your stop and your target books the stop, including on resting
+              orders and ladders, and resting orders cancel when a bar closes beyond the stop.</li>
+          <li>The JavaScript fill engine is now pinned to the Python backtester by 40 parity cases,
+              so the two cannot drift apart unnoticed.</li>
+        </ul>
         <h2>0.3.0 — 30 October 2026</h2>
         <h3>Fixed</h3>
         <ul>
