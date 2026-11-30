@@ -123,3 +123,39 @@ test("levels in force after `to` include actions placed at `to`", () => {
   assert.equal(s.status, "open");
   assert.equal(s.sl, 1.1);
 });
+
+test("market close 'all' at the placement bar exits at that bar's close", () => {
+  const bars = [bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1005, 1.0995, 1.1)];
+  const o = order({ type: "market", entry: 1.1, sl: 1.099, targets: [{ price: 1.104, pct: 1 }],
+    actions: [{ idx: 0, kind: "close", value: "all" }] });
+  const s = F.resolve(o, bars, 1);
+  assert.equal(s.status, "closed");
+  assert.equal(s.legs.length, 1);
+  assert.equal(s.legs[0].reason, "close");
+  assert.equal(s.exitIdx, 0);
+});
+
+test("limit cancelled at the placement bar never fills, even if a later bar touches entry", () => {
+  const bars = [bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1, 1.0985, 1.099)];
+  const o = order({ type: "limit", entry: 1.099, sl: 1.098, targets: [{ price: 1.102, pct: 1 }],
+    actions: [{ idx: 0, kind: "cancel", value: null }] });
+  const s = F.resolve(o, bars, 1);
+  assert.equal(s.status, "cancelled");
+  assert.equal(s.exitIdx, 0);
+  assert.equal(s.fillIdx, -1);
+});
+
+test("BE arming never lowers a stop the user already raised above breakeven", () => {
+  // Stop raised to 1.1005 on bar 1 (applies from bar 2). BE trigger 1.101 armed on bar 2
+  // would set the stop to 1.1 (entry) — worse than 1.1005, so it must not be applied.
+  const bars = [bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1004, 1.1001, 1.1003),
+    bar(1.1003, 1.1012, 1.1006, 1.101), bar(1.101, 1.1011, 1.1004, 1.1005)];
+  const o = order({ type: "market", entry: 1.1, sl: 1.099, targets: [{ price: 1.104, pct: 1 }],
+    be: { trigger: 1.101, offsetPips: 0 }, actions: [{ idx: 1, kind: "sl", value: 1.1005 }] });
+  const s = F.resolve(o, bars, 3);
+  assert.equal(s.beArmedIdx, 2);
+  assert.equal(s.status, "closed");
+  assert.equal(s.exitIdx, 3);
+  assert.equal(s.exitLevel, 1.1005);
+  assert.equal(s.reason, "stop");
+});

@@ -86,7 +86,12 @@
     var be = n.be, beStop = null, armNext = false, riskCash = 0, li = 0, onBe = false;
 
     function applyLevel(i) {
-      if (armNext) { s.sl = beStop; onBe = true; armNext = false; }
+      if (armNext) {
+        // A BE stop only ever tightens: never overwrite a stop the user already moved past it.
+        var better = side > 0 ? beStop > s.sl : beStop < s.sl;
+        if (better) { s.sl = beStop; onBe = true; }
+        armNext = false;
+      }
       while (li < n.level.length && n.level[li].idx < i) {
         var a = n.level[li++];
         if (a.kind === "sl") { s.sl = a.value; onBe = false; }
@@ -161,6 +166,8 @@
 
     if (n.type === "market") open(n.placedIdx, n.entry, true);
     var last = Math.min(to, bars.length - 1);
+    // Market actions on the placement bar run at its close, before any later bar.
+    if (n.placedIdx <= last && marketActions(n.placedIdx, bars[n.placedIdx])) return s;
     for (var i = n.placedIdx + 1; i <= last; i++) {
       var b = bars[i];
       applyLevel(i);
