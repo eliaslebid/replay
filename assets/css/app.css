@@ -208,3 +208,31 @@ tbody tr:hover { background: var(--ink-3); }
   .fields { grid-template-columns: 1fr; }
   .statgrid { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* --- positions panel and account bar (multi-order book) ------------------- */
+.chartwrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+/* The chart, rail and veil stay absolutely positioned over grid row 1 only. */
+.chartwrap > #chart, .chartwrap > .rail, .chartwrap > .veil { grid-row: 1; grid-column: 1; }
+.positions { grid-row: 2; grid-column: 1; position: relative; z-index: 6; background: var(--ink-2);
+  border-top: 1px solid var(--line, #232a37); max-height: 34vh; overflow: auto; font-size: .78rem; }
+.ptabs { display: flex; gap: 4px; padding: 4px 8px; position: sticky; top: 0; background: inherit; }
+.ptabs button[aria-selected="true"] { background: #232a37; }
+.ptabs .count { opacity: .7; margin-left: 4px; }
+.ptable table { width: 100%; border-collapse: collapse; }
+.ptable td, .ptable th { padding: 3px 8px; text-align: right; white-space: nowrap; }
+.ptable .l { text-align: left; }
+.ptable td.long { color: #4cc286; } .ptable td.short { color: #e0687a; }
+.ptable .acts button { font-size: .7rem; padding: 1px 6px; margin-left: 2px; }
+.acct { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: .74rem; }
+.acct .bal { color: var(--text); }
+.acct .eq { color: var(--text-2); }
+.acct button { padding: 1px 6px; }
+@media (max-width: 900px) {
+  .chartwrap { height: auto; grid-template-rows: 58vh auto; }
+}
+@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } }
+.acct { flex-shrink: 0; white-space: nowrap; }
+@media (min-width: 901px) {
+  .appbar .bar-group { flex-shrink: 0; flex-wrap: nowrap; }
+  .appbar .clock { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}

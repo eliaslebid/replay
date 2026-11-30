@@ -18,11 +18,6 @@
   var F = window.ReplayFill;
   var $ = function (id) { return document.getElementById(id); };
 
-  /* --- cost model (client-side port of smc_trading.backtest.costs) -------- */
-  var SPREAD_KZ = 1.0;   // pips, inside a killzone (thin, liquid)
-  var SPREAD_OFF = 2.5;  // pips, outside one
-  var STOP_SLIP = 0.5;   // extra pips given up when a stop triggers
-  var ACCOUNT = 100000;  // notional practice account, USD
   var SESSION_BARS = 2880; // 10 trading days of M5 per loaded session
   /* klinecharts 9.8.10 fits the price axis to every bar it holds, not to the
      visible window, so handing it the whole history squashes the candles into
@@ -30,8 +25,6 @@
      and trim it as replay advances; `S.display` still holds the full fold. */
   var CHART_BARS = 340;
   var CHART_SLACK = 160;
-  var STORE_JOURNAL = "smcreplay.journal.v1";
-  var STORE_SESSION = "smcreplay.session.v1";
 
   var S = {
     inst: null, tf: null, tfSec: 300,
@@ -40,13 +33,22 @@
     display: [],   // `bars` revealed so far, folded into the display timeframe
     cursor: 0,
     dir: "long",
-    trade: null, closed: null,
-    journal: [],
     timer: null,
     overlays: { zones: [], marks: [], drawings: [] },
-    lines: { entry: null, sl: null, tp: null },
+    lines: {},     // order id -> [overlay ids] for live order lines
+    draft: {},     // the ticket's bracket: {entry, sl, tp} overlay ids
     lastZone: null,
   };
+
+  var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
+  var storage = (function () {
+    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
+  })();
+  var session = St.load(storage);
+  var lastState = null;
+  function save() { St.save(storage, session); }
+  function costsSnap() { return Co.snapshot(session.prefs.costs, session.prefs.custom); }
+  function state() { return O.stateAt(session.book, S.bars, S.cursor); }
 
   /* --- small helpers ------------------------------------------------------ */
   function digits() { return S.inst ? S.inst.digits : 5; }
@@ -65,45 +67,6 @@
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
-  }
-
-  function store(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ }
-  }
-  function recall(key, fallback) {
-    try {
-      var raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) { return fallback; }
-  }
-
-  /* --- pessimistic exit pricing ------------------------------------------ */
-  function exitPrice(sideSign, level, inKz, isStop) {
-    var half = (inKz ? SPREAD_KZ : SPREAD_OFF) / 2;
-    var adverse = (half + (isStop ? STOP_SLIP : 0)) * pip();
-    return level - sideSign * adverse;
-  }
-
-  /* Settle the trade over every M5 bar after placement, with costs. Whether
-     and when the order filled comes from ReplayFill — the same function the
-     live replay uses — so the booked trade is the one you watched. */
-  function priceTrade(t) {
-    var side = t.dir === "long" ? 1 : -1;
-    var st = F.resolve(t, S.bars, S.bars.length - 1);
-    if (st.status === "pending" || st.status === "cancelled") return null;
-    var risk = Math.abs(st.fillPrice - t.sl);
-    if (!risk) return null;
-    var i = st.status === "closed" ? st.exitIdx : S.bars.length - 1;
-    var b = S.bars[i];
-    var level = st.status === "closed" ? st.exitLevel : b.close;
-    var exit = exitPrice(side, level, !!b.session, st.reason === "stop");
-    return {
-      r: (side * (exit - st.fillPrice)) / risk,
-      reason: st.status === "closed" ? st.reason : "open",
-      exitTime: b.time,
-      fillTime: S.bars[st.fillIdx].time,
-      fill: st.fillPrice,
-    };
   }
 
   /* --- chart -------------------------------------------------------------- */
@@ -238,13 +201,15 @@
     });
     applyCharted();
     redrawBracket();
+    refresh();
   }
 
-  /* --- trade bracket -------------------------------------------------------- */
+  /* --- draft bracket (the ticket) -------------------------------------------- */
   function removeBracket() {
-    Object.keys(S.lines).forEach(function (k) {
-      if (S.lines[k]) { chart.removeOverlay(S.lines[k]); S.lines[k] = null; }
+    Object.keys(S.draft).forEach(function (k) {
+      if (S.draft[k]) { chart.removeOverlay(S.draft[k]); S.draft[k] = null; }
     });
+    S.draft = {};
   }
 
   function priceLine(key, value, color, draggable) {
@@ -256,14 +221,7 @@
       points: [{ timestamp: b.time * 1000, value: value }],
       styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
       onPressedMoveEnd: function (e) {
-        var v = e.overlay.points[0].value;
-        $(key).value = fmt(v);
-        // A live edit applies from the next bar on, never to bars already seen.
-        if (S.trade && !S.closed) {
-          var ed = { idx: S.cursor };
-          ed[key] = v;
-          (S.trade.edits = S.trade.edits || []).push(ed);
-        }
+        $(key).value = fmt(e.overlay.points[0].value);
         sizing();
         return false;
       },
@@ -274,11 +232,11 @@
     removeBracket();
     var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
     if (!(e && sl && tp) || !curBar()) return;
-    var live = !!(S.trade && !S.closed);
-    var pending = !!(S.trade && !S.trade.filled);
-    S.lines.entry = priceLine("entry", e, pending ? "#8a93a3" : "#d9a441", false);
-    S.lines.sl = priceLine("sl", sl, "#e0687a", !S.trade || live);
-    S.lines.tp = priceLine("tp", tp, "#4cc286", !S.trade || live);
+    S.draft = {
+      entry: priceLine("entry", e, "#d9a441", false),
+      sl: priceLine("sl", sl, "#e0687a", true),
+      tp: priceLine("tp", tp, "#4cc286", true),
+    };
   }
 
   function mark(ts, value, text) {
@@ -290,10 +248,139 @@
     if (id) S.overlays.marks.push(id);
   }
 
+  /* --- order book ------------------------------------------------------------- */
+  function place(o) {
+    var b = curBar();
+    if (!b) return null;
+    o.placedIdx = S.cursor;
+    o.symbol = S.inst.symbol;
+    o.pip = pip();
+    o.pipValue = D.pipValue(S.inst, o.entry);
+    o.digits = digits();
+    o.costs = o.costs || costsSnap();
+    if (o.type === "market") o.entry = b.close;
+    var id = O.add(session.book, o);
+    refresh();
+    return id;
+  }
+
+  function act(id, kind, value) {
+    var st = state(), row = null;
+    st.open.concat(st.pending).forEach(function (x) { if (x.order.id === id) row = x; });
+    if (!row) return;
+    if (kind === "close") {
+      if (value === "half") value = F.round2(row.res.remainingLots / 2) || "all";
+    } else if (kind === "be") {
+      kind = "sl";
+      value = row.res.rawFill;
+    }
+    O.act(session.book, id, S.cursor, kind, value);
+    refresh();
+  }
+
+  // Replaced by the replay controls (Task 1.10).
+  function goClosed(id) { toast("Go to position closed arrives with the replay controls."); }
+
+  /* The single redraw entry point: recompute the book at the cursor, book any
+     newly closed order into the journal, then redraw lines, panel, account. */
+  function refresh() {
+    if (!S.inst || !curBar()) return;
+    lastState = state();
+    lastState.closed.forEach(function (x) {
+      if (session.booked[x.order.id]) return;
+      session.booked[x.order.id] = true;
+      session.journal.push(O.journalRow(x.order, x.res, S.bars));
+      mark(S.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
+      stopAuto();
+    });
+    drawOrderLines(lastState);
+    P.render($("positions"), lastState, {
+      fmt: fmt, iso: iso, bars: S.bars, cursor: S.cursor,
+      onAction: act, onGoClosed: function (id) { goClosed(id); },
+    });
+    renderAccount(lastState);
+    renderJournal();
+    session.symbol = S.inst.symbol;
+    session.tf = S.tf;
+    session.start = $("start").value;
+    session.cursor = S.cursor;
+    save();
+  }
+
+  function renderAccount(st) {
+    var bal = session.startBalance + session.journal.filter(function (r) { return !r.legacy; })
+      .reduce(function (a, r) { return a + r.cash; }, 0) +
+      st.open.reduce(function (a, x) { return a + x.res.realizedCash; }, 0);
+    var eq = bal + st.floating;
+    var hide = session.prefs.hideBal;
+    $("acct").querySelector(".bal").textContent = hide ? "$••••" :
+      "$" + bal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    $("acct").querySelector(".eq").textContent = hide || !st.open.length ? "" :
+      " · open " + (st.floating >= 0 ? "+" : "−") + "$" + Math.abs(st.floating).toFixed(2);
+    $("acct").title = hide ? "" : "equity $" + eq.toFixed(2);
+  }
+
+  /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
+  function drawOrderLines(st) {
+    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
+    S.lines = {};
+    st.open.concat(st.pending).forEach(function (x) {
+      var o = x.order, r = x.res, ids = [];
+      var live = r.status === "open";
+      ids.push(liveLine(o.id, "entry", live ? r.fillPrice : o.entry, live ? "#d9a441" : "#8a93a3", !live));
+      ids.push(liveLine(o.id, "sl", r.sl, "#e0687a", true));
+      r.targets.forEach(function (t, k) { ids.push(liveLine(o.id, "tp" + k, t.price, "#4cc286", true)); });
+      S.lines[o.id] = ids.filter(Boolean);
+    });
+  }
+
+  function liveLine(id, key, value, color, draggable) {
+    var b = curBar();
+    return chart.createOverlay({
+      name: "priceLine", lock: !draggable,
+      points: [{ timestamp: b.time * 1000, value: value }],
+      styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
+      onPressedMoveEnd: function (e) { onLineDrag(id, key, e.overlay.points[0].value); return false; },
+    });
+  }
+
+  function onLineDrag(id, key, v) {
+    var o = O.get(session.book, id);
+    var r = lastState.open.concat(lastState.pending).filter(function (x) { return x.order.id === id; })[0];
+    if (!r) return;
+    if (key === "sl") O.act(session.book, id, S.cursor, "sl", v);
+    else if (key.indexOf("tp") === 0) {
+      var k = parseInt(key.slice(2), 10);
+      var ladder = r.res.targets.map(function (t, j) { return { price: j === k ? v : t.price, pct: t.pct }; });
+      O.act(session.book, id, S.cursor, "targets", ladder);
+    } else if (key === "entry" && r.res.status === "pending") {
+      // Moving a resting entry = cancel + re-place at the new level, same brackets.
+      O.act(session.book, id, S.cursor, "cancel", null);
+      place({ dir: o.dir, type: F.orderType(o.dir, v, curBar().close, pip()) === "limit" ? "limit" : "stop",
+        entry: v, sl: r.res.sl, targets: r.res.targets, lots: o.lots, be: o.be, tags: o.tags, model: o.model, session: o.session });
+      return;
+    }
+    refresh();
+  }
+
   /* --- data loading --------------------------------------------------------- */
   function monthOf(dateStr) { return dateStr.slice(0, 7); }
 
   async function loadSession(symbol, dateStr, cursorAt) {
+    /* Loading another symbol or date (or restarting this one) drops the book, so
+       refuse while orders are still live and leave the current view alone. */
+    var switching = session.symbol !== symbol || session.start !== dateStr || cursorAt == null;
+    if (S.bars.length && switching) {
+      var live = state();
+      if (live.open.length || live.pending.length) {
+        toast("Close or cancel open orders before loading another date or symbol.");
+        $("symbol").value = S.inst.symbol;
+        $("start").value = session.start;
+        $("start").min = S.inst.start;
+        $("start").max = S.inst.end;
+        return;
+      }
+    }
     stopAuto();
     $("veil").hidden = false;
     $("veil").textContent = "loading " + symbol + "…";
@@ -338,28 +425,23 @@
     S.context = all.slice(0, from);
     S.bars = all.slice(from, from + SESSION_BARS + 3000); // extra tail so late trades can resolve
     S.cursor = Math.min(cursorAt != null ? cursorAt : 60, S.bars.length - 1);
-    S.trade = null; S.closed = null;
+
+    if (switching) { session.book = O.create(); session.booked = {}; }
+    session.symbol = S.inst.symbol;
+    session.start = dateStr;
+    lastState = null;
+    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
+    S.lines = {};
 
     clearOverlays(["zones", "marks", "drawings"]);
     removeBracket();
     render();
 
     ["next1", "next10", "play", "enter"].forEach(function (id) { $(id).disabled = false; });
-    $("cancel").disabled = true;
-    $("log").disabled = true;
     $("veil").hidden = true;
 
     setDefaults();
     tick();
-    persistSession();
-  }
-
-  function persistSession() {
-    if (!S.inst) return;
-    store(STORE_SESSION, {
-      symbol: S.inst.symbol, tf: S.tf, cursor: S.cursor,
-      start: $("start").value,
-    });
   }
 
   /* --- sizing --------------------------------------------------------------- */
@@ -402,7 +484,7 @@
     if (!(e && sl && tp) || e === sl || !S.inst) { $("sizing").textContent = ""; return; }
     var stopPips = Math.abs(e - sl) / pip();
     var rr = Math.abs(tp - e) / Math.abs(e - sl);
-    var cash = ACCOUNT * riskPct;
+    var cash = session.startBalance * riskPct;
     var pv = D.pipValue(S.inst, e);
     var lots = Math.max(Math.floor(cash / (stopPips * pv) / 0.01) * 0.01, 0);
     $("sizing").innerHTML =
@@ -425,11 +507,10 @@
         chart.updateData(kbar(folded.bar));
         if (shadingOn()) zoneAdd(folded.bar);
       }
-      if (S.trade && !S.closed) stepTrade();
     }
-    if (!S.trade) setDefaults();
+    setDefaults();
+    refresh();
     tick();
-    persistSession();
   }
 
   function stopAuto() {
@@ -440,99 +521,6 @@
     if ($("next1").disabled) return;
     $("play").textContent = "Pause";
     S.timer = setInterval(function () { next(1); }, parseInt($("speed").value, 10));
-  }
-
-  /* --- trades ---------------------------------------------------------------- */
-  function enterTrade() {
-    var b = curBar();
-    if (!b) return;
-    var entry = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
-    if (!(entry && sl && tp) || entry === sl) { toast("Set an entry, stop and target first."); return; }
-    var long = S.dir === "long";
-    if ((long && sl >= entry) || (!long && sl <= entry)) { toast("A " + S.dir + " stop must sit on the losing side of entry."); return; }
-    if ((long && tp <= entry) || (!long && tp >= entry)) { toast("A " + S.dir + " target must sit on the winning side of entry."); return; }
-
-    var type = F.orderType(S.dir, entry, b.close, pip());
-    if (type === "market") entry = b.close; // "at the close" means the close
-    if (type === "stop" && ((long && sl >= b.close) || (!long && sl <= b.close))) {
-      toast("That stop order's stop is already through the current price."); return;
-    }
-
-    S.trade = {
-      symbol: S.inst.symbol, dir: S.dir, type: type, entry: entry, sl: sl, tp: tp,
-      placedIdx: S.cursor, entryTime: b.time, filled: type === "market",
-      risk: parseFloat($("risk").value) || 1,
-      plannedRR: Math.abs(tp - entry) / Math.abs(entry - sl),
-    };
-    S.closed = null;
-    $("entry").value = fmt(entry);
-    $("logmsg").textContent = "";
-    redrawBracket();
-    if (type === "market") mark(b.time, entry, S.dir.toUpperCase());
-    else toast(orderLabel(S.trade) + " placed at " + fmt(entry) + " — waiting for price.");
-    $("cancel").disabled = false;
-    $("enter").disabled = true;
-    $("log").disabled = true;
-    tick();
-  }
-
-  function orderLabel(t) {
-    var side = t.dir === "long" ? "Buy" : "Sell";
-    return t.type === "market" ? side : side + " " + t.type;
-  }
-
-  function clearTrade() {
-    S.trade = null; S.closed = null;
-    removeBracket();
-    $("cancel").disabled = true;
-    $("enter").disabled = false;
-    $("log").disabled = true;
-    setDefaults();
-    tick();
-  }
-
-  /* Live replay step — the same ReplayFill walk as the logged price, up to
-     the bar on screen. The live R is indicative (no costs); the logged number
-     comes from priceTrade(). */
-  function stepTrade() {
-    var t = S.trade;
-    var st = F.resolve(t, S.bars, S.cursor);
-    if (!t.filled && st.fillIdx >= 0) {
-      t.filled = true;
-      t.fillPrice = st.fillPrice;
-      mark(S.bars[st.fillIdx].time, st.fillPrice, "FILL " + S.dir.toUpperCase());
-      redrawBracket();
-    }
-    if (st.status === "cancelled") {
-      toast(orderLabel(t) + " cancelled — a bar closed beyond the stop before it filled.");
-      clearTrade();
-      return;
-    }
-    if (st.status !== "closed") return;
-    var r = ((st.exitLevel - st.fillPrice) / Math.abs(st.fillPrice - t.sl)) * (t.dir === "long" ? 1 : -1);
-    S.closed = { reason: st.reason, r: r, exitTime: S.bars[st.exitIdx].time };
-    mark(S.bars[st.exitIdx].time, st.exitLevel, (r > 0 ? "+" : "") + r.toFixed(1) + "R");
-    stopAuto();
-    $("log").disabled = false;
-  }
-
-  function logTrade() {
-    if (!S.trade) return;
-    var priced = priceTrade(S.trade);
-    if (!priced) { $("logmsg").textContent = "Could not price that trade."; return; }
-    S.journal.push({
-      symbol: S.trade.symbol, dir: S.trade.dir, type: S.trade.type,
-      entry: priced.fill, fillTime: priced.fillTime,
-      sl: S.trade.sl, tp: S.trade.tp, entryTime: S.trade.entryTime,
-      exitTime: priced.exitTime, reason: priced.reason, r: priced.r,
-      risk: S.trade.risk, plannedRR: S.trade.plannedRR, digits: digits(),
-      edits: (S.trade.edits || []).length,
-    });
-    store(STORE_JOURNAL, S.journal);
-    renderJournal();
-    clearTrade();
-    $("logmsg").textContent =
-      "Logged " + (priced.r >= 0 ? "+" : "") + priced.r.toFixed(3) + "R (" + priced.reason + ") — spread and slippage included.";
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -569,15 +557,15 @@
 
   function renderJournal() {
     var tb = $("tradelog");
-    tb.innerHTML = S.journal.map(function (t, i) {
+    tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
       return "<tr><td class='l'>" + (i + 1) + "</td><td class='l'>" + t.symbol +
         "</td><td class='l'>" + t.dir + "</td><td class='" + cls + "'>" +
         (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td>" + t.reason + "</td></tr>";
     }).join("");
-    $("logempty").hidden = S.journal.length > 0;
+    $("logempty").hidden = session.journal.length > 0;
 
-    var s = statsFor(S.journal);
+    var s = statsFor(session.journal);
     if (!s) { $("stats").innerHTML = ""; return; }
     var pf = s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2);
     $("stats").innerHTML =
@@ -590,15 +578,21 @@
   }
 
   function exportCsv() {
-    if (!S.journal.length) { toast("Nothing to export yet."); return; }
+    var rows = session.journal;
+    if (!rows.length) { toast("Nothing to export yet."); return; }
     var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
-      "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr"];
+      "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
+      "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs"];
     var lines = [head.join(",")];
-    S.journal.forEach(function (t, i) {
+    rows.forEach(function (t, i) {
+      var d = t.digits || 5;
+      var placed = t.placedTime != null ? t.placedTime : t.entryTime;
+      var tp = t.targets && t.targets.length ? t.targets[t.targets.length - 1].price : t.tp;
       lines.push([
-        i + 1, t.symbol, t.dir, t.type || "market", iso(t.entryTime), iso(t.fillTime || t.entryTime),
-        t.entry.toFixed(t.digits || 5), t.sl.toFixed(t.digits || 5), t.tp.toFixed(t.digits || 5),
-        iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk, (t.plannedRR || 0).toFixed(2),
+        i + 1, t.symbol, t.dir, t.type || "market", iso(placed), iso(t.fillTime || placed),
+        t.entry != null ? t.entry.toFixed(d) : "", t.sl.toFixed(d), tp != null ? tp.toFixed(d) : "",
+        iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk != null ? t.risk : "", (t.plannedRR || 0).toFixed(2),
+        t.lots != null ? t.lots : "", t.cash.toFixed(2), t.costs, (t.mfeR || 0).toFixed(2), (t.maeR || 0).toFixed(2), (t.legs || []).length,
       ].join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -610,7 +604,7 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    toast("Exported " + S.journal.length + " trades.");
+    toast("Exported " + rows.length + " trades.");
   }
 
   function shareLink() {
@@ -636,25 +630,6 @@
       "bar <b>" + shown + "</b>/" + Math.min(S.bars.length, SESSION_BARS) +
       " · <b>" + iso(b.time) + "</b> UTC · " +
       (tag ? '<span class="tag ' + tag + '">' + tag + "</span>" : '<span class="tag">off</span>');
-
-    if (!S.trade) { $("posinfo").textContent = "No open trade."; return; }
-    var t = S.trade;
-    var html = "<b>" + orderLabel(t).toUpperCase() + "</b> " + t.symbol + " @ " +
-      fmt(t.filled ? t.fillPrice || t.entry : t.entry) +
-      "<br>stop " + fmt(F.resolve(t, S.bars, S.cursor).sl) + " · target " + fmt((F.resolve(t, S.bars, S.cursor).targets[0] || { price: t.tp }).price) + "<br>";
-    if (!t.filled) {
-      html += "pending — fills when a later bar trades through " + fmt(t.entry);
-    } else if (S.closed) {
-      html += "closed <span class='" + (S.closed.r > 0 ? "pos" : "neg") + "'>" +
-        (S.closed.r > 0 ? "+" : "") + S.closed.r.toFixed(2) + "R</span> (" + S.closed.reason +
-        ") — log it to book the priced fill";
-    } else {
-      var fp = t.fillPrice || t.entry;
-      var run = ((b.close - fp) / Math.abs(fp - t.sl)) * (t.dir === "long" ? 1 : -1);
-      html += "open · running <span class='" + (run >= 0 ? "pos" : "neg") + "'>" +
-        (run >= 0 ? "+" : "") + run.toFixed(2) + "R</span>";
-    }
-    $("posinfo").innerHTML = html;
   }
 
   /* --- controls ---------------------------------------------------------------- */
@@ -673,7 +648,7 @@
     document.querySelectorAll("#dirseg button").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.dir === dir));
     });
-    if (!S.trade) setDefaults();
+    setDefaults();
   }
 
   function armTool(btn) {
@@ -684,7 +659,6 @@
 
   /* --- boot ---------------------------------------------------------------------- */
   async function boot() {
-    S.journal = recall(STORE_JOURNAL, []);
     renderJournal();
 
     var manifest;
@@ -708,7 +682,7 @@
 
     // Priority: a shared link, then the last local session, then a sane default.
     var params = new URLSearchParams(location.search);
-    var saved = recall(STORE_SESSION, null);
+    var saved = session;
     var symbol = params.get("sym") || (saved && saved.symbol) || manifest.instruments[0].symbol;
     var tfId = params.get("tf") || (saved && saved.tf) || "5m";
     var inst = D.instrument(symbol) || manifest.instruments[0];
@@ -739,18 +713,33 @@
   $("next1").onclick = function () { next(1); };
   $("next10").onclick = function () { next(10); };
   $("play").onclick = toggleAuto;
-  $("enter").onclick = enterTrade;
-  $("cancel").onclick = clearTrade;
-  $("log").onclick = logTrade;
+  $("enter").onclick = function () {
+    var b = curBar();
+    if (!b) return;
+    var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
+    if (!(e && sl && tp) || e === sl) { toast("Set an entry, stop and target first."); return; }
+    var long = S.dir === "long";
+    if ((long && sl >= e) || (!long && sl <= e)) { toast("A " + S.dir + " stop must sit on the losing side of entry."); return; }
+    if ((long && tp <= e) || (!long && tp >= e)) { toast("A " + S.dir + " target must sit on the winning side of entry."); return; }
+    var type = F.orderType(S.dir, e, b.close, pip());
+    if (type === "stop" && ((long && sl >= b.close) || (!long && sl <= b.close))) {
+      toast("That stop order's stop is already through the current price."); return;
+    }
+    var A = window.ReplayAccount;
+    var size = A.sizeOrder({ mode: "pct", value: parseFloat($("risk").value) || 1, base: "initial",
+      startBalance: session.startBalance, entry: e, sl: sl, pip: pip(), pipValue: D.pipValue(S.inst, e) });
+    if (!(size.lots > 0)) { toast("Risk too small for the minimum lot size."); return; }
+    place({ dir: S.dir, type: type, entry: e, sl: sl, targets: [{ price: tp, pct: 1 }], lots: size.lots });
+  };
+  $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
   $("share").onclick = shareLink;
 
   $("reset").onclick = function () {
-    if (!S.journal.length) { toast("The journal is already empty."); return; }
-    if (!confirm("Clear all " + S.journal.length + " logged trades? This cannot be undone.")) return;
-    S.journal = [];
-    store(STORE_JOURNAL, S.journal);
-    renderJournal();
+    if (!session.journal.length) { toast("The journal is already empty."); return; }
+    if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
+    session.journal = [];
+    refresh();
     toast("Journal cleared.");
   };
 
@@ -765,7 +754,8 @@
     S.tf = this.value;
     S.tfSec = D.timeframe(this.value).seconds;
     if (S.bars.length) { render(); tick(); }
-    persistSession();
+    session.tf = S.tf;
+    save();
   };
 
   $("speed").onchange = function () {
@@ -775,7 +765,7 @@
   ["entry", "sl", "tp", "risk"].forEach(function (id) {
     $(id).oninput = function () {
       sizing();
-      if (!S.trade) redrawBracket();
+      redrawBracket();
     };
   });
 
@@ -811,11 +801,13 @@
     else if (k === "b") { setDir("long"); }
     else if (k === "s") { setDir("short"); }
     else if (k === "r") { randomDate(); }
-    else if (k === "enter") { if (!$("enter").disabled) enterTrade(); }
+    else if (k === "enter") { if (!$("enter").disabled) $("enter").onclick(); }
   });
 
   window.addEventListener("resize", function () { chart.resize(); });
 
-  window.__replay = { chart: chart, S: S, D: D };
+  if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
+
+  window.__replay = { chart: chart, S: S, D: D, session: session, state: state, place: place, act: act };
   boot();
 })();

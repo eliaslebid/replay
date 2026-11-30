@@ -45,6 +45,11 @@
     </select>
   </div>
 
+  <div class="acct" id="acct" aria-live="polite">
+    <span class="bal">—</span><span class="eq"></span>
+    <button id="hideBal" class="btn-ghost" title="Hide balances" aria-label="Hide balances">◐</button>
+  </div>
+
   <p class="clock" id="clock" role="status" aria-live="polite">Loading instruments…</p>
 </header>
 
@@ -63,6 +68,14 @@
     </div>
     <div id="chart" tabindex="-1"></div>
     <div class="veil" id="veil">loading…</div>
+    <section id="positions" class="positions" aria-label="Positions and orders">
+      <nav class="ptabs" role="tablist">
+        <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
+        <button role="tab" data-tab="pending" aria-selected="false">Orders <span class="count">0</span></button>
+        <button role="tab" data-tab="closed" aria-selected="false">History <span class="count">0</span></button>
+      </nav>
+      <div class="ptable" id="ptable"></div>
+    </section>
   </div>
 
   <aside class="panel" aria-label="Trading panel">
@@ -81,21 +94,11 @@
       <p class="readout" id="sizing" aria-live="polite"></p>
       <div class="actions">
         <button id="enter" class="btn-amber" disabled title="Market at the close, or a pending limit/stop if the entry is away from it">Place order</button>
-        <button id="cancel" disabled>Clear</button>
       </div>
       <p class="hint">
         <kbd>N</kbd> next bar · <kbd>Space</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
         Stop and target lines are draggable. The default stop is sized from recent range, with a 2R target.
       </p>
-    </section>
-
-    <section class="box">
-      <h2>Open position</h2>
-      <p class="readout" id="posinfo" aria-live="polite">No open trade.</p>
-      <div class="actions">
-        <button id="log" class="btn-amber" disabled>Log trade</button>
-      </div>
-      <p class="hint" id="logmsg"></p>
     </section>
 
     <section class="box">
@@ -126,7 +129,12 @@
 
 <script src="../assets/js/klinecharts.min.js"></script>
 <script src="../assets/js/data.js"></script>
+<script src="../assets/js/costs.js"></script>
 <script src="../assets/js/fill.js"></script>
+<script src="../assets/js/account.js"></script>
+<script src="../assets/js/orders.js"></script>
+<script src="../assets/js/store.js"></script>
+<script src="../assets/js/positions.js"></script>
 <script src="../assets/js/app.js"></script>
 </body>
 </html>

@@ -1,0 +1,66 @@
+/* Positions / orders / history table. Rendering only; actions go back
+   through ctx.onAction(id, kind, value) and ctx.onGoClosed(id). */
+(function (root) {
+  "use strict";
+  var tab = "open";
+
+  function money(v) {
+    var s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v < 0 ? "−$" : "$") + s;
+  }
+  function rcell(r) { return '<td class="' + (r >= 0 ? "pos" : "neg") + '">' + (r >= 0 ? "+" : "") + r.toFixed(2) + "R</td>"; }
+
+  function rowOpen(x, ctx) {
+    var o = x.order, r = x.res, b = ctx.bars[ctx.cursor];
+    var side = o.dir === "long" ? 1 : -1;
+    var run = r.riskRaw ? (side * (b.close - r.rawFill)) / r.riskRaw : 0;
+    return "<tr data-id='" + o.id + "'><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" + o.dir +
+      "</td><td>" + r.remainingLots.toFixed(2) + "</td><td>" + ctx.fmt(r.fillPrice) + "</td><td>" + ctx.fmt(r.sl) +
+      "</td><td>" + (r.targets[0] ? ctx.fmt(r.targets[0].price) : "—") + "</td>" + rcell(run) +
+      "<td>" + money(r.realizedCash) + "</td><td class='acts'>" +
+      "<button data-a='be'>BE</button><button data-a='half'>½</button><button data-a='close'>Close</button>" +
+      "<button data-a='goto'>⇥</button></td></tr>";
+  }
+  function rowPending(x, ctx) {
+    var o = x.order;
+    return "<tr data-id='" + o.id + "'><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" +
+      (o.dir === "long" ? "buy " : "sell ") + o.type + "</td><td>" + o.lots.toFixed(2) + "</td><td>" + ctx.fmt(o.entry) +
+      "</td><td>" + ctx.fmt(x.res.sl) + "</td><td>" + (x.res.targets[0] ? ctx.fmt(x.res.targets[0].price) : "—") +
+      "</td><td></td><td></td><td class='acts'><button data-a='cancel'>Cancel</button></td></tr>";
+  }
+  function rowClosed(x, ctx) {
+    var o = x.order, r = x.res;
+    return "<tr><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" + o.dir + "</td><td>" + o.lots.toFixed(2) +
+      "</td><td>" + ctx.fmt(r.fillPrice) + "</td><td>" + ctx.iso(ctx.bars[r.exitIdx].time) + "</td><td>" + r.reason +
+      "</td>" + rcell(r.r) + "<td>" + money(r.realizedCash) + "</td><td>" + r.mfeR.toFixed(1) + "/" + r.maeR.toFixed(1) + "R</td></tr>";
+  }
+  var HEAD = {
+    open: "<tr><th class='l'>Sym</th><th class='l'>Side</th><th>Lots</th><th>Fill</th><th>Stop</th><th>Next TP</th><th>Run</th><th>Realized</th><th></th></tr>",
+    pending: "<tr><th class='l'>Sym</th><th class='l'>Order</th><th>Lots</th><th>Entry</th><th>Stop</th><th>TP</th><th></th><th></th><th></th></tr>",
+    closed: "<tr><th class='l'>Sym</th><th class='l'>Side</th><th>Lots</th><th>Fill</th><th>Exit</th><th>Why</th><th>R</th><th>$</th><th>MFE/MAE</th></tr>",
+  };
+
+  function render(el, state, ctx) {
+    var lists = { open: state.open, pending: state.pending, closed: state.closed.slice().reverse() };
+    el.querySelectorAll(".ptabs button").forEach(function (b) {
+      b.querySelector(".count").textContent = String(lists[b.dataset.tab].length);
+      b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+      b.onclick = function () { tab = b.dataset.tab; render(el, state, ctx); };
+    });
+    var fn = { open: rowOpen, pending: rowPending, closed: rowClosed }[tab];
+    var body = lists[tab].map(function (x) { return fn(x, ctx); }).join("");
+    el.querySelector(".ptable").innerHTML = "<table>" + HEAD[tab] + body + "</table>" +
+      (body ? "" : "<p class='empty'>Nothing here.</p>");
+    el.querySelectorAll("tr[data-id] button").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = parseInt(btn.closest("tr").dataset.id, 10), a = btn.dataset.a;
+        if (a === "goto") return ctx.onGoClosed(id);
+        if (a === "half") return ctx.onAction(id, "close", "half");
+        if (a === "close") return ctx.onAction(id, "close", "all");
+        ctx.onAction(id, a, null);
+      };
+    });
+  }
+
+  root.ReplayPositions = { render: render };
+})(this);
