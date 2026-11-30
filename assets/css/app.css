@@ -261,3 +261,10 @@ tbody tr:hover { background: var(--ink-3); }
   padding: 5px 10px; background: var(--ink-2); border-top: 1px solid var(--line); font-size: .76rem; color: var(--text-2); }
 .quickbar .chk { margin: 0 0 0 6px; }
 .quickbar input[inputmode] { width: 3.4rem; }
+
+/* --- ordering from the chart ---------------------------------------------- */
+.ctxmenu, .posplace { position: absolute; z-index: 20; }
+.ctxmenu { background: #11151c; border: 1px solid #232a37; border-radius: 6px; padding: 4px; display: grid; }
+.ctxmenu[hidden], .posplace[hidden] { display: none; }
+.ctxmenu button { text-align: left; padding: 6px 10px; }
+.posplace { font-size: .72rem; padding: 2px 8px; }

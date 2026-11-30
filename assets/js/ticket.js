@@ -192,6 +192,7 @@
       },
       setDraftFromLevels: function (lv) {
         var c = ctx.live();
+        if (!c) return;
         st.dir = lv.dir;
         st.type = F.orderType(lv.dir, lv.entry, c.close, c.pip);
         $("entry").value = lv.entry.toFixed(c.digits);

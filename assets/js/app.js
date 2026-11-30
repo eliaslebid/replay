@@ -98,6 +98,58 @@
     },
   });
 
+
+  /* --- long / short position tool ---------------------------------------------
+     Three clicks: entry, stop, target. "Place order" prefills the ticket (never places). */
+  function positionOverlay(dir) {
+    var sign = dir === "long" ? 1 : -1;
+    return {
+      name: dir + "Position", totalStep: 4, needDefaultPointFigure: true,
+      createPointFigures: function (o) {
+        var c = o.coordinates;
+        if (c.length < 2) return [];
+        var x0 = c[0].x, x1 = Math.max(c[1].x, (c[2] || c[1]).x, x0 + 60);
+        var figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: x1 - x0, height: Math.abs(c[1].y - c[0].y) },
+          styles: { style: "fill", color: "rgba(224,104,122,.18)" } }];
+        if (c[2]) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: x1 - x0, height: Math.abs(c[2].y - c[0].y) },
+          styles: { style: "fill", color: "rgba(76,194,134,.18)" } });
+        var pts = o.overlay.points;
+        if (pts[2]) {
+          var rr = Math.abs(pts[2].value - pts[0].value) / Math.abs(pts[0].value - pts[1].value || 1e-9);
+          figs.push({ type: "text", attrs: { x: x0 + 4, y: c[0].y - 4, text: (sign > 0 ? "Long" : "Short") + " " + rr.toFixed(2) + "R" } });
+        }
+        return figs;
+      },
+      onDrawEnd: function (e) { showPlace(e.overlay); return false; },
+      onSelected: function (e) { showPlace(e.overlay); return false; },
+      onPressedMoveEnd: function (e) { showPlace(e.overlay); return false; },
+    };
+  }
+  klinecharts.registerOverlay(positionOverlay("long"));
+  klinecharts.registerOverlay(positionOverlay("short"));
+
+  /* Pixel offset of the chart canvas inside .chartwrap (the menu and button live in the wrap). */
+  function chartOffset() {
+    var w = $("chart").parentNode.getBoundingClientRect(), c = $("chart").getBoundingClientRect();
+    return { x: c.left - w.left, y: c.top - w.top };
+  }
+  function showPlace(ov) {
+    var p = ov.points;
+    if (!p || p.length < 3) return;
+    var dir = ov.name === "longPosition" ? "long" : "short";
+    var px = chart.convertToPixel([{ timestamp: p[0].timestamp, value: p[0].value }], { paneId: "candle_pane" })[0];
+    if (!px) return;
+    var off = chartOffset(), btn = $("posPlace");
+    btn.style.left = (off.x + px.x) + "px";
+    btn.style.top = Math.max(0, off.y + px.y - 28) + "px";
+    btn.hidden = false;
+    var lv = { dir: dir, entry: p[0].value, sl: p[1].value, tp: p[2].value };
+    btn.onclick = function () {
+      btn.hidden = true;
+      ticket.setDraftFromLevels(lv);
+    };
+  }
+
   var chart = klinecharts.init("chart", { timezone: "UTC" });
   chart.setStyles({
     grid: { horizontal: { color: "#181e28" }, vertical: { color: "#181e28" } },
@@ -777,8 +829,9 @@
       if (tool === "cursor") return;
       var id = chart.createOverlay({
         name: tool,
-        onDrawEnd: function () {
+        onDrawEnd: function (e) {
           armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+          if (/Position$/.test(tool)) showPlace(e.overlay);
           return false;
         },
       });
@@ -786,7 +839,43 @@
     };
   });
 
-  $("clearDrawings").onclick = function () { clearOverlays(["drawings"]); };
+  $("clearDrawings").onclick = function () { clearOverlays(["drawings"]); $("posPlace").hidden = true; };
+
+  /* --- right-click at a price: prefill a limit/stop ticket (never places) -------- */
+  function priceAtY(y) {
+    var p = chart.convertFromPixel([{ x: 0, y: y }], { paneId: "candle_pane" });
+    p = p && p[0];
+    return p && isFinite(p.value) ? p.value : null;
+  }
+  $("chart").addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    var rect = $("chart").getBoundingClientRect();
+    var price = priceAtY(e.clientY - rect.top);
+    if (!price || !curBar()) return;
+    var below = price < curBar().close;
+    var items = below ? [["long", "Buy limit"], ["short", "Sell stop"]]
+                      : [["short", "Sell limit"], ["long", "Buy stop"]];
+    var m = $("ctxmenu");
+    m.innerHTML = items.map(function (it) {   // fixed labels + a formatted number only
+      return "<button role='menuitem' data-dir='" + it[0] + "'>" + it[1] + " @ " + fmt(price) + "</button>";
+    }).join("");
+    var off = chartOffset();
+    m.style.left = (off.x + e.clientX - rect.left) + "px";
+    m.style.top = (off.y + e.clientY - rect.top) + "px";
+    m.hidden = false;
+    m.querySelectorAll("button").forEach(function (b) {
+      b.onclick = function () {
+        m.hidden = true;
+        var sign = b.dataset.dir === "long" ? 1 : -1, stop = defaultStopPips() * pip();
+        ticket.setDraftFromLevels({ dir: b.dataset.dir, entry: price, sl: price - sign * stop, tp: price + sign * 2 * stop });
+      };
+    });
+  });
+  document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("ctxmenu").hidden = true; });
+  // A stale Place-order button must not outlive the position it belongs to.
+  $("chart").addEventListener("mousedown", function () { $("posPlace").hidden = true; }, true);
+
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
