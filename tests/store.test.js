@@ -47,3 +47,13 @@ test("corrupt storage falls back to a fresh session", () => {
   const s = St.load(mem({ "smcreplay.sessions.v1": "{not json" }));
   assert.equal(s.id, "default");
 });
+
+test("blocked storage (getItem and setItem throw) degrades to a fresh session", () => {
+  const blocked = {
+    getItem: () => { throw new Error("SecurityError"); },
+    setItem: () => { throw new Error("SecurityError"); },
+  };
+  const s = St.load(blocked);
+  assert.equal(s.id, "default");
+  assert.equal(s.v, 2);
+});

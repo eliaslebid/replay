@@ -45,7 +45,7 @@
       var s = read(st, PREFIX + idx.current);
       if (s && s.v === 2) return s;
     }
-    var hasV1 = st.getItem(V1_JOURNAL) != null || st.getItem(V1_SESSION) != null;
+    var hasV1 = read(st, V1_JOURNAL) != null || read(st, V1_SESSION) != null;
     var out = hasV1 ? migrate(st) : fresh();
     save(st, out);
     return out;
