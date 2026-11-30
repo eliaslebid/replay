@@ -44,3 +44,23 @@ test("a limit order keeps its entry; market uses the close", () => {
   assert.equal(o.entry, 1.099);
   assert.equal(T.buildOrder(draft({ entry: 1.2 }), ctx).entry, 1.1);
 });
+test("estimate: a 50/50 ladder at 1R/2R plans 1.5R", () => {
+  const d = draft({ legs: [{ mode: "r", value: 1, pct: 50 }, { mode: "r", value: 2, pct: 50 }] });
+  const o = T.buildOrder(d, ctx);
+  const e = T.estimate(o, ctx);
+  assert.equal(e.loss.toFixed(2), "1000.00");
+  assert.equal(e.profit.toFixed(2), "1500.00");   // 0.5*1000 + 0.5*2000
+  assert.equal(e.r.toFixed(2), "1.50");
+});
+test("breakeven trigger must be above 0R and finite", () => {
+  for (const v of [0, -1, NaN]) {
+    assert.throws(() => T.buildOrder(draft({ be: { mode: "r", value: v, offsetPips: 0 } }), ctx), /Breakeven trigger must be above 0R\./);
+  }
+  assert.ok(T.buildOrder(draft({ be: { mode: "r", value: 0.5, offsetPips: 0 } }), ctx).be);
+});
+test("lots-mode size floors to 0.01 and rejects below it", () => {
+  assert.throws(() => T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0.005 }), ctx), /Size must be at least 0.01 lots\./);
+  assert.throws(() => T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0 }), ctx), /Size must be at least 0.01 lots\./);
+  assert.equal(T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0.019 }), ctx).lots, 0.01);
+  assert.equal(T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0.5 }), ctx).lots, 0.5);
+});

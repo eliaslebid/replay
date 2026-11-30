@@ -116,6 +116,11 @@ test("ticket: 50/50 ladder books two legs", async ({ page }) => {
   await page.locator("#legs .leg").nth(0).locator(".lv").fill("1");
   await page.locator("#legs .leg").nth(1).locator(".lv").fill("2");
   await page.click("#enter");
+  const placed = await R(page, () => window.__replay.session.book.orders[0]);
+  expect(placed.targets.map((t) => t.pct)).toEqual([0.5, 0.5]);
+  const risk = Math.abs(placed.entry - placed.sl);
+  expect(Math.abs(placed.targets[0].price - (placed.entry + risk))).toBeLessThan(1e-9);
+  expect(Math.abs(placed.targets[1].price - (placed.entry + 2 * risk))).toBeLessThan(1e-9);
   for (let k = 0; k < 60; k++) await page.click("#next10");
   const legs = await R(page, () => {
     const st = window.__replay.state();
@@ -131,6 +136,10 @@ test("ticket: auto-BE arms and books a BE exit or a target", async ({ page }) =>
   await page.fill("#slValue", "6");
   await page.check("#beOn");
   await page.click("#enter");
+  const placedBe = await R(page, () => window.__replay.session.book.orders[0]);
+  expect(placedBe.be).not.toBeNull();
+  expect(Math.abs(placedBe.be.trigger - (placedBe.entry + Math.abs(placedBe.entry - placedBe.sl)))).toBeLessThan(1e-9);
+  expect(placedBe.be.offsetPips).toBe(0);
   for (let k = 0; k < 60; k++) await page.click("#next10");
   const res = await R(page, () => {
     const st = window.__replay.state();
@@ -154,4 +163,15 @@ test("ticket rejects a long limit above price", async ({ page }) => {
   const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
   await page.fill("#entry", String((px + 0.002).toFixed(5)));
   await expect(page.locator("#ticketError")).toContainText("below");
+});
+
+test("ticket: tags and model are stored on the placed order", async ({ page }) => {
+  await open(page);
+  await page.fill("#slValue", "8");
+  await page.fill("#tags", "a,b");
+  await page.selectOption("#model", "OFC");
+  await page.click("#enter");
+  const o = await R(page, () => window.__replay.session.book.orders[0]);
+  expect(o.tags).toEqual(["a", "b"]);
+  expect(o.model).toBe("OFC");
 });

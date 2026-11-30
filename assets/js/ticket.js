@@ -32,6 +32,17 @@
     return { ok: true, error: null };
   }
 
+  /* Lots are whole hundredths; floor so a typed 0.019 never rounds up into extra risk. */
+  function floorLots(v) { return Math.floor(v * 100 + 1e-9) / 100; }
+
+  /* Estimated loss at the stop and the ladder-weighted profit, in cash and R. */
+  function estimate(o, ctx) {
+    var pips = function (a) { return Math.abs(a - o.entry) / ctx.pip; };
+    var loss = A.cashFor(pips(o.sl), o.lots, ctx.pipValue);
+    var profit = o.targets.reduce(function (a, t) { return a + t.pct * A.cashFor(pips(t.price), o.lots, ctx.pipValue); }, 0);
+    return { loss: loss, profit: profit, r: loss > 0 ? profit / loss : 0 };
+  }
+
   function buildOrder(d, ctx) {
     var v = validate(d, ctx.close, ctx.pip);
     if (!v.ok) throw new Error(v.error);
@@ -43,7 +54,12 @@
     var probeLots = 1;
     var sl = A.levelFrom(d.sl.mode, d.sl.value, entry, d.dir, "sl", ctx.pip, probeLots, ctx.pipValue);
     if (!(Math.abs(entry - sl) > ctx.pip * 0.1)) throw new Error("Set a stop away from the entry.");
-    var size = A.sizeOrder({ mode: d.sizeMode, value: d.sizeValue, base: d.riskBase, startBalance: ctx.startBalance,
+    var sizeValue = d.sizeValue;
+    if (d.sizeMode === "lots") {
+      sizeValue = floorLots(d.sizeValue);
+      if (!(sizeValue >= 0.01)) throw new Error("Size must be at least 0.01 lots.");
+    }
+    var size = A.sizeOrder({ mode: d.sizeMode, value: sizeValue, base: d.riskBase, startBalance: ctx.startBalance,
       balance: ctx.balance, entry: entry, sl: sl, pip: ctx.pip, pipValue: ctx.pipValue });
     if (!(size.lots > 0)) throw new Error("That size rounds to 0 lots.");
     if (d.sl.mode === "cash") {   // $ stops depend on the lots just computed
@@ -63,6 +79,7 @@
     });
     var be = null;
     if (d.be) {
+      if (!isFinite(d.be.value) || !(d.be.value > 0)) throw new Error("Breakeven trigger must be above 0R.");
       var trig = d.be.mode === "r" ? entry + (long ? 1 : -1) * risk * d.be.value
         : A.levelFrom(d.be.mode, d.be.value, entry, d.dir, "tp", ctx.pip, size.lots, ctx.pipValue);
       be = { trigger: trig, offsetPips: d.be.offsetPips || 0 };
@@ -101,7 +118,7 @@
         sizeMode: $("sizeMode").value, sizeValue: parseFloat($("sizeValue").value) || 0, riskBase: $("riskBase").value,
         sl: { mode: $("slMode").value, value: parseFloat($("slValue").value) },
         legs: st.legs.map(function (l) { return { mode: l.mode, value: l.value, pct: l.pct }; }),
-        be: $("beOn").checked ? { mode: "r", value: parseFloat($("beValue").value) || 1, offsetPips: parseFloat($("beOffset").value) || 0 } : null,
+        be: $("beOn").checked ? { mode: "r", value: parseFloat($("beValue").value), offsetPips: parseFloat($("beOffset").value) || 0 } : null,
         tags: $("tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         model: $("model").value || null,
       };
@@ -114,8 +131,10 @@
       try {
         var o = buildOrder(draft(), c);
         var riskPips = Math.abs(o.entry - o.sl) / c.pip;
+        var est = estimate(o, c);
         $("sizing").textContent = o.lots.toFixed(2) + " lots · stop " + riskPips.toFixed(1) + " pips · −$" +
-          A.cashFor(riskPips, o.lots, c.pipValue).toFixed(2) + " · " + o.targets.length + " TP" + (o.be ? " · BE" : "");
+          est.loss.toFixed(2) + (o.targets.length ? " · +$" + est.profit.toFixed(2) + " (" + est.r.toFixed(2) + "R)" : "") +
+          " · " + o.targets.length + " TP" + (o.be ? " · BE" : "");
         $("ticketError").textContent = "";
         ctx.drawDraft(o);
       } catch (e) {
@@ -149,8 +168,10 @@
       try { ctx.place(buildOrder(draft(), c)); } catch (e) { $("ticketError").textContent = e.message; }
     };
     function quick(dir) {
-      var c = ctx.live(), lots = parseFloat($("qLots").value) || 0;
-      if (!c || !(lots > 0)) return;
+      var c = ctx.live(), lots = floorLots(parseFloat($("qLots").value) || 0);
+      if (!c) return;
+      if (!(lots >= 0.01)) { $("ticketError").textContent = "Size must be at least 0.01 lots."; return; }
+      $("ticketError").textContent = "";
       var stop = c.defaultStopPips * c.pip, sign = dir === "long" ? 1 : -1;
       ctx.place({ dir: dir, type: "market", entry: c.close, lots: lots,
         sl: c.close - sign * stop, targets: $("qBrackets").checked ? [{ price: c.close + sign * 2 * stop, pct: 1 }] : [] });
@@ -184,7 +205,7 @@
     };
   }
 
-  var api = { validate: validate, buildOrder: buildOrder, mount: mount };
+  var api = { validate: validate, buildOrder: buildOrder, estimate: estimate, mount: mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayTicket = api;
 })(this);
