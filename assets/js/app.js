@@ -33,6 +33,7 @@
     display: [],   // `bars` revealed so far, folded into the display timeframe
     cursor: 0,
     dir: "long",
+    start: null,   // the date string of the session actually loaded (not the date input)
     timer: null,
     overlays: { zones: [], marks: [], drawings: [] },
     lines: {},     // order id -> [overlay ids] for live order lines
@@ -201,6 +202,7 @@
     });
     applyCharted();
     redrawBracket();
+    S.linesSig = null;
     refresh();
   }
 
@@ -220,7 +222,9 @@
       lock: !draggable,
       points: [{ timestamp: b.time * 1000, value: value }],
       styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
+      onPressedMoveStart: function () { dragging = true; return false; },
       onPressedMoveEnd: function (e) {
+        dragging = false;
         $(key).value = fmt(e.overlay.points[0].value);
         sizing();
         return false;
@@ -229,6 +233,7 @@
   }
 
   function redrawBracket() {
+    if (dragging) return;
     removeBracket();
     var e = parseFloat($("entry").value), sl = parseFloat($("sl").value), tp = parseFloat($("tp").value);
     if (!(e && sl && tp) || !curBar()) return;
@@ -302,7 +307,7 @@
     renderJournal();
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
-    session.start = $("start").value;
+    session.start = S.start;
     session.cursor = S.cursor;
     save();
   }
@@ -321,16 +326,33 @@
   }
 
   /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
+  /* The lines are only rebuilt when a level actually changed: recreating them on
+     every bar would drop a line mid-drag. Never touch them while one is held. */
+  var dragging = false;
+  document.addEventListener("pointerup", function () { setTimeout(function () { dragging = false; }, 0); });
+
+  function lineSpecs(st) {
+    var specs = [];
+    st.open.concat(st.pending).forEach(function (x) {
+      var o = x.order, r = x.res, live = r.status === "open";
+      specs.push({ id: o.id, key: "entry", value: live ? r.fillPrice : o.entry, color: live ? "#d9a441" : "#8a93a3", draggable: !live });
+      specs.push({ id: o.id, key: "sl", value: r.sl, color: "#e0687a", draggable: true });
+      r.targets.forEach(function (t, k) { specs.push({ id: o.id, key: "tp" + k, value: t.price, color: "#4cc286", draggable: true }); });
+    });
+    return specs;
+  }
+
   function drawOrderLines(st) {
+    if (dragging) return;
+    var specs = lineSpecs(st);
+    var sig = specs.map(function (c) { return [c.id, c.key, c.value, c.draggable].join(":"); }).join("|");
+    if (sig === S.linesSig) return;
+    S.linesSig = sig;
     Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
     S.lines = {};
-    st.open.concat(st.pending).forEach(function (x) {
-      var o = x.order, r = x.res, ids = [];
-      var live = r.status === "open";
-      ids.push(liveLine(o.id, "entry", live ? r.fillPrice : o.entry, live ? "#d9a441" : "#8a93a3", !live));
-      ids.push(liveLine(o.id, "sl", r.sl, "#e0687a", true));
-      r.targets.forEach(function (t, k) { ids.push(liveLine(o.id, "tp" + k, t.price, "#4cc286", true)); });
-      S.lines[o.id] = ids.filter(Boolean);
+    specs.forEach(function (c) {
+      var ov = liveLine(c.id, c.key, c.value, c.color, c.draggable);
+      if (ov) (S.lines[c.id] = S.lines[c.id] || []).push(ov);
     });
   }
 
@@ -340,7 +362,8 @@
       name: "priceLine", lock: !draggable,
       points: [{ timestamp: b.time * 1000, value: value }],
       styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
-      onPressedMoveEnd: function (e) { onLineDrag(id, key, e.overlay.points[0].value); return false; },
+      onPressedMoveStart: function () { dragging = true; return false; },
+      onPressedMoveEnd: function (e) { dragging = false; onLineDrag(id, key, e.overlay.points[0].value); return false; },
     });
   }
 
@@ -375,7 +398,7 @@
       if (live.open.length || live.pending.length) {
         toast("Close or cancel open orders before loading another date or symbol.");
         $("symbol").value = S.inst.symbol;
-        $("start").value = session.start;
+        $("start").value = S.start;
         $("start").min = S.inst.start;
         $("start").max = S.inst.end;
         return;
@@ -426,12 +449,25 @@
     S.bars = all.slice(from, from + SESSION_BARS + 3000); // extra tail so late trades can resolve
     S.cursor = Math.min(cursorAt != null ? cursorAt : 60, S.bars.length - 1);
 
-    if (switching) { session.book = O.create(); session.booked = {}; }
+    if (switching) {
+      session.book = O.create(); session.booked = {};
+    } else if (session.cursor != null && S.bars.length) {
+      // Same session reopened: time is forward-only, so never rewind past an
+      // order the book already placed or closed (a lower ?at= is ignored).
+      var saved = Math.min(session.cursor, S.bars.length - 1);
+      var at = O.stateAt(session.book, S.bars, saved);
+      // With an order open or resting, stepping back is not allowed at all.
+      var floor = at.open.length || at.pending.length ? Math.max(at.floorIdx, saved) : at.floorIdx;
+      S.cursor = Math.min(Math.max(S.cursor, floor), S.bars.length - 1);
+    }
+    S.start = dateStr;
     session.symbol = S.inst.symbol;
     session.start = dateStr;
     lastState = null;
+    dragging = false;
     Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
     S.lines = {};
+    S.linesSig = null;
 
     clearOverlays(["zones", "marks", "drawings"]);
     removeBracket();
@@ -610,7 +646,7 @@
   function shareLink() {
     if (!S.inst) return;
     var url = location.origin + location.pathname +
-      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + $("start").value + "&at=" + S.cursor;
+      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + S.start + "&at=" + S.cursor;
     function done() { toast("Link copied — it reopens this exact bar."); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this link:", url); });
@@ -690,14 +726,32 @@
     var from = params.get("from") || (saved && saved.start) || defaultDate(inst);
     var at = params.get("at") ? parseInt(params.get("at"), 10) : (saved && saved.cursor);
 
-    symSel.value = symbol;
-    tfSel.value = tfId;
     S.tf = tfId;
     S.tfSec = D.timeframe(tfId).seconds;
-    $("start").value = from;
-    $("start").min = inst.start;
-    $("start").max = inst.end;
+    tfSel.value = tfId;
+    function show(sym, date) {
+      var i = D.instrument(sym);
+      symSel.value = sym;
+      $("start").value = date;
+      $("start").min = i.start;
+      $("start").max = i.end;
+    }
 
+    /* A link or default that points at another session must not discard live
+       orders saved in this one: reopen the saved session and say why. */
+    var differs = session.symbol && session.start && session.cursor != null && D.instrument(session.symbol) &&
+      (session.symbol !== symbol || session.start !== from);
+    if (differs && session.book.orders.length) {
+      show(session.symbol, session.start);
+      await loadSession(session.symbol, session.start, session.cursor);
+      var live = state();
+      if (live.open.length || live.pending.length) {
+        toast("You have open orders in " + session.symbol + " " + session.start +
+          " — close or cancel them before opening another session.");
+        return;
+      }
+    }
+    show(symbol, from);
     await loadSession(symbol, from, at);
   }
 

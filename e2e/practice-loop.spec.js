@@ -31,5 +31,80 @@ test("balance = start + booked journal cash, to the cent", async ({ page }) => {
       sum: s.journal.filter((r) => !r.legacy).reduce((a, r) => a + r.cash, 0) };
   });
   expect(Math.abs(bal - (start + sum))).toBeLessThan(0.005);
+  expect(await R(page, () => window.__replay.session.journal.filter((r) => !r.legacy).length)).toBe(1);
   await expect(page.locator("#acct .bal")).toContainText((Math.round(bal * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }));
+});
+
+// Fresh storage once, then plain navigations so the saved session survives reloads.
+async function openFresh(page, url) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(url);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  return errors;
+}
+const URL0 = "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=60";
+
+test("reload with another ?sym while a position is open keeps the saved session", async ({ page }) => {
+  const errors = await openFresh(page, URL0);
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  await R(page, (p) => window.__replay.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [{ price: p + 0.01, pct: 1 }], lots: 1 }), px);
+  await page.click("#next10");
+  const cursor = await R(page, () => window.__replay.S.cursor);
+  expect(cursor).toBe(70);
+
+  await page.goto("/app/?sym=GBPUSD&tf=5m&from=2025-04-01&at=20");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#toast")).toContainText("You have open orders in EURUSD 2025-03-03");
+  await expect(page.locator("#symbol")).toHaveValue("EURUSD");
+  await expect(page.locator("#start")).toHaveValue("2025-03-03");
+  await expect(page.locator("#positions [data-tab=open] .count")).toHaveText("1");
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(cursor);
+  expect(await R(page, () => window.__replay.session.book.orders.length)).toBe(1);
+
+  // Same session, lower ?at=: forward-only time, the cursor is not rewound.
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=0");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(cursor);
+  await expect(page.locator("#positions [data-tab=open] .count")).toHaveText("1");
+  expect(errors).toEqual([]);
+});
+
+test("typing a date without Load does not retarget the saved session", async ({ page }) => {
+  await openFresh(page, URL0);
+  await page.fill("#start", "2025-04-07");
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.session.start)).toBe("2025-03-03");
+});
+
+test("closing a position by click during Auto books it exactly once", async ({ page }) => {
+  const errors = await open(page);
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  await R(page, (p) => window.__replay.place({ dir: "long", type: "market", entry: p, sl: p - 0.02, targets: [{ price: p + 0.02, pct: 1 }], lots: 1 }), px);
+  await page.click("#play");
+  await expect(page.locator("#play")).toHaveText("Pause");
+  await page.waitForTimeout(800);          // a few auto steps rebuild the row
+  await page.locator("#positions [data-a=close]").click();
+  await expect.poll(() => R(page, () => window.__replay.state().open.length)).toBe(0);
+  await page.waitForTimeout(800);          // more bars must not book it again
+  const rows = await R(page, () => window.__replay.session.journal.filter((r) => !r.legacy));
+  expect(rows.length).toBe(1);
+  expect(rows[0].reason).toBe("close");
+  await expect(page.locator("#play")).toHaveText("Auto");   // booking stopped autoplay
+  expect(errors).toEqual([]);
+});
+
+test("stepping leaves the panel DOM and order lines alone when nothing changed", async ({ page }) => {
+  await open(page);
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  await R(page, (p) => window.__replay.place({ dir: "long", type: "limit", entry: p - 0.05, sl: p - 0.051, targets: [{ price: p - 0.04, pct: 1 }], lots: 1 }), px);
+  await page.click("#positions [data-tab=pending]");
+  await R(page, () => {
+    document.querySelector("#ptable table").__tag = 1;
+    window.__replay.__lines = JSON.stringify(window.__replay.S.lines);
+  });
+  await page.click("#next10");
+  expect(await R(page, () => [!!document.querySelector("#ptable table").__tag, JSON.stringify(window.__replay.S.lines) === window.__replay.__lines])).toEqual([true, true]);
 });

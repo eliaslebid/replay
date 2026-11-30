@@ -40,26 +40,50 @@
     closed: "<tr><th class='l'>Sym</th><th class='l'>Side</th><th>Lots</th><th>Fill</th><th>Exit</th><th>Why</th><th>R</th><th>$</th><th>MFE/MAE</th></tr>",
   };
 
+  var latest = null;   // the newest {state, ctx}; handlers read it so a skipped rebuild never goes stale
+
+  /* Buttons are handled by one delegated listener on pointerdown, so a press
+     still lands when an Auto step replaced the row between mousedown and mouseup.
+     A click with detail 0 is the keyboard (Enter/Space on a focused button). */
+  function bind(el) {
+    if (el._bound) return;
+    el._bound = true;
+    function fire(btn) {
+      var tr = btn.closest("tr[data-id]");
+      if (!tr || !latest) return;
+      var id = parseInt(tr.dataset.id, 10), a = btn.dataset.a, ctx = latest.ctx;
+      if (a === "goto") return ctx.onGoClosed(id);
+      if (a === "half") return ctx.onAction(id, "close", "half");
+      if (a === "close") return ctx.onAction(id, "close", "all");
+      ctx.onAction(id, a, null);
+    }
+    el.addEventListener("pointerdown", function (e) {
+      var btn = e.target.closest && e.target.closest("button[data-a]");
+      if (!btn || (e.button != null && e.button > 0)) return;
+      e.preventDefault();
+      fire(btn);
+    });
+    el.addEventListener("click", function (e) {
+      var btn = e.target.closest && e.target.closest("button[data-a]");
+      if (btn && e.detail === 0) fire(btn);
+    });
+  }
+
   function render(el, state, ctx) {
+    latest = { state: state, ctx: ctx };
+    bind(el);
     var lists = { open: state.open, pending: state.pending, closed: state.closed.slice().reverse() };
     el.querySelectorAll(".ptabs button").forEach(function (b) {
       b.querySelector(".count").textContent = String(lists[b.dataset.tab].length);
       b.setAttribute("aria-selected", String(b.dataset.tab === tab));
-      b.onclick = function () { tab = b.dataset.tab; render(el, state, ctx); };
+      b.onclick = function () { tab = b.dataset.tab; el._html = null; render(el, latest.state, latest.ctx); };
     });
     var fn = { open: rowOpen, pending: rowPending, closed: rowClosed }[tab];
     var body = lists[tab].map(function (x) { return fn(x, ctx); }).join("");
-    el.querySelector(".ptable").innerHTML = "<table>" + HEAD[tab] + body + "</table>" +
-      (body ? "" : "<p class='empty'>Nothing here.</p>");
-    el.querySelectorAll("tr[data-id] button").forEach(function (btn) {
-      btn.onclick = function () {
-        var id = parseInt(btn.closest("tr").dataset.id, 10), a = btn.dataset.a;
-        if (a === "goto") return ctx.onGoClosed(id);
-        if (a === "half") return ctx.onAction(id, "close", "half");
-        if (a === "close") return ctx.onAction(id, "close", "all");
-        ctx.onAction(id, a, null);
-      };
-    });
+    var html = "<table>" + HEAD[tab] + body + "</table>" + (body ? "" : "<p class='empty'>Nothing here.</p>");
+    if (el._html === html) return;      // nothing changed: leave the DOM (and any press in flight) alone
+    el._html = html;
+    el.querySelector(".ptable").innerHTML = html;
   }
 
   root.ReplayPositions = { render: render };
