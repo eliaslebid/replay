@@ -1,0 +1,11 @@
+{
+  "name": "smc-replay",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}
