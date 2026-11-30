@@ -34,7 +34,16 @@
     return { lots: lotsForRisk(cash, stopPips, p.pipValue), riskCash: cash };
   }
 
-  var api = { lotsForRisk: lotsForRisk, riskCash: riskCash, pipsBetween: pipsBetween,
+  /* The account balance: start + every booked (non-legacy) journal row + cash already
+     realized by partials of positions still open. The header and risk-of-current
+     sizing both read this, so they cannot disagree after a Load or a Reset. */
+  function balance(startBalance, journal, open) {
+    var booked = journal.reduce(function (a, r) { return r.legacy ? a : a + (r.cash || 0); }, 0);
+    var partials = (open || []).reduce(function (a, x) { return a + x.res.realizedCash; }, 0);
+    return startBalance + booked + partials;
+  }
+
+  var api = { balance: balance, lotsForRisk: lotsForRisk, riskCash: riskCash, pipsBetween: pipsBetween,
     cashFor: cashFor, levelFrom: levelFrom, sizeOrder: sizeOrder };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayAccount = api;

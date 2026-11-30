@@ -269,3 +269,5 @@ tbody tr:hover { background: var(--ink-3); }
 .ctxmenu[hidden], .posplace[hidden] { display: none; }
 .ctxmenu button { text-align: left; padding: 6px 10px; }
 .posplace { font-size: .72rem; padding: 2px 8px; }
+#riskQuick { grid-column: 1 / -1; }
+#riskQuick button { font-size: .68rem; padding: 2px 4px; }

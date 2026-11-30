@@ -325,6 +325,8 @@
     o.pipValue = D.pipValue(S.inst, o.entry);
     o.digits = digits();
     o.costs = o.costs || costsSnap();
+    // The killzone the order was placed in, unless the ticket supplied one.
+    if (!o.session) o.session = ({ 1: "LO", 2: "NY" })[b.session] || null;
     if (o.type === "market") o.entry = b.close;
     var id = O.add(session.book, o);
     refresh();
@@ -337,11 +339,18 @@
     if (!row) return;
     if (kind === "close") {
       if (value === "half") value = F.round2(row.res.remainingLots / 2) || "all";
-    } else if (kind === "be") {
-      kind = "sl";
-      value = row.res.rawFill;
+    } else if (kind !== "cancel") {
+      var err = O.checkAction(row.order, row.res, curBar().close, kind, value);
+      if (err) return reject(err);
+      if (kind === "be") { kind = "sl"; value = row.res.rawFill; }
     }
     O.act(session.book, id, S.cursor, kind, value);
+    refresh();
+  }
+  /* A refused edit: say why and snap any dragged line back to its level. */
+  function reject(msg) {
+    toast(msg);
+    S.linesSig = null;
     refresh();
   }
 
@@ -375,9 +384,7 @@
   }
 
   function renderAccount(st) {
-    var bal = session.startBalance + session.journal.filter(function (r) { return !r.legacy; })
-      .reduce(function (a, r) { return a + r.cash; }, 0) +
-      st.open.reduce(function (a, x) { return a + x.res.realizedCash; }, 0);
+    var bal = balanceOf(st);
     var eq = bal + st.floating;
     var hide = session.prefs.hideBal;
     $("acct").querySelector(".bal").textContent = hide ? "$••••" :
@@ -391,7 +398,9 @@
   /* The lines are only rebuilt when a level actually changed: recreating them on
      every bar would drop a line mid-drag. Never touch them while one is held. */
   var dragging = false;
-  document.addEventListener("pointerup", function () { setTimeout(function () { dragging = false; }, 0); });
+  function endDrag() { setTimeout(function () { dragging = false; }, 0); }
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
 
   function lineSpecs(st) {
     var specs = [];
@@ -433,18 +442,24 @@
     var o = O.get(session.book, id);
     var r = lastState.open.concat(lastState.pending).filter(function (x) { return x.order.id === id; })[0];
     if (!r) return;
-    if (key === "sl") O.act(session.book, id, S.cursor, "sl", v);
-    else if (key.indexOf("tp") === 0) {
+    var kind = key === "sl" ? "sl" : key.indexOf("tp") === 0 ? "targets" : key;
+    var value = v;
+    if (kind === "targets") {
       var k = parseInt(key.slice(2), 10);
-      var ladder = r.res.targets.map(function (t, j) { return { price: j === k ? v : t.price, pct: t.pct }; });
-      O.act(session.book, id, S.cursor, "targets", ladder);
-    } else if (key === "entry" && r.res.status === "pending") {
-      // Moving a resting entry = cancel + re-place at the new level, same brackets.
+      value = r.res.targets.map(function (t, j) { return { price: j === k ? v : t.price, pct: t.pct }; });
+    }
+    if (kind === "entry" && r.res.status !== "pending") return reject("A filled entry cannot move.");
+    var err = O.checkAction(o, r.res, curBar().close, kind, value);
+    if (err) return reject(err);
+    if (kind === "entry") {
+      // Moving a resting entry = cancel + re-place at the new level, same brackets and costs.
       O.act(session.book, id, S.cursor, "cancel", null);
       place({ dir: o.dir, type: F.orderType(o.dir, v, curBar().close, pip()) === "limit" ? "limit" : "stop",
-        entry: v, sl: r.res.sl, targets: r.res.targets, lots: o.lots, be: o.be, tags: o.tags, model: o.model, session: o.session });
+        entry: v, sl: r.res.sl, targets: r.res.targets, lots: o.lots, be: o.be, costs: o.costs,
+        tags: o.tags, model: o.model, session: o.session });
       return;
     }
+    O.act(session.book, id, S.cursor, kind, value);
     refresh();
   }
 
@@ -509,7 +524,21 @@
     // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
     S.context = all.slice(0, from);
     S.bars = all.slice(from); // later months are appended lazily by ensureAhead
-    S.cursor = Math.min(cursorAt != null ? cursorAt : 60, S.bars.length - 1);
+    S.cursor = Math.min(cursorAt != null && isFinite(cursorAt) ? cursorAt : 60, S.bars.length - 1);
+    // A saved cursor, a share link's at= or an order placed after the initial window
+    // can sit past it: load the months they need first, or the clamp below would
+    // rewind the clock and hide those orders.
+    var need = cursorAt != null && isFinite(cursorAt) ? cursorAt : 0;
+    if (!switching) {
+      need = Math.max(need, session.cursor || 0);
+      session.book.orders.forEach(function (o) { need = Math.max(need, o.placedIdx); });
+    }
+    for (var extra = 0; extra < 24 && need > S.bars.length - 1; extra++) {
+      var bars0 = S.bars;
+      var grew = await ensureAhead(need);
+      if (S.bars !== bars0 || !grew) break;
+    }
+    S.cursor = Math.min(cursorAt != null && isFinite(cursorAt) ? cursorAt : 60, S.bars.length - 1);
 
     if (switching) {
       session.book = O.create(); session.booked = {};
@@ -621,7 +650,9 @@
   }
   // Advance to `target`, stopping early at the first order event so nothing is skipped.
   async function advanceTo(target, excludeId) {
+    var bars = S.bars;
     await ensureAhead(target);
+    if (S.bars !== bars) return;   // a Load/Random swapped the session while we waited
     var to = Math.min(target, S.bars.length - 1);
     var ev = O.nextEvent(session.book, S.bars, S.cursor, to, excludeId);
     var stopAt = ev > 0 && ev < to ? ev : to;
@@ -629,22 +660,35 @@
     if (stopAt < to) toast("Stopped: an order changed on the way.");
   }
   async function jump(kind) {
-    var at = K.nextJump(S.bars, S.cursor, kind);
-    if (at < 0 && await ensureAhead(S.bars.length + 1)) at = K.nextJump(S.bars, S.cursor, kind);
+    var bars = S.bars;
+    var at = K.nextJump(bars, S.cursor, kind);
+    if (at < 0) {
+      var more = await ensureAhead(bars.length + 1);
+      if (S.bars !== bars) return;
+      if (more) at = K.nextJump(bars, S.cursor, kind);
+    }
     if (at < 0) { toast("No more data ahead."); return; }
     await advanceTo(at, null);
   }
   async function goClosed(id) {
+    var bars = S.bars;
     var o = O.get(session.book, id);
     for (var tries = 0; tries < 3; tries++) {
+      if (S.bars !== bars) return;
       var r = F.resolve(o, S.bars, S.bars.length - 1, Co.model(o.costs || Co.snapshot("research"), o.pip || 0.0001));
       if (r.exitIdx > 0) {
         if (r.exitIdx <= S.cursor) return;
         var ev = O.nextEvent(session.book, S.bars, S.cursor, r.exitIdx, id);
-        if (ev > 0 && ev < r.exitIdx) { await advanceTo(ev, id); toast("Stopped early: another order changed first."); return; }
+        if (ev > 0 && ev < r.exitIdx) {
+          await advanceTo(ev, id);
+          if (S.bars === bars) toast("Stopped early: another order changed first.");
+          return;
+        }
         return advanceTo(r.exitIdx, id);
       }
-      if (!(await ensureAhead(S.bars.length + 1))) break;
+      var more = await ensureAhead(S.bars.length + 1);
+      if (S.bars !== bars) return;
+      if (!more) break;
     }
     toast("That position is still open at the end of the data.");
   }
@@ -873,7 +917,8 @@
     var inst = D.instrument(symbol) || manifest.instruments[0];
     symbol = inst.symbol;
     var from = params.get("from") || (saved && saved.start) || defaultDate(inst);
-    var at = params.get("at") ? parseInt(params.get("at"), 10) : (saved && saved.cursor);
+    var atParam = parseInt(params.get("at"), 10);   // an invalid ?at= is ignored
+    var at = isFinite(atParam) && atParam >= 0 ? atParam : (saved && saved.cursor);
 
     S.tf = tfId;
     S.tfSec = D.timeframe(tfId).seconds;
@@ -921,7 +966,9 @@
     place: place,
     drawDraft: drawDraft,
   });
-  function balanceNow() { return session.startBalance + (lastState ? lastState.realized : 0); }
+  /* One balance for the header and for risk-of-current sizing. */
+  function balanceOf(st) { return window.ReplayAccount.balance(session.startBalance, session.journal, st ? st.open : []); }
+  function balanceNow() { return balanceOf(lastState); }
 
   /* --- wiring --------------------------------------------------------------------- */
   $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
@@ -1042,6 +1089,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { chart: chart, S: S, D: D, session: session, state: state, place: place, act: act, ensureAhead: ensureAhead };
+  window.__replay = { chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+    ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag };
   boot();
 })();

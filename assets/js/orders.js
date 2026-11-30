@@ -30,6 +30,41 @@
     get(book, id).actions.push({ idx: idx, kind: kind, value: value });
     delete cache(book)[id];
   }
+  /* Every manual edit (BE button, line drags, a dragged resting entry) goes through
+     here first. Returns an error message, or null when the edit is allowed. A level
+     already at or through the current close would book a price the market never
+     offered on the next bar, so it is refused; use Close instead. */
+  function checkAction(o, r, close, kind, value) {
+    var long = o.dir === "long", side = long ? 1 : -1;
+    var below = long ? "below" : "above", above = long ? "above" : "below";
+    var targets = kind === "targets" ? value : r.targets;
+    if (r.status === "open") {
+      if (kind === "be") {
+        return side * (close - r.rawFill) > 0 ? null : "Breakeven is only available once the trade is in profit.";
+      }
+      if (kind === "sl" && side * (close - value) <= 0) return "That stop is through the current price — use Close.";
+      if (kind === "targets") {
+        for (var i = 0; i < value.length; i++) {
+          if (side * (value[i].price - close) <= 0) return "That target is through the current price — use Close.";
+        }
+      }
+      return null;
+    }
+    if (kind === "be") return "Breakeven is only available once the trade is in profit.";
+    if (r.status !== "pending") return "That order is no longer live.";
+    var entry = kind === "entry" ? value : o.entry;
+    var sl = kind === "sl" ? value : r.sl;
+    if (kind === "entry") {
+      var t = F.orderType(o.dir, entry, close, o.pip || 0.0001);
+      if (t === "market") return "Entry is at the current price — use Market.";
+    }
+    if (side * (entry - sl) <= 0) return "A " + o.dir + " stop must sit " + below + " the entry.";
+    if (side * (close - sl) <= 0) return "That stop is already through the current price.";
+    for (var k = 0; k < targets.length; k++) {
+      if (side * (targets[k].price - entry) <= 0) return "TP" + (k + 1) + " must sit " + above + " the entry.";
+    }
+    return null;
+  }
   function resolveAt(book, o, bars, cursor) {
     var done = cache(book)[o.id];
     if (done && done.exitIdx <= cursor) return done;
@@ -101,7 +136,7 @@
   }
 
   var api = { create: create, add: add, act: act, get: get, stateAt: stateAt,
-    canStepBack: canStepBack, nextEvent: nextEvent, journalRow: journalRow };
+    canStepBack: canStepBack, nextEvent: nextEvent, journalRow: journalRow, checkAction: checkAction };
   if (node) module.exports = api;
   else root.ReplayOrders = api;
 })(this);

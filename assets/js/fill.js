@@ -84,6 +84,7 @@
       sl: n.sl, targets: n.targets.slice(),
     };
     var be = n.be, beStop = null, armNext = false, riskCash = 0, li = 0, onBe = false;
+    var actSlIdx = -1;   // the bar a manually moved stop first takes effect on
 
     function applyLevel(i) {
       if (armNext) {
@@ -94,7 +95,7 @@
       }
       while (li < n.level.length && n.level[li].idx < i) {
         var a = n.level[li++];
-        if (a.kind === "sl") { s.sl = a.value; onBe = false; }
+        if (a.kind === "sl") { s.sl = a.value; onBe = false; actSlIdx = i; }
         else if (a.kind === "targets") s.targets = a.value.slice();
         else be = a.value;
       }
@@ -191,9 +192,13 @@
       if (sh && th) s.ambiguousBars++;
       if (sh) {
         var why = onBe ? "be" : "stop";
-        excursion(i, b, "stop", s.sl);
-        leg(i, s.sl, s.remainingLots, why, true);
-        return finish(i, why, s.sl);
+        // A manually moved stop the bar already opens through cannot fill at the stop:
+        // it exits at the open, the first price actually traded (pessimistic).
+        var gapped = actSlIdx === i && (side > 0 ? b.open <= s.sl : b.open >= s.sl);
+        var lvl = gapped ? b.open : s.sl;
+        excursion(i, b, "stop", lvl);
+        leg(i, lvl, s.remainingLots, why, true);
+        return finish(i, why, lvl);
       }
       if (th) {
         while (s.targets.length && reached(b, s.targets[0].price)) {

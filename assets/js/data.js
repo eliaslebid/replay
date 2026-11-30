@@ -88,17 +88,20 @@
     if (chunks.has(key)) return chunks.get(key);
     if (inflight.has(key)) return inflight.get(key);
 
+    // Only a successful decode is cached; a failed fetch returns [] this time and
+    // is retried on the next call instead of hiding the month for the whole visit.
     var job = fetch(BASE + symbol + "/" + month + ".json")
       .then(function (res) {
-        if (!res.ok) return [];
+        if (!res.ok) return null;
         return res.json().then(decodeMonth);
       })
       .catch(function () {
-        return [];
+        return null;
       })
       .then(function (bars) {
-        chunks.set(key, bars);
         inflight.delete(key);
+        if (!bars) return [];
+        chunks.set(key, bars);
         return bars;
       });
     inflight.set(key, job);

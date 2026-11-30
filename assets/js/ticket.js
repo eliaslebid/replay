@@ -176,6 +176,9 @@
       ctx.place({ dir: dir, type: "market", entry: c.close, lots: lots,
         sl: c.close - sign * stop, targets: $("qBrackets").checked ? [{ price: c.close + sign * 2 * stop, pct: 1 }] : [] });
     }
+    document.querySelectorAll("#riskQuick button").forEach(function (b) {
+      b.onclick = function () { $("sizeMode").value = "pct"; $("sizeValue").value = b.dataset.risk; refresh(); };
+    });
     $("qBuy").onclick = function () { quick("long"); };
     $("qSell").onclick = function () { quick("short"); };
     $("slMode").value = "pips";

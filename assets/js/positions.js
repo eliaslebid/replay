@@ -14,11 +14,12 @@
     var o = x.order, r = x.res, b = ctx.bars[ctx.cursor];
     var side = o.dir === "long" ? 1 : -1;
     var run = r.riskRaw ? (side * (b.close - r.rawFill)) / r.riskRaw : 0;
+    // BE is offered only once the close is beyond the raw fill (ReplayOrders.checkAction).
     return "<tr data-id='" + o.id + "'><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" + o.dir +
       "</td><td>" + r.remainingLots.toFixed(2) + "</td><td>" + ctx.fmt(r.fillPrice) + "</td><td>" + ctx.fmt(r.sl) +
       "</td><td>" + (r.targets[0] ? ctx.fmt(r.targets[0].price) : "—") + "</td>" + rcell(run) +
       "<td>" + money(r.realizedCash) + "</td><td class='acts'>" +
-      "<button data-a='be'>BE</button><button data-a='half'>½</button><button data-a='close'>Close</button>" +
+      (run > 0 ? "<button data-a='be'>BE</button>" : "") + "<button data-a='half'>½</button><button data-a='close'>Close</button>" +
       "<button data-a='goto'>⇥</button></td></tr>";
   }
   function rowPending(x, ctx) {
