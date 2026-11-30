@@ -41,3 +41,25 @@ test("go to position closed fast-forwards to the exit", async ({ page }) => {
   const n = await R(page, () => window.__replay.session.journal.filter((r) => !r.legacy).length);
   expect(n).toBe(1);
 });
+
+test("a lazy month chunk that resolves after a session switch is not appended to the new bars", async ({ page }) => {
+  await open(page);
+  // Hold the next-month chunk in flight, then load another symbol before releasing it.
+  await R(page, () => {
+    const r = window.__replay, last = r.S.bars[r.S.bars.length - 1];
+    window.__release = null;
+    r.D.loadChunk = () => new Promise((res) => {
+      window.__release = () => res([{ time: last.time + 300, open: 1, high: 1, low: 1, close: 1, session: 0 }]);
+    });
+    window.__pending = r.ensureAhead(r.S.bars.length);
+  });
+  await page.selectOption("#symbol", "GBPUSD");
+  await page.click("#load");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  expect(await R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
+  const before = await R(page, () => ({ n: window.__replay.S.bars.length, t: window.__replay.S.bars[window.__replay.S.bars.length - 1].time }));
+  const ok = await R(page, () => { window.__release(); return window.__pending; });
+  expect(ok).toBe(false);
+  const after = await R(page, () => ({ n: window.__replay.S.bars.length, t: window.__replay.S.bars[window.__replay.S.bars.length - 1].time }));
+  expect(after).toEqual(before);
+});

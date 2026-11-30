@@ -563,7 +563,7 @@
   /* --- replay control -------------------------------------------------------- */
   function next(n) {
     hideChartPopups();
-    if (S.cursor + n + 2 * 288 >= S.bars.length) ensureAhead(S.cursor + n); // fire and forget
+    ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
     for (var k = 0; k < n; k++) {
       if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
       S.cursor++;
@@ -598,17 +598,21 @@
     render();
     tick();
   }
-  // Load the next month(s) when `idx` is within two trading days of the loaded end.
-  // Append-only: placedIdx and every other stored bar index must stay valid.
-  async function ensureAhead(idx) {
-    var margin = 2 * 288;
+  // Load the next month when `idx` is within two trading days (plus two steps of
+  // `n` bars) of the loaded end. Append-only: placedIdx and every other stored
+  // bar index must stay valid. A Load/Random while the chunk is in flight swaps
+  // S.bars, so the stale chunk is dropped rather than appended to the new session.
+  async function ensureAhead(idx, n) {
+    var margin = 2 * 288 + 2 * (n || 0);
     if (idx + margin < S.bars.length) return true;
-    var lastMonth = iso(S.bars[S.bars.length - 1].time).slice(0, 7);
-    var nm = D.nextMonth(S.inst.symbol, lastMonth);
+    var bars = S.bars, sym = S.inst.symbol;
+    var lastMonth = iso(bars[bars.length - 1].time).slice(0, 7);
+    var nm = D.nextMonth(sym, lastMonth);
     if (!nm) return false;
-    var more = await D.loadChunk(S.inst.symbol, nm);
-    var lastT = S.bars[S.bars.length - 1].time;
-    more.forEach(function (b) { if (b.time > lastT) S.bars.push(b); });
+    var more = await D.loadChunk(sym, nm);
+    if (S.bars !== bars) return false;
+    var lastT = bars[bars.length - 1].time;
+    more.forEach(function (b) { if (b.time > lastT) bars.push(b); });
     return more.length > 0;
   }
   // Advance to `target`, stopping early at the first order event so nothing is skipped.
@@ -976,6 +980,6 @@
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { chart: chart, S: S, D: D, session: session, state: state, place: place, act: act };
+  window.__replay = { chart: chart, S: S, D: D, session: session, state: state, place: place, act: act, ensureAhead: ensureAhead };
   boot();
 })();
