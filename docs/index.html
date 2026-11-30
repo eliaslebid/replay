@@ -113,7 +113,8 @@
         <h2 id="pricing">How fills are priced</h2>
         <p>This is the part most replay tools get flattering. By default every fill here, entry
         <em>and</em> exit, is charged using the same cost assumptions as the private research engine
-        the tool was built alongside. Prices on the chart are bid; the cost model supplies the rest.</p>
+        the tool was built alongside. Prices on the chart are treated as mid; the cost model
+        supplies the spread and slippage.</p>
         
         <h3 id="costs">Costs</h3>
         <p>A <strong>cost preset</strong> decides what a fill pays. Half the spread is applied
@@ -194,15 +195,16 @@
         
         <h3 id="manual">Closing by hand</h3>
         <p>A manual close, full or partial, executes <strong>at the close of the bar on screen</strong>,
-        the last price you can actually see, and pays spread but no stop slippage. Dragging the stop
+        the last price you can actually see, and pays spread but no slippage. Dragging the stop
         or target of an open trade takes effect from the next bar; moving a stop cannot re-write bars
         you have already seen.</p>
         
         <h3 id="mfe">MFE and MAE</h3>
         <p>Maximum favourable and adverse excursion are recorded in R for every trade. They
         <strong>exclude the fill bar</strong>, for the same reason only the stop can trigger there,
-        and the exit bar is <strong>capped</strong> at the exit price: the part of that bar after you
-        were out does not count.</p>
+        and the exit bar is <strong>capped on the side that closed the trade</strong>: on a target
+        exit the favourable excursion stops at the target, and on a stop exit the adverse excursion
+        stops at the stop and that bar adds no favourable excursion.</p>
         <p>The running R shown while a trade is open is the raw level-to-level figure, so it looks
         slightly better than the logged result. The logged number is the honest one.</p>
         
@@ -280,8 +282,9 @@
         not flat synthetic candles.</p>
         <h3>Things to know</h3>
         <ul>
-          <li>Prices are <strong>bid</strong>, not mid. Spread is applied separately by the cost
-              model rather than being baked into the bars.</li>
+          <li>The candles come from bid quotes, but the tool treats chart prices as
+              <strong>mid</strong>: half the spread is charged against you on every fill by the cost
+              model, rather than being baked into the bars.</li>
           <li>Volume is tick volume, not traded volume — spot FX has no central exchange, so there
               is no true volume figure to report. It is not displayed anywhere in the app.</li>
           <li>Gold has slightly fewer bars because its trading week is shorter.</li>
@@ -312,7 +315,7 @@
               session roll; the model uses two constants per preset.</li>
           <li><strong>Bar-level fills.</strong> Fills are resolved on five-minute bars, so what
               happened inside a bar is unknown. Where that matters the tool assumes the worse case.</li>
-          <li><strong>Bid data only</strong>, as noted above.</li>
+          <li><strong>Bid-derived candles</strong> treated as mid, as noted above.</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a
         setup only works with the tightest assumptions here, it does not work.</p>

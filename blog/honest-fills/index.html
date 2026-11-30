@@ -64,25 +64,30 @@
         <h2>What this tool charges</h2>
         <pre><code>spread   1.0 pip  inside a killzone
                  2.5 pips outside one
-        stop     + 0.5 pip additional slippage
+        market   + 0.3 pip slippage on market entries
+        stop     + 0.5 pip slippage on stop exits
         tie      stop books first</code></pre>
-        <p>Half the spread is applied against you on every exit; stops give up a further half pip on
-        top of that. In practice a nominal 2R winner books around 1.9R, and a nominal 1R loser
-        books around 1.08R. Roughly a tenth of an R disappears on every trade, in both directions.</p>
+        <p>Half the spread is applied against you on every fill, entry and exit. Market entries give
+        up a further 0.3 pip, and stop exits a further 0.5 pip. Take a 10-pip stop and a 20-pip
+        target on EURUSD, inside a killzone, entered at market. The entry fills 0.8 pip worse than
+        the price on screen, so the real risk is 10.8 pips. The target exit pays half the spread, so
+        the winner nets 18.7 pips, about 1.73R. The stop exit pays half the spread and the stop
+        slippage, so the loser costs 11.8 pips, about 1.09R. A nominal 2R winner gives up about 0.27R and
+        a nominal 1R loser about 0.09R, and the tighter the stop, the more it hurts.</p>
         
         <h2>What that does to an edge</h2>
         <p>Consider a strategy winning 40% of the time at a nominal 2R. On paper that is
         0.4 × 2 − 0.6 × 1 = +0.2R per trade, a decent edge. Apply the costs above and the same
-        strategy books 0.4 × 1.9 − 0.6 × 1.08 = +0.11R. Not dead, but almost half the edge was
-        never real.</p>
+        strategy books 0.4 × 1.73 − 0.6 × 1.09 = +0.04R. Not quite dead, but about four fifths of
+        the edge was never real.</p>
         <p>Now run a strategy that only clears the bar because ambiguous bars were resolved
         generously, and the same arithmetic takes it below zero. That is the strategy this tool is
         designed to catch before it catches you.</p>
         
         <h2>Where it is still optimistic</h2>
-        <p>Honesty about pessimism cuts both ways. The model does not charge spread on entry, does
-        not model swap or commission, and uses fixed spread constants where a real broker widens
-        around news. A multi-day hold is flattered. These are documented in the
+        <p>Honesty about pessimism cuts both ways. The model does not include swap, charges
+        commission only if you choose the Custom preset, and uses fixed spread constants where a
+        real broker widens around news. A multi-day hold is flattered. These are documented in the
         <a href="../../docs/#limits">limitations section</a> rather than buried, because the point
         of the exercise is to know which direction you are being lied to in.</p>
       </div>
