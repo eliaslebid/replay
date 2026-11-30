@@ -46,6 +46,9 @@
   })();
   var session = St.load(storage);
   var lastState = null;
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
   function save() { St.save(storage, session); }
   function costsSnap() { return Co.snapshot(session.prefs.costs, session.prefs.custom); }
   function state() { return O.stateAt(session.book, S.bars, S.cursor); }
@@ -361,6 +364,7 @@
     });
     renderAccount(lastState);
     renderJournal();
+    $("startBal").disabled = session.book.orders.length > 0;
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
     session.start = S.start;
@@ -691,14 +695,22 @@
     var tb = $("tradelog");
     tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
-      return "<tr><td class='l'>" + (i + 1) + "</td><td class='l'>" + t.symbol +
-        "</td><td class='l'>" + t.dir + "</td><td class='" + cls + "'>" +
-        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td>" + t.reason + "</td></tr>";
+      var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
+      return "<tr><td class='l'>" + (i + 1) + "</td><td class='l'>" + esc(t.symbol) +
+        "</td><td class='l'>" + esc(t.dir) + "</td><td class='" + cls + "'>" +
+        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cls + "'>" + cash +
+        "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
+        "</td><td>" + esc(t.reason) + "</td></tr>";
     }).join("");
+    var presets = {};
+    session.journal.forEach(function (r) { presets[r.legacy ? "research-v1" : (r.costs || "research")] = true; });
+    $("mixedWarn").hidden = Object.keys(presets).length <= 1;
     $("logempty").hidden = session.journal.length > 0;
 
     var s = statsFor(session.journal);
     if (!s) { $("stats").innerHTML = ""; return; }
+    var net = session.journal.filter(function (r) { return !r.legacy; })
+      .reduce(function (a, r) { return a + (r.cash || 0); }, 0);
     var pf = s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2);
     $("stats").innerHTML =
       statCell("Trades", s.n) +
@@ -706,7 +718,8 @@
       statCell("Total R", (s.total >= 0 ? "+" : "") + s.total.toFixed(1), s.total >= 0 ? "pos" : "neg") +
       statCell("Expectancy", (s.expectancy >= 0 ? "+" : "") + s.expectancy.toFixed(2) + "R", s.expectancy >= 0 ? "pos" : "neg") +
       statCell("Profit factor", pf) +
-      statCell("Max DD", "−" + s.maxDD.toFixed(1) + "R");
+      statCell("Max DD", "−" + s.maxDD.toFixed(1) + "R") +
+      statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
   }
 
   function exportCsv() {
@@ -781,7 +794,56 @@
   }
 
   /* --- boot ---------------------------------------------------------------------- */
+  /* Account box: starting balance (only while no order exists) and the cost preset
+     that new orders snapshot. Non-finite or negative input keeps the previous value. */
+  function finiteNonNeg(str) {
+    var t = String(str).trim();
+    if (t === "") return null;
+    var v = Number(t);
+    return isFinite(v) && v >= 0 ? v : null;
+  }
+
+  function initAccountBox() {
+    var sel = $("costPreset");
+    sel.innerHTML = Object.keys(Co.PRESETS).map(function (k) {
+      return "<option value=\"" + esc(k) + "\">" + esc(Co.PRESETS[k].label) + "</option>";
+    }).join("");
+    if (!Co.PRESETS[session.prefs.costs]) session.prefs.costs = "research";
+    sel.value = session.prefs.costs;
+    $("startBal").value = session.startBalance;
+    var c = session.prefs.custom || Co.snapshot("custom");
+    [["cSpreadKz", "spreadKz"], ["cSpreadOff", "spreadOff"], ["cMkt", "marketSlip"], ["cStop", "stopSlip"], ["cComm", "commission"]]
+      .forEach(function (p) {
+        $(p[0]).value = c[p[1]];
+        $(p[0]).onchange = function () {
+          var v = finiteNonNeg(this.value);
+          var cur = session.prefs.custom || Co.snapshot("custom");
+          if (v == null) { this.value = cur[p[1]]; return; }
+          session.prefs.custom = Co.snapshot("custom", session.prefs.custom);
+          session.prefs.custom[p[1]] = v;
+          save();
+          ticket.refresh();
+        };
+      });
+    $("customCosts").hidden = sel.value !== "custom";
+    sel.onchange = function () {
+      session.prefs.costs = this.value;
+      $("customCosts").hidden = this.value !== "custom";
+      save();
+      ticket.refresh();
+    };
+    $("startBal").onchange = function () {
+      var v = Number(String(this.value).trim());
+      if (session.book.orders.length || !isFinite(v) || !(v > 0)) { this.value = session.startBalance; return; }
+      session.startBalance = v;
+      save();
+      refresh();
+      ticket.refresh();
+    };
+  }
+
   async function boot() {
+    initAccountBox();
     renderJournal();
 
     var manifest;

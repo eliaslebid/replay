@@ -175,3 +175,24 @@ test("ticket: tags and model are stored on the placed order", async ({ page }) =
   expect(o.tags).toEqual(["a", "b"]);
   expect(o.model).toBe("OFC");
 });
+
+test("cost preset is snapshotted per order and shown in the journal", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#costPreset", "off");
+  await page.click("#qBuy");
+  await page.locator('#positions tr[data-id] button[data-a="close"]').click();
+  await expect(page.locator("#tradelog tr").first()).toContainText("off");
+  await page.selectOption("#costPreset", "research");
+  await page.click("#qSell");
+  await page.locator('#positions tr[data-id] button[data-a="close"]').click();
+  await expect(page.locator("#mixedWarn")).toBeVisible();
+});
+
+test("starting balance is editable only while flat", async ({ page }) => {
+  await open(page);
+  await page.fill("#startBal", "50000");
+  await page.locator("#startBal").blur();
+  await expect(page.locator("#acct .bal")).toContainText("50,000.00");
+  await page.click("#qBuy");
+  await expect(page.locator("#startBal")).toBeDisabled();
+});

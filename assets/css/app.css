@@ -254,6 +254,7 @@ tbody tr:hover { background: var(--ink-3); }
 #addLeg { margin-top: 6px; font-size: .72rem; }
 .chk { display: block; margin-top: 8px; font-size: .72rem; color: var(--text-2); }
 .chk input[type="text"], .chk input:not([type]) { width: 2.6rem; }
+.warn { margin: 6px 0; font-size: .72rem; color: var(--amber); }
 .error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--down); }
 .btn-sell { background: #331c24; border-color: #6a3340; color: var(--down); }
 .btn-sell:hover:not(:disabled) { border-color: var(--down); }

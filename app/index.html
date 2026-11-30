@@ -125,12 +125,29 @@
     </section>
 
     <section class="box">
+      <h2>Account</h2>
+      <div class="fields">
+        <div class="field"><label for="startBal">Starting balance $</label><input id="startBal" inputmode="decimal" /></div>
+        <div class="field"><label for="costPreset">Costs</label><select id="costPreset"></select></div>
+      </div>
+      <div class="fields" id="customCosts" hidden>
+        <div class="field"><label for="cSpreadKz">Spread KZ</label><input id="cSpreadKz" inputmode="decimal" /></div>
+        <div class="field"><label for="cSpreadOff">Spread off-KZ</label><input id="cSpreadOff" inputmode="decimal" /></div>
+        <div class="field"><label for="cMkt">Market slip</label><input id="cMkt" inputmode="decimal" /></div>
+        <div class="field"><label for="cStop">Stop slip</label><input id="cStop" inputmode="decimal" /></div>
+        <div class="field"><label for="cComm">$/lot/side</label><input id="cComm" inputmode="decimal" /></div>
+      </div>
+      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists.</p>
+    </section>
+
+    <section class="box">
       <h2>Journal <button id="reset" class="btn-ghost" style="font-size:.6rem;padding:2px 6px">Reset</button></h2>
+      <p class="warn" id="mixedWarn" hidden>Mixed cost presets — compare like with like.</p>
       <dl class="statgrid" id="stats"></dl>
       <table>
         <caption class="visually-hidden">Logged practice trades</caption>
         <thead>
-          <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">Exit</th></tr>
+          <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">$</th><th scope="col">MFE</th><th scope="col">Costs</th><th scope="col">Exit</th></tr>
         </thead>
         <tbody id="tradelog"></tbody>
       </table>
