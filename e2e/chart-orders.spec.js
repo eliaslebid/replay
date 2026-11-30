@@ -1,4 +1,15 @@
 const { test, expect } = require("@playwright/test");
+// klinecharts swallows a click that lands inside its ~500 ms click window (double-click
+// detection), so space clicks the way a person would.
+async function drawPosition(page, tool, ys) {
+  await page.click('.rail button[data-tool="' + tool + '"]');
+  const box = await page.locator("#chart").boundingBox();
+  const cx = box.x + box.width * 0.7, cy = box.y + box.height * 0.5;
+  for (const dy of ys) {
+    await page.mouse.click(cx, cy + dy);
+    await page.waitForTimeout(600);
+  }
+}
 async function open(page) {
   await page.addInitScript(() => localStorage.clear());
   await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=60");
@@ -38,4 +49,36 @@ test("position tool → Place order prefills the ticket", async ({ page }) => {
   const sl = parseFloat(await page.inputValue("#slValue"));
   const entry = parseFloat(await page.inputValue("#entry"));
   expect(sl).toBeLessThan(entry);
+});
+
+test("Place order button is dropped on Load and on Next", async ({ page }) => {
+  await open(page);
+  await drawPosition(page, "longPosition", [0, 40, -80]);
+  await expect(page.locator("#posPlace")).toBeVisible();
+  await page.click("#next1");
+  await expect(page.locator("#posPlace")).toBeHidden();
+  await drawPosition(page, "longPosition", [0, 40, -80]);
+  await expect(page.locator("#posPlace")).toBeVisible();
+  await page.click("#load");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#posPlace")).toBeHidden();
+});
+
+test("an inverted long (target below entry) is marked invalid and offers no Place order", async ({ page }) => {
+  await open(page);
+  await drawPosition(page, "longPosition", [0, 40, 80]);   // stop below, target also below entry
+  await expect(page.locator("#posPlace")).toBeHidden();
+  await drawPosition(page, "shortPosition", [-60, -100, 60]);  // stop above, target below: valid short
+  await expect(page.locator("#posPlace")).toBeVisible();
+});
+
+test("right-click far above price → Buy stop prefills without a stop error", async ({ page }) => {
+  await open(page);
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.08, { button: "right" });
+  const item = page.locator("#ctxmenu button", { hasText: "Buy stop" });
+  await expect(item).toBeVisible();
+  await item.click();
+  await expect(page.locator('#typeseg button[data-type="stop"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#ticketError")).toHaveText("");
 });
