@@ -225,8 +225,8 @@
 
   var chart = klinecharts.init("chart", { timezone: "UTC" });
   var PALETTES = {
-    dark: { grid: "#181e28", axis: "#232a37", text: "#98a0ad", cross: "#3c4653", crossBg: "#232a37", bg: "#0b0e13" },
-    light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#d4d4cc", bg: "#f7f7f4" },
+    dark: { grid: "#181e28", axis: "#232a37", text: "#98a0ad", cross: "#3c4653", crossBg: "#232a37", crossText: "#e8eaef", bg: "#0b0e13" },
+    light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#d4d4cc", crossText: "#14171c", bg: "#f7f7f4" },
   };
   /* Colours only: candle.type and candle.area belong to applyChartType, so a theme switch keeps the chart type. */
   function chartStyles(theme) {
@@ -242,8 +242,8 @@
       xAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
       yAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
       crosshair: {
-        horizontal: { line: { color: p.cross }, text: { backgroundColor: p.crossBg } },
-        vertical: { line: { color: p.cross }, text: { backgroundColor: p.crossBg } },
+        horizontal: { line: { color: p.cross }, text: { color: p.crossText, backgroundColor: p.crossBg, borderColor: p.crossBg } },
+        vertical: { line: { color: p.cross }, text: { color: p.crossText, backgroundColor: p.crossBg, borderColor: p.crossBg } },
       },
       overlay: {
         point: { color: "#d9a441", borderColor: "rgba(217,164,65,.35)" },
@@ -1116,7 +1116,8 @@
     var z = tzName();
     if (z === "UTC") return iso(ts) + " UTC";
     var p = {};
-    new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    /* en-GB names Europe/* zones GMT/BST and CET/CEST; en-US would print GMT+1 and GMT+2. */
+    new Intl.DateTimeFormat(z.indexOf("Europe/") === 0 ? "en-GB" : "en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).formatToParts(new Date(ts * 1000))
       .forEach(function (x) { p[x.type] = x.value; });
     return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " " + p.timeZoneName;
@@ -1346,6 +1347,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
+    if ($("keysDlg").open) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -1400,6 +1402,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
+    if ($("keysDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();

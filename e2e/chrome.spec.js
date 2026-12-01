@@ -52,6 +52,37 @@ test("the timezone changes labels, not data", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("zone abbreviations read GMT/BST and CET/CEST, not GMT+N", async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);   // 2025-03-03 is winter in both zones
+  await page.selectOption("#tz", "Europe/London");
+  await expect(page.locator("#clock")).toContainText(/\bGMT\b/);
+  await expect(page.locator("#clock")).not.toContainText(/GMT\+/);
+  await page.selectOption("#tz", "Europe/Prague");
+  await expect(page.locator("#clock")).toContainText(/\bCET\b/);
+  // A summer date: the same zones switch to BST and CEST.
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-07-01&at=600");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#clock")).toContainText(/\bCEST\b/);
+  await page.selectOption("#tz", "Europe/London");
+  await expect(page.locator("#clock")).toContainText(/\bBST\b/);
+  expect(errors).toEqual([]);
+});
+
+test("timezone and scale survive a reload", async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.selectOption("#tz", "Europe/London");
+  await page.selectOption("#scale", "log");
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#tz")).toHaveValue("Europe/London");
+  expect(await R(page, () => window.__replay.chart.getTimezone())).toBe("Europe/London");
+  await expect(page.locator("#scale")).toHaveValue("log");
+  expect(await R(page, () => window.__replay.chart.getStyles().yAxis.type)).toBe("log");
+  expect(errors).toEqual([]);
+});
+
 test("log and percent scales apply", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
@@ -95,5 +126,32 @@ test("? opens the shortcuts sheet and Esc closes it", async ({ page }) => {
   await expect(page.locator("#keysDlg")).toContainText("Undo");
   await page.keyboard.press("Escape");
   await expect(page.locator("#keysDlg")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("trading hotkeys are inert while the shortcuts sheet is open", async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  const snap = () => R(page, () => ({ orders: window.__replay.session.book.orders.length, cursor: window.__replay.S.cursor }));
+  const before = await snap();
+  await page.keyboard.press("?");
+  await expect(page.locator("#keysDlg")).toBeVisible();
+  for (const k of ["n", "ArrowRight", "b", "s", "r", "j", "e"]) await page.keyboard.press(k);
+  await page.keyboard.press("Enter");   // activates the focused Close button; must not also place an order
+  await expect(page.locator("#keysDlg")).toBeHidden();
+  expect(await snap()).toEqual(before);
+  // Space: a keydown while the sheet is open must not start auto play.
+  await page.keyboard.press("?");
+  await expect(page.locator("#keysDlg")).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#keysDlg")).toBeHidden();
+  await expect(page.locator("#play")).toHaveText("Auto");
+  expect(await snap()).toEqual(before);
+  // With the sheet closed the same keys work again, and Esc closes the sheet natively.
+  await page.keyboard.press("?");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#keysDlg")).toBeHidden();
+  await page.keyboard.press("n");
+  expect((await snap()).cursor).toBe(before.cursor + 1);
   expect(errors).toEqual([]);
 });
