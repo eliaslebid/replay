@@ -115,6 +115,8 @@
         at 17:00 New York time (21:00 or 22:00 UTC, depending on US daylight saving). A D1
         candle therefore opens at the New York close, and a week opens with Sunday's 17:00
         session. Before 0.5.0 a D1 candle was a UTC day.</p>
+        <p>D1, W1 and MN candles are labelled with the trading day or month they belong to (a week
+        with its Monday), not with the 17:00 New York time the evening before that opens them.</p>
         <p>Switching timeframe does not move the clock. You can drop to M5 to time an entry and
         step back up to H4 without losing your position in the replay.</p>
         <p>The chart can draw <strong>candles</strong>, <strong>hollow</strong> candles,
@@ -136,7 +138,8 @@
         tools sit beside them and feed the order ticket.</p>
         <ul>
           <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
-              for each instrument, and come back after a reload.</li>
+              for each instrument, and come back after a reload. A drawing appears only from the bar it
+              was made on, so replaying an earlier date never shows levels drawn later.</li>
           <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
               instrument. Each can be hidden, locked against edits, or removed.</li>
           <li><strong>Undo and redo.</strong> <kbd>⌘Z</kbd> undoes the last drawing change and
@@ -293,7 +296,10 @@
         
         <h2 id="stepping">Stepping, jumps and stepping back</h2>
         <p><strong>Step size</strong> is either the five-minute clock or the chart timeframe: with
-        the chart on H1, one step can reveal a whole hour. <strong>Jumps</strong> take you to the
+        the chart on H1, one step can reveal a whole hour. On D1, W1 and MN a chart-timeframe step
+        advances to the first bar of the next candle (and a step back to the first bar of the
+        previous one), since days, weeks and months are not a fixed number of bars.
+        <strong>Jumps</strong> take you to the
         next session, to Asia (19:00 New York), to the London or New York killzone, or to the next
         day's 17:00 New York open.</p>
         <p>Data is loaded <strong>lazily</strong>, a month at a time as the replay approaches the end
