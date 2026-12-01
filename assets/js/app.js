@@ -224,29 +224,35 @@
   }
 
   var chart = klinecharts.init("chart", { timezone: "UTC" });
-  chart.setStyles({
-    grid: { horizontal: { color: "#181e28" }, vertical: { color: "#181e28" } },
-    candle: {
-      bar: {
-        upColor: "#4cc286", downColor: "#e0687a",
-        upBorderColor: "#4cc286", downBorderColor: "#e0687a",
-        upWickColor: "#4cc286", downWickColor: "#e0687a",
+  var PALETTES = {
+    dark: { grid: "#181e28", axis: "#232a37", text: "#98a0ad", cross: "#3c4653", crossBg: "#232a37", bg: "#0b0e13" },
+    light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#d4d4cc", bg: "#f7f7f4" },
+  };
+  /* Colours only: candle.type and candle.area belong to applyChartType, so a theme switch keeps the chart type. */
+  function chartStyles(theme) {
+    var p = PALETTES[theme] || PALETTES.dark;
+    return {
+      grid: { horizontal: { color: p.grid }, vertical: { color: p.grid } },
+      candle: {
+        bar: { upColor: "#4cc286", downColor: "#e0687a", upBorderColor: "#4cc286", downBorderColor: "#e0687a",
+          upWickColor: "#4cc286", downWickColor: "#e0687a" },
+        priceMark: { high: { color: p.text }, low: { color: p.text } },
+        tooltip: { showRule: "follow_cross", showType: "standard" },
       },
-      priceMark: { high: { color: "#98a0ad" }, low: { color: "#98a0ad" } },
-      tooltip: { showRule: "follow_cross", showType: "standard" },
-    },
-    xAxis: { axisLine: { color: "#232a37" }, tickText: { color: "#98a0ad" }, tickLine: { color: "#232a37" } },
-    yAxis: { axisLine: { color: "#232a37" }, tickText: { color: "#98a0ad" }, tickLine: { color: "#232a37" } },
-    crosshair: {
-      horizontal: { line: { color: "#3c4653" }, text: { backgroundColor: "#232a37" } },
-      vertical: { line: { color: "#3c4653" }, text: { backgroundColor: "#232a37" } },
-    },
-    overlay: {
-      point: { color: "#d9a441", borderColor: "rgba(217,164,65,.35)" },
-      line: { color: "#d9a441" },
-      text: { color: "#e8eaef", backgroundColor: "#d9a441" },
-    },
-  });
+      xAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
+      yAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
+      crosshair: {
+        horizontal: { line: { color: p.cross }, text: { backgroundColor: p.crossBg } },
+        vertical: { line: { color: p.cross }, text: { backgroundColor: p.crossBg } },
+      },
+      overlay: {
+        point: { color: "#d9a441", borderColor: "rgba(217,164,65,.35)" },
+        line: { color: "#d9a441" },
+        text: { color: "#e8eaef", backgroundColor: "#d9a441" },
+      },
+    };
+  }
+  chart.setStyles(chartStyles(session.prefs.theme));
 
   /* The chart overlay menu and Place-order button hold prices from one viewport/session;
      they are dropped whenever the chart is redrawn or the drawings go away. */
@@ -635,6 +641,7 @@
 
     ticket.resetDefaults();
     tick();
+    applyVol();
   }
 
   /* --- sizing --------------------------------------------------------------- */
@@ -889,7 +896,7 @@
     var tag = names[b.session];
     $("clock").innerHTML =
       "bar <b>" + (S.cursor + 1) + "</b>" +
-      " · <b>" + iso(b.time) + "</b> UTC · " +
+      " · <b>" + clockText(b.time) + "</b> · " +
       (tag ? '<span class="tag ' + tag + '">' + tag + "</span>" : '<span class="tag">off</span>');
   }
 
@@ -1073,6 +1080,73 @@
     applyChartType();
     if (S.bars.length) render();
   };
+
+  /* --- chart chrome: volume, scale, timezone, snapshot, theme, shortcuts ------------- */
+  function hasVolume() { var b = curBar(); return !!b && b.volume != null; }
+  function applyVol() {
+    var on = !!session.prefs.vol && hasVolume();
+    var has = !!chart.getIndicatorByPaneId("vol", "VOL");
+    if (on && !has) chart.createIndicator("VOL", false, { id: "vol", height: 90 });
+    if (!on && has) chart.removeIndicator("vol", "VOL");
+    $("volBtn").setAttribute("aria-pressed", String(on));
+    $("volBtn").disabled = !hasVolume();
+  }
+  $("volBtn").onclick = function () { session.prefs.vol = !session.prefs.vol; save(); applyVol(); };
+
+  function applyScale() {
+    var s = ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal";
+    $("scale").value = s;
+    chart.setStyles({ yAxis: { type: s } });
+  }
+  $("scale").onchange = function () { session.prefs.scale = this.value; save(); applyScale(); };
+
+  var TZS = ["UTC", "America/New_York", "Europe/London", "Europe/Prague", "local"];
+  function tzName() {
+    var z = TZS.indexOf(session.prefs.tz) >= 0 ? session.prefs.tz : "UTC";
+    return z === "local" ? Intl.DateTimeFormat().resolvedOptions().timeZone : z;
+  }
+  function applyTz() {
+    $("tz").value = TZS.indexOf(session.prefs.tz) >= 0 ? session.prefs.tz : "UTC";
+    chart.setTimezone(tzName());
+    tick();
+  }
+  $("tz").onchange = function () { session.prefs.tz = this.value; save(); applyTz(); };
+  /* "2025-03-03 10:40 EST" in the display zone; plain UTC keeps the old format. */
+  function clockText(ts) {
+    var z = tzName();
+    if (z === "UTC") return iso(ts) + " UTC";
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).formatToParts(new Date(ts * 1000))
+      .forEach(function (x) { p[x.type] = x.value; });
+    return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + " " + p.timeZoneName;
+  }
+
+  function snapshotName() {
+    var b = curBar(), d = new Date((b ? b.time : 0) * 1000).toISOString();
+    return (S.inst ? S.inst.symbol : "chart") + "_" + S.tf + "_" + d.slice(0, 10).replace(/-/g, "") + "-" + d.slice(11, 16).replace(":", "") + ".png";
+  }
+  $("snap").onclick = function () {
+    var a = document.createElement("a");
+    a.href = chart.getConvertPictureUrl(true, "png", (PALETTES[session.prefs.theme] || PALETTES.dark).bg);
+    a.download = snapshotName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  };
+
+  function applyTheme() {
+    var light = session.prefs.theme === "light";
+    document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
+    $("themeBtn").setAttribute("aria-pressed", String(light));
+    $("themeBtn").title = light ? "Dark theme" : "Light theme";
+    chart.setStyles(chartStyles(light ? "light" : "dark"));
+  }
+  $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
+
+  function openKeys() { if (!$("keysDlg").open) $("keysDlg").showModal(); }
+  $("keysBtn").onclick = openKeys;
+  applyTheme(); applyScale(); applyTz();
   $("play").onclick = toggleAuto;
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
@@ -1329,7 +1403,8 @@
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
-    if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
+    if (e.key === "?") { e.preventDefault(); openKeys(); }
+    else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); next(stepBars()); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); toggleAuto(); }
     else if (k === "b") { ticket.setDir("long"); }
@@ -1344,7 +1419,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+  window.__replay = { snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions

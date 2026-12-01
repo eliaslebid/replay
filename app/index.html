@@ -88,6 +88,15 @@
         <option value="candles">Candles</option><option value="hollow">Hollow</option><option value="bars">Bars</option>
         <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
       </select>
+      <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
+      <select id="scale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percentage">%</option></select>
+      <select id="tz" aria-label="Display timezone">
+        <option value="UTC">UTC</option><option value="America/New_York">New York</option><option value="Europe/London">London</option>
+        <option value="Europe/Prague">Prague</option><option value="local">Local</option>
+      </select>
+      <button id="snap" title="Download a PNG of the chart">⤓ PNG</button>
+      <button id="themeBtn" aria-pressed="false" title="Light theme">☼</button>
+      <button id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     </div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
@@ -190,6 +199,25 @@
   </aside>
 </main>
 
+<dialog id="keysDlg" class="keys" aria-label="Keyboard shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
+    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat)</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Auto play / pause</td></tr>
+    <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>
+    <tr><td><kbd>B</kbd> / <kbd>S</kbd></td><td>Ticket to buy / sell</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Place the order</td></tr>
+    <tr><td><kbd>E</kbd></td><td>Close every open position</td></tr>
+    <tr><td><kbd>R</kbd></td><td>Random date</td></tr>
+    <tr><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo the last drawing change</td></tr>
+    <tr><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></td><td>Redo</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close menus; stop keep-drawing</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This sheet</td></tr>
+  </table>
+  <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
+  <form method="dialog"><button class="btn-ghost">Close</button></form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="../assets/js/klinecharts.min.js"></script>

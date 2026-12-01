@@ -293,3 +293,19 @@ tbody tr:hover { background: var(--ink-3); }
   display: flex; align-items: center; gap: 4px; margin: 6px 70px 0 0; padding: 2px 4px;
   background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; font-size: .74rem; }
 .chartbar select, .chartbar button { font-size: .72rem; padding: 2px 6px; }
+
+/* --- light theme ------------------------------------------------------------- */
+:root[data-theme="light"] {
+  --ink: #f7f7f4; --ink-2: #efefea; --ink-3: #e4e4dd; --line: #d4d4cc; --line-soft: #e2e2da;
+  --text: #14171c; --text-2: #4b5361; --text-3: #6b7483; --amber: #a8741a; --amber-lift: #c08a2a;
+  --up: #1f9d61; --down: #c8404f;
+}
+:root[data-theme="light"] .veil { background: rgba(247, 247, 244, .86); }
+:root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
+.chartbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+/* --- shortcuts sheet --------------------------------------------------------- */
+.keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px; max-width: 460px; }
+.keys::backdrop { background: rgba(0, 0, 0, .45); }
+.keys h2 { font-family: var(--mono); font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 10px; }
+.keys td { padding: 3px 10px 3px 0; font-size: .8rem; vertical-align: top; }
+.keys kbd { font-family: var(--mono); font-size: .72rem; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
