@@ -670,9 +670,9 @@
       var folded = foldInto(S.display, b);
       var shown = folded.bar;
       if (S.chartType === "ha") {
-        var n = S.ha.length;
-        if (folded.isNew) S.ha.push(T.haStep(n ? S.ha[n - 1] : null, folded.bar));
-        else S.ha[n - 1] = T.haStep(n > 1 ? S.ha[n - 2] : null, folded.bar);
+        var len = S.ha.length;   // not `n`: that is next()'s step-count parameter
+        if (folded.isNew) S.ha.push(T.haStep(len ? S.ha[len - 1] : null, folded.bar));
+        else S.ha[len - 1] = T.haStep(len > 1 ? S.ha[len - 2] : null, folded.bar);
         shown = S.ha[S.ha.length - 1];
       }
       // Let the charted window drift past the cap, then trim in one go, so we
@@ -1063,9 +1063,9 @@
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
   $("stepSel").value = session.prefs.step === "sync" ? "sync" : "clock";
   $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
-  S.chartType = session.prefs.chartType || "candles";
-  $("ctype").value = S.chartType;
+  S.chartType = CANDLE_TYPES[session.prefs.chartType] ? session.prefs.chartType : "candles";
   applyChartType();
+  $("ctype").value = S.chartType;
   $("ctype").onchange = function () {
     S.chartType = this.value;
     session.prefs.chartType = S.chartType;

@@ -5,6 +5,12 @@ async function open(page, tf) {
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
 }
 const R = (page, fn, arg) => page.evaluate(fn, arg);
+function watchErrors(page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  return errors;
+}
 
 test("the timeframe list has 13 entries", async ({ page }) => {
   await open(page);
@@ -28,9 +34,7 @@ test("a D1 candle opens at 21:00 or 22:00 UTC (17:00 New York)", async ({ page }
 });
 
 test("W1 and MN load and step without errors", async ({ page }) => {
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const errors = watchErrors(page);
   await open(page, "1w");
   await page.click("#next10");
   await page.selectOption("#tf", "1M");
@@ -40,21 +44,48 @@ test("W1 and MN load and step without errors", async ({ page }) => {
 });
 
 test("Heikin Ashi is charted from revealed bars and follows each step", async ({ page }) => {
+  const errors = watchErrors(page);
   await open(page);
   await page.selectOption("#ctype", "ha");
   const chk = () => R(page, () => {
     const r = window.__replay, list = r.chart.getDataList(), ha = r.S.ha;
-    return { same: ha.length === r.S.display.length, close: list[list.length - 1].close, haClose: ha[ha.length - 1].close };
+    const ohlc = (a) => JSON.stringify(a.map((b) => [b.open, b.high, b.low, b.close]));
+    return {
+      same: ha.length === r.S.display.length, close: list[list.length - 1].close, haClose: ha[ha.length - 1].close,
+      exact: ohlc(ha) === ohlc(window.ReplayTransform.heikinAshi(r.S.display)),
+    };
   });
+  const cursor = () => R(page, () => window.__replay.S.cursor);
+  const c0 = await cursor();
   let s = await chk();
   expect(s.same).toBe(true);
+  expect(s.exact).toBe(true);
   expect(s.close).toBeCloseTo(s.haClose, 10);
   await page.click("#next1");
+  expect(await cursor()).toBe(c0 + 1);
   s = await chk();
   expect(s.same).toBe(true);
+  expect(s.exact).toBe(true);
   expect(s.close).toBeCloseTo(s.haClose, 10);
-  await page.reload();
-  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#next10");
+  expect(await cursor()).toBe(c0 + 11);
+  s = await chk();
+  expect(s.same).toBe(true);
+  expect(s.exact).toBe(true);
+  expect(s.close).toBeCloseTo(s.haClose, 10);
+  expect(errors).toEqual([]);
+});
+
+test("cycling every chart type raises no errors and keeps the chart populated", async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  for (const t of ["hollow", "line", "area", "bars", "candles", "ha"]) {
+    await page.selectOption("#ctype", t);
+    expect(await R(page, () => window.__replay.chart.getDataList().length)).toBeGreaterThan(0);
+  }
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.chart.getDataList().length)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
 });
 
 test("chart type persists across a reload", async ({ page }) => {
