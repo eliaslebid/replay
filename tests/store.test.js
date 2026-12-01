@@ -57,3 +57,15 @@ test("blocked storage (getItem and setItem throw) degrades to a fresh session", 
   assert.equal(s.id, "default");
   assert.equal(s.v, 2);
 });
+
+test("a fresh session has an empty drawings map", () => {
+  assert.deepEqual(St.fresh().drawings, {});
+});
+
+test("an older v2 session without drawings is backfilled on load", () => {
+  const s = mem();
+  const old = St.fresh(); delete old.drawings;
+  s.setItem(St.PREFIX + "default", JSON.stringify(old));
+  s.setItem(St.INDEX, JSON.stringify({ current: "default", ids: ["default"] }));
+  assert.deepEqual(St.load(s).drawings, {});
+});

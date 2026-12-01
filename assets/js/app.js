@@ -34,17 +34,23 @@
     cursor: 0,
     start: null,   // the date string of the session actually loaded (not the date input)
     timer: null,
-    overlays: { zones: [], marks: [], drawings: [] },
+    overlays: { zones: [], marks: [] },
     lines: {},     // order id -> [overlay ids] for live order lines
     draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
     lastZone: null,
   };
 
   var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
+  var Dr = window.ReplayDrawings;
+  var stack = Dr.createStack(200);
+  var moving = {};          // overlay id -> drawing as it was when a drag started
+  var DRAW_LABELS = { segment: "Trend line", rayLine: "Ray", horizontalStraightLine: "Horizontal line",
+    fvgBox: "Zone", fibonacciLine: "Fibonacci", longPosition: "Long position", shortPosition: "Short position" };
   var storage = (function () {
     try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
   })();
   var session = St.load(storage);
+  if (!session.drawings) session.drawings = {};
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -191,7 +197,6 @@
   function hideChartPopups() { $("posPlace").hidden = true; $("ctxmenu").hidden = true; }
 
   function clearOverlays(kinds) {
-    if (kinds.indexOf("drawings") >= 0) hideChartPopups();
     kinds.forEach(function (kind) {
       S.overlays[kind].forEach(function (id) { chart.removeOverlay(id); });
       S.overlays[kind] = [];
@@ -561,9 +566,12 @@
     S.lines = {};
     S.linesSig = null;
 
-    clearOverlays(["zones", "marks", "drawings"]);
+    clearOverlays(["zones", "marks"]);
+    unmountAll();
+    stack.clear();
     removeBracket();
     render();
+    mountAll();
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
     $("veil").hidden = true;
@@ -1012,24 +1020,115 @@
     if (S.timer) { stopAuto(); toggleAuto(); }
   };
 
+  /* --- drawings: persisted per symbol, undoable ---------------------------------- */
+  function drawList() {
+    var k = S.inst ? S.inst.symbol : "_";
+    return session.drawings[k] || (session.drawings[k] = []);
+  }
+  function findDrawing(id) { return drawList().filter(function (d) { return d.id === id; })[0] || null; }
+  function setList(list) { session.drawings[S.inst.symbol] = list; save(); renderTree(); }
+
+  function drawingHandlers(name) {
+    var h = {
+      onDrawEnd: function (e) { onDrawn(e.overlay); return false; },
+      onPressedMoveStart: function (e) { moving[e.overlay.id] = findDrawing(e.overlay.id); return false; },
+      onPressedMoveEnd: function (e) {
+        var before = moving[e.overlay.id];
+        delete moving[e.overlay.id];
+        var after = Dr.serialize(e.overlay);
+        if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
+          stack.push({ op: "modify", before: before, after: after });
+          setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
+        }
+        if (/Position$/.test(name)) showPlace(e.overlay);
+        return false;
+      },
+    };
+    if (/Position$/.test(name)) h.onSelected = function (e) { showPlace(e.overlay); return false; };
+    return h;
+  }
+  function overlaySpec(d) {
+    var spec = { id: d.id, name: d.name, groupId: "drawings", points: d.points, lock: d.lock, visible: d.visible };
+    if (d.styles) spec.styles = d.styles;
+    if (d.extendData != null) spec.extendData = d.extendData;
+    var h = drawingHandlers(d.name);
+    Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
+    return spec;
+  }
+  function mountAll() { drawList().forEach(function (d) { chart.createOverlay(overlaySpec(d)); }); renderTree(); }
+  function unmountAll() { hideChartPopups(); chart.removeOverlay({ groupId: "drawings" }); }
+
+  /* Apply a command to the chart and the list without touching history (undo/redo use this). */
+  function applyCmd(cmd) {
+    hideChartPopups();
+    if (cmd.op === "create") chart.createOverlay(overlaySpec(cmd.after));
+    else if (cmd.op === "remove") chart.removeOverlay(cmd.before.id);
+    else chart.overrideOverlay({ id: cmd.after.id, points: cmd.after.points, lock: cmd.after.lock,
+      visible: cmd.after.visible, extendData: cmd.after.extendData });
+    setList(Dr.apply(drawList(), cmd));
+  }
+  function doCmd(cmd) { stack.push(cmd); applyCmd(cmd); }
+  function undo() { var c = stack.undo(); if (c) applyCmd(c); }
+  function redo() { var c = stack.redo(); if (c) applyCmd(c); }
+
+  function onDrawn(ov) {
+    var d = Dr.serialize(ov);
+    stack.push({ op: "create", before: null, after: d });
+    setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
+    armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+    if (/Position$/.test(ov.name)) showPlace(ov);
+  }
+
+  function startTool(tool) {
+    var spec = { id: Dr.newId(), name: tool, groupId: "drawings" };
+    var h = drawingHandlers(tool);
+    Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
+    chart.createOverlay(spec);
+  }
+
   document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
     btn.onclick = function () {
       armTool(btn);
-      var tool = btn.dataset.tool;
-      if (tool === "cursor") return;
-      var id = chart.createOverlay({
-        name: tool,
-        onDrawEnd: function (e) {
-          armTool(document.querySelector('.rail button[data-tool="cursor"]'));
-          if (/Position$/.test(tool)) showPlace(e.overlay);
-          return false;
-        },
-      });
-      if (id) S.overlays.drawings.push(id);
+      if (btn.dataset.tool !== "cursor") startTool(btn.dataset.tool);
     };
   });
 
-  $("clearDrawings").onclick = function () { clearOverlays(["drawings"]); };
+  $("clearDrawings").onclick = function () {
+    var list = drawList().slice();
+    if (!list.length) return;
+    list.forEach(function (d) { doCmd({ op: "remove", before: d, after: null }); });
+    toast("Removed " + list.length + " drawing" + (list.length > 1 ? "s" : "") + ". ⌘Z brings them back one at a time.");
+  };
+
+  /* --- object tree ------------------------------------------------------------------ */
+  function renderTree() {
+    var list = S.inst ? drawList() : [];
+    $("tree").innerHTML = list.map(function (d, i) {
+      return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(DRAW_LABELS[d.name] || d.name) + " " + (i + 1) + "</span>" +
+        "<button data-act='visible' aria-pressed='" + (!d.visible) + "' aria-label='" + (d.visible ? "Hide" : "Show") + "' title='" + (d.visible ? "Hide" : "Show") + "'>" + (d.visible ? "◉" : "○") + "</button>" +
+        "<button data-act='lock' aria-pressed='" + d.lock + "' aria-label='" + (d.lock ? "Unlock" : "Lock") + "' title='" + (d.lock ? "Unlock" : "Lock") + "'>" + (d.lock ? "🔒" : "🔓") + "</button>" +
+        "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
+    }).join("");
+    $("treeEmpty").hidden = list.length > 0;
+  }
+  $("tree").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-act]");
+    if (!b) return;
+    var d = findDrawing(b.closest("li").dataset.id);
+    if (!d) return;
+    if (b.dataset.act === "remove") { doCmd({ op: "remove", before: d, after: null }); return; }
+    var after = JSON.parse(JSON.stringify(d));
+    if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = !d.visible;
+    doCmd({ op: "modify", before: d, after: after });
+  });
+
+  document.addEventListener("keydown", function (e) {
+    var tag = (e.target.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "select" || tag === "textarea") return;
+    if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    e.preventDefault();
+    if (e.shiftKey) redo(); else undo();
+  });
 
   /* --- right-click at a price: prefill a limit/stop ticket (never places) -------- */
   function priceAtY(y) {
@@ -1091,6 +1190,7 @@
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
   window.__replay = { chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
-    ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag };
+    ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
+    drawings: function () { return drawList(); }, undo: undo, redo: redo };
   boot();
 })();

@@ -21,6 +21,7 @@
       v: 2, id: "default", name: "Default", startBalance: 100000,
       symbol: symbol || null, tf: "5m", start: null, cursor: null,
       book: { orders: [], seq: 0 }, journal: [], booked: {},
+      drawings: {},
       prefs: { costs: "research", custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" },
     };
   }
@@ -43,7 +44,7 @@
     var idx = read(st, INDEX);
     if (idx && idx.current) {
       var s = read(st, PREFIX + idx.current);
-      if (s && s.v === 2) return s;
+      if (s && s.v === 2) { if (!s.drawings) s.drawings = {}; return s; }
     }
     var hasV1 = read(st, V1_JOURNAL) != null || read(st, V1_SESSION) != null;
     var out = hasV1 ? migrate(st) : fresh();
