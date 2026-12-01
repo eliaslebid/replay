@@ -44,6 +44,7 @@
             <li><a href="#start">Getting started</a></li>
             <li><a href="#keys">Keyboard shortcuts</a></li>
             <li><a href="#timeframes">Timeframes and the clock</a></li>
+            <li><a href="#drawing">Drawing tools</a></li>
             <li><a href="#pricing">How fills are priced</a></li>
             <li><a href="#sizing">Position sizing</a></li>
             <li><a href="#stepping">Stepping, jumps and stepping back</a></li>
@@ -61,7 +62,7 @@
         <ol>
           <li>Pick an <strong>instrument</strong> and a <strong>start date</strong>, then press
               <strong>Load</strong>. Or press <strong>Random</strong> to be dropped somewhere
-              arbitrary in the six and a half years of history.</li>
+              arbitrary in the nearly seven years of history.</li>
           <li>You start sixty bars into the session, with roughly two months of prior price action
               available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
@@ -92,23 +93,64 @@
                 <td>Close every open position at the close of the bar on screen</td></tr>
             <tr><td><code>R</code></td><td>Jump to a random date</td></tr>
             <tr><td><code>Enter</code></td><td>Place the order</td></tr>
+            <tr><td><code>⌘</code> + <code>Z</code></td><td>Undo the last drawing change</td></tr>
+            <tr><td><code>⇧</code> + <code>⌘</code> + <code>Z</code></td><td>Redo</td></tr>
+            <tr><td><code>?</code></td><td>Show every shortcut</td></tr>
+            <tr><td><code>Esc</code></td><td>Close menus and stop keep-drawing</td></tr>
           </tbody>
         </table>
-        <p>Shortcuts are ignored while you are typing in a field.</p>
+        <p>On Windows and Linux, <code>Ctrl</code> stands in for <code>⌘</code>. Shortcuts are
+        ignored while you are typing in a field, and the trading keys are paused while the shortcuts
+        sheet is open.</p>
         
         <h2 id="timeframes">Timeframes and the clock</h2>
-        <p>The five-minute series is always the replay clock. Every higher timeframe — M15, H1, H4,
-        D1 — is folded from the five-minute bars you have already been shown, never loaded
-        separately.</p>
+        <p>The five-minute series is always the replay clock. Every other timeframe — M5, M10, M15,
+        M30, M45, H1, H2, H3, H4, H12, D1, W1 and MN — is folded from the five-minute bars you have
+        already been shown, never loaded separately.</p>
         <p>This matters more than it sounds. If higher timeframes came from their own data files,
         the newest H4 candle would be a <em>finished</em> candle containing four hours of future
         you have not seen yet. Folding guarantees that cannot happen: the newest higher-timeframe
         bar is always partially formed, exactly as it would be live.</p>
-        <p>Buckets are anchored to UTC. A D1 bar is therefore a UTC day, not the 17:00 New York
-        rollover that some brokers use — worth knowing if you are comparing candles against your
-        own platform.</p>
+        <p>Intraday timeframes are anchored to UTC. D1, W1 and MN follow the FX day, which rolls
+        at 17:00 New York time (21:00 or 22:00 UTC, depending on US daylight saving). A D1
+        candle therefore opens at the New York close, and a week opens with Sunday's 17:00
+        session. Before 0.5.0 a D1 candle was a UTC day.</p>
         <p>Switching timeframe does not move the clock. You can drop to M5 to time an entry and
         step back up to H4 without losing your position in the replay.</p>
+        <p>The chart can draw <strong>candles</strong>, <strong>hollow</strong> candles,
+        <strong>bars</strong>, a <strong>line</strong>, an <strong>area</strong> or
+        <strong>Heikin Ashi</strong>. Heikin Ashi candles are computed only from bars already
+        revealed, so they carry no future, and fills always use the real prices, never Heikin Ashi
+        values.</p>
+        <p><strong>Chart settings.</strong> The price scale can be linear, logarithmic or in
+        percent. The display timezone can be UTC, New York, London, Prague or your local time; only
+        the labels change, and the killzones and jumps always run on New York time. A PNG
+        snapshot saves the chart as symbol_timeframe_bar-time, using the UTC time of the replay bar.
+        The theme can be dark or light, and an optional volume pane sits under the price.</p>
+        
+        <h2 id="drawing">Drawing tools</h2>
+        <p>The rail on the left of the chart holds eleven drawing tools: trend line, ray,
+        horizontal line, vertical line, rectangle, zone (fair value gap box), Fibonacci retracement,
+        text, price range, date range, and date &amp; price range. The long and short position
+        tools sit beside them and feed the order ticket.</p>
+        <ul>
+          <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
+              for each instrument, and come back after a reload.</li>
+          <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
+              instrument. Each can be hidden, locked against edits, or removed.</li>
+          <li><strong>Undo and redo.</strong> <kbd>⌘Z</kbd> undoes the last drawing change and
+              <kbd>⇧⌘Z</kbd> redoes it (<kbd>Ctrl</kbd> on Windows and Linux).</li>
+          <li><strong>Magnet.</strong> The magnet button cycles off, weak and strong. It pulls a
+              point onto the open, high, low or close of the nearest bar; weak only when the pointer is
+              close, strong always.</li>
+          <li><strong>Keep drawing.</strong> The ∞ button keeps the tool selected after each
+              drawing; <kbd>Esc</kbd> stops it.</li>
+          <li><strong>Favourites.</strong> Right-click a tool on the rail to add it to, or remove it
+              from, your favourites strip.</li>
+          <li><strong>Price range.</strong> The label shows the distance in pips and in dollars for
+              one standard lot at the current pip value, so it matches the pip value used for
+              sizing.</li>
+        </ul>
         
         <h2 id="pricing">How fills are priced</h2>
         <p>This is the part most replay tools get flattering. By default every fill here, entry
@@ -281,16 +323,15 @@
         <table>
           <thead><tr><th>Instrument</th><th>Symbol</th><th class="num">M5 bars</th></tr></thead>
           <tbody>
-            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">490,812</td></tr>
-            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">490,696</td></tr>
-            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">490,714</td></tr>
-            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">490,599</td></tr>
-            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">490,827</td></tr>
-            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">465,256</td></tr>
+            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">517,294</td></tr>
+            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">517,179</td></tr>
+            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">517,196</td></tr>
+            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">517,081</td></tr>
+            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">517,305</td></tr>
+            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">490,549</td></tr>
           </tbody>
         </table>
-        <p>All six run from <strong>1 January 2020 to 23 July 2026</strong>: 2,918,904 five-minute
-        bars in total.</p>
+        <p>All six run from <strong>1 January 2020 to 30 November 2026</strong>: 3,076,604 five-minute bars in total.</p>
         <h3>Provenance</h3>
         <p>Source is the publicly available historical feed published by Dukascopy Bank SA,
         retrieved as one-minute bid candles and aggregated to five-minute OHLC. Bars with no ticks
@@ -301,10 +342,11 @@
           <li>The candles come from bid quotes, but the tool treats chart prices as
               <strong>mid</strong>: half the spread is charged against you on every fill by the cost
               model, rather than being baked into the bars.</li>
-          <li>Volume is tick volume, not traded volume — spot FX has no central exchange, so there
-              is no true volume figure to report. It is not displayed anywhere in the app.</li>
+          <li>Volume is Dukascopy's feed volume — the liquidity on their quotes — summed into each
+              five-minute bar. Spot FX has no central exchange, so it is not market-wide traded volume.
+              Use it for relative activity, not absolute size. Shown in the optional volume pane.</li>
           <li>Gold has slightly fewer bars because its trading week is shorter.</li>
-          <li>The data set is a snapshot. It does not update live and is not a real-time feed.</li>
+          <li>The data set is refreshed by hand up to the previous day; it is not a real-time feed.</li>
         </ul>
         
         <h2 id="journal">Journal, CSV and sharing</h2>
@@ -318,8 +360,10 @@
         position only. They never contain your trades.</p>
         
         <h2 id="storage">What is stored, and where</h2>
-        <p>Your journal and your last session are kept in your browser's local storage, on your own
-        machine. There is no server to send them to. Clearing site data or browsing privately will
+        <p>Your journal, your last session, your drawings and your chart preferences are kept in
+        your browser's local storage, on your own machine. The session record
+        (<code>smcreplay.s.*</code>) holds the journal, orders, drawings and chart preferences;
+        <code>smcreplay.favtools</code> holds your favourite drawing tools. There is no server to send them to. Clearing site data or browsing privately will
         remove them, so export anything you want to keep. Details are in the
         <a href="../privacy/">privacy notice</a>.</p>
         

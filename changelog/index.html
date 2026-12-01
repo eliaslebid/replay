@@ -38,6 +38,23 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.5.0 — 1 December 2026</h2>
+        <p>A fuller charting workspace: drawings that persist, more tools and timeframes, and data up to the previous day.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>D1 now rolls at 17:00 New York</strong> (21:00 or 22:00 UTC), not at UTC midnight. Daily candles
+              will look different from 0.4.0; weekly and monthly candles follow the same FX day.</li>
+          <li>The data now runs to 30 November 2026, and a volume figure is stored for every bar.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li>Drawings are saved per instrument and come back after a reload. A Drawings box lists them with hide, lock and remove; <kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd> undo and redo.</li>
+          <li>Six new tools: rectangle, vertical line, text, price range (pips and $ per lot), date range and date &amp; price range. Magnet, keep-drawing and a favourites strip.</li>
+          <li>Eight new timeframes: M10, M30, M45, H2, H3, H12, W1 and MN — all folded from the five-minute clock.</li>
+          <li>Chart types: hollow candles, bars, line, area and Heikin Ashi (from revealed bars only).</li>
+          <li>An optional volume pane, log and % price scales, a display timezone, PNG snapshots, a light theme and a shortcuts sheet (<kbd>?</kbd>).</li>
+        </ul>
+        
         <h2>0.4.0 — 1 December 2026</h2>
         <p>The order engine and the ticket were rebuilt around several simultaneous orders, and the
         cost model now matches the research backtester.</p>

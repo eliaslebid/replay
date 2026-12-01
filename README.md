@@ -11,8 +11,8 @@ them — spread paid on entry and exit, stops slipped, ambiguous bars resolved
 against you.
 
 - **6 instruments** — EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY, XAUUSD
-- **2,918,904 M5 bars**, 1 Jan 2020 → 23 Jul 2026
-- **5 timeframes** (M5/M15/H1/H4/D1), all folded from the M5 clock so a higher
+- **3,076,604 M5 bars**, 1 Jan 2020 → 30 Nov 2026
+- **13 timeframes** (M5 to MN), all folded from the M5 clock so a higher
   timeframe can never contain unseen future
 - **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export
 - **100% client-side** — no backend, no account, no analytics, no third-party

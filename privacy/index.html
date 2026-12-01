@@ -38,7 +38,7 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
-        <p class="fine">Last updated 24 July 2026.</p>
+        <p class="fine">Last updated 1 December 2026.</p>
         
         <p>The short version: this site does not collect anything about you, because it has no
         server to collect it with.</p>
@@ -55,12 +55,14 @@
         
         <h2>What is stored on your device</h2>
         <p>The replay workspace uses your browser's <strong>local storage</strong> — not cookies —
-        for two things:</p>
+        for your practice session and a short list of preferences:</p>
         <table>
           <thead><tr><th>Key</th><th>Contents</th></tr></thead>
           <tbody>
-            <tr><td><code>smcreplay.journal.v1</code></td><td>Your logged practice trades</td></tr>
-            <tr><td><code>smcreplay.session.v1</code></td><td>The instrument, timeframe, date and bar you were last on</td></tr>
+            <tr><td><code>smcreplay.sessions.v1</code></td><td>The index of your saved sessions</td></tr>
+            <tr><td><code>smcreplay.s.&lt;id&gt;</code></td><td>The session record: your orders and logged practice trades, the instrument, timeframe, date and bar you were last on, your drawings, and your chart preferences</td></tr>
+            <tr><td><code>smcreplay.favtools</code></td><td>Your favourite drawing tools</td></tr>
+            <tr><td><code>smcreplay.journal.v1</code>, <code>smcreplay.session.v1</code></td><td>Records from older versions, read once and kept as a backup</td></tr>
           </tbody>
         </table>
         <p>This data never leaves your machine. It is not transmitted anywhere, because there is

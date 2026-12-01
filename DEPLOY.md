@@ -85,7 +85,7 @@ will remain visible.
 Traction is the strongest argument available, and it is the one thing that
 cannot be produced in an afternoon. If the reply can wait, launch first, let
 people use it, and reapply with real numbers. The current build is a genuine
-product — six instruments, 6.5 years, five timeframes, a journal — but it has
+product — six instruments, nearly seven years, thirteen timeframes, a journal — but it has
 been public for a day.
 
 Meanwhile the tool works fine on KLineChart. Advanced Charts would buy the
