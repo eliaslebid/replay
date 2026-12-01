@@ -11,6 +11,7 @@
 (function (root) {
   var api = (function () {
   "use strict";
+  var T = typeof module !== "undefined" && module.exports ? require("./transform.js") : root.ReplayTransform;
 
   var BASE = "../data/"; // app lives at /app/, data at /data/
   var manifest = null;
@@ -146,41 +147,12 @@
 
   /* --- timeframe folding -------------------------------------------------- */
 
-  /* Fold M5 bars into `seconds` buckets. Buckets are anchored to UTC, so a D1
-     bar is a UTC day — stated plainly in the docs rather than silently
-     approximating the 17:00 New York rollover. A partial trailing bucket is
-     emitted: during replay the newest higher-timeframe bar is still forming,
-     which is exactly what a live chart shows. */
-  function aggregate(bars, seconds) {
-    if (!seconds || seconds <= 300) return bars;
-    var out = [];
-    var cur = null;
-    var bucket = null;
-    for (var i = 0; i < bars.length; i++) {
-      var b = bars[i];
-      var key = Math.floor(b.time / seconds);
-      if (key !== bucket) {
-        if (cur) out.push(cur);
-        bucket = key;
-        cur = {
-          time: key * seconds,
-          open: b.open,
-          high: b.high,
-          low: b.low,
-          close: b.close,
-          session: b.session,
-          volume: b.volume,
-        };
-      } else {
-        if (b.high > cur.high) cur.high = b.high;
-        if (b.low < cur.low) cur.low = b.low;
-        cur.close = b.close;
-        if (!cur.session && b.session) cur.session = b.session;
-        if (b.volume != null) cur.volume = (cur.volume || 0) + b.volume;
-      }
-    }
-    if (cur) out.push(cur);
-    return out;
+  /* Fold M5 into the display timeframe (see transform.js for the anchoring rules).
+     A partial trailing bucket is emitted: during replay the newest higher-timeframe
+     bar is still forming, exactly as a live chart shows it. */
+  function aggregate(bars, unit) {
+    if (!unit || unit === 300) return bars;
+    return T.fold(bars, unit);
   }
 
   /* --- instrument maths --------------------------------------------------- */

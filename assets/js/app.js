@@ -15,6 +15,7 @@
   "use strict";
 
   var D = window.ReplayData;
+  var T = window.ReplayTransform;
   var F = window.ReplayFill;
   var K = window.ReplayCalendar;
   var $ = function (id) { return document.getElementById(id); };
@@ -28,6 +29,9 @@
 
   var S = {
     inst: null, tf: null, tfSec: 300,
+    unit: 300,     // the fold unit: seconds (UTC-anchored) or "D"|"W"|"M" (17:00 New York)
+    chartType: "candles",
+    ha: [],        // Heikin Ashi of `display`, kept only while chartType is "ha"
     context: [],   // M5 bars before the session start, for higher-timeframe context
     bars: [],      // M5 bars from the session start onward — the replay clock
     display: [],   // `bars` revealed so far, folded into the display timeframe
@@ -288,7 +292,7 @@
   /* Fold one freshly revealed M5 bar into the display series, either opening a
      new higher-timeframe candle or extending the one still forming. */
   function foldInto(list, bar) {
-    var key = Math.floor(bar.time / S.tfSec) * S.tfSec;
+    var key = T.bucketStart(bar.time, S.unit);
     var last = list[list.length - 1];
     if (last && last.time === key) {
       if (bar.high > last.high) last.high = bar.high;
@@ -308,7 +312,7 @@
 
   /* The tail of `S.display` that the chart is actually holding. */
   function charted() {
-    return S.display.slice(-CHART_BARS);
+    return series().slice(-CHART_BARS);
   }
 
   function applyCharted() {
@@ -323,9 +327,10 @@
   function render() {
     hideChartPopups();
     var revealed = S.context.concat(S.bars.slice(0, S.cursor + 1));
-    S.display = D.aggregate(revealed, S.tfSec).map(function (b) {
+    S.display = D.aggregate(revealed, S.unit).map(function (b) {
       return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session, volume: b.volume };
     });
+    S.ha = S.chartType === "ha" ? T.heikinAshi(S.display) : [];
     applyCharted();
     removeBracket();
     S.linesSig = null;
@@ -367,7 +372,7 @@
   function mark(ts, value, text) {
     var id = chart.createOverlay({
       name: "simpleAnnotation", lock: true,
-      points: [{ timestamp: Math.floor(ts / S.tfSec) * S.tfSec * 1000, value: value }],
+      points: [{ timestamp: T.bucketStart(ts, S.unit) * 1000, value: value }],
       extendData: text,
     });
     if (id) S.overlays.marks.push(id);
@@ -663,12 +668,19 @@
       S.cursor++;
       var b = curBar();
       var folded = foldInto(S.display, b);
+      var shown = folded.bar;
+      if (S.chartType === "ha") {
+        var n = S.ha.length;
+        if (folded.isNew) S.ha.push(T.haStep(n ? S.ha[n - 1] : null, folded.bar));
+        else S.ha[n - 1] = T.haStep(n > 1 ? S.ha[n - 2] : null, folded.bar);
+        shown = S.ha[S.ha.length - 1];
+      }
       // Let the charted window drift past the cap, then trim in one go, so we
       // are not re-applying the whole series on every single bar.
       if (folded.isNew && chart.getDataList().length >= CHART_BARS + CHART_SLACK) {
         applyCharted();
       } else {
-        chart.updateData(kbar(folded.bar));
+        chart.updateData(kbar(shown));
         if (shadingOn()) zoneAdd(folded.bar);
       }
     }
@@ -983,6 +995,7 @@
 
     S.tf = tfId;
     S.tfSec = D.timeframe(tfId).seconds;
+    S.unit = T.unitOf(D.timeframe(tfId));
     tfSel.value = tfId;
     function show(sym, date) {
       var i = D.instrument(sym);
@@ -1031,6 +1044,16 @@
   function balanceOf(st) { return window.ReplayAccount.balance(session.startBalance, session.journal, st ? st.open : []); }
   function balanceNow() { return balanceOf(lastState); }
 
+  /* --- chart type ------------------------------------------------------------------ */
+  var CANDLE_TYPES = { candles: "candle_solid", hollow: "candle_stroke", bars: "ohlc", line: "area", area: "area", ha: "candle_solid" };
+  function series() { return S.chartType === "ha" ? S.ha : S.display; }
+  function applyChartType() {
+    var t = CANDLE_TYPES[S.chartType] ? S.chartType : "candles";
+    S.chartType = t;
+    var fill = t === "line" ? "rgba(0,0,0,0)" : [{ offset: 0, color: "rgba(217,164,65,.01)" }, { offset: 1, color: "rgba(217,164,65,.2)" }];
+    chart.setStyles({ candle: { type: CANDLE_TYPES[t], area: { lineColor: "#d9a441", lineSize: 1.5, backgroundColor: fill } } });
+  }
+
   /* --- wiring --------------------------------------------------------------------- */
   $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
   $("random").onclick = randomDate;
@@ -1040,6 +1063,16 @@
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
   $("stepSel").value = session.prefs.step === "sync" ? "sync" : "clock";
   $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
+  S.chartType = session.prefs.chartType || "candles";
+  $("ctype").value = S.chartType;
+  applyChartType();
+  $("ctype").onchange = function () {
+    S.chartType = this.value;
+    session.prefs.chartType = S.chartType;
+    save();
+    applyChartType();
+    if (S.bars.length) render();
+  };
   $("play").onclick = toggleAuto;
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
@@ -1063,6 +1096,7 @@
   $("tf").onchange = function () {
     S.tf = this.value;
     S.tfSec = D.timeframe(this.value).seconds;
+    S.unit = T.unitOf(D.timeframe(this.value));
     if (S.bars.length) { render(); tick(); }
     session.tf = S.tf;
     save();

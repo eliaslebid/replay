@@ -288,3 +288,8 @@ tbody tr:hover { background: var(--ink-3); }
 .favbar[hidden] { display: none; }
 .favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--text-2); }
 .favbar button:hover { border-color: var(--line); color: var(--text); }
+
+.chartbar { grid-row: 1; grid-column: 1; align-self: start; justify-self: end; position: relative; z-index: 6;
+  display: flex; align-items: center; gap: 4px; margin: 6px 70px 0 0; padding: 2px 4px;
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; font-size: .74rem; }
+.chartbar select, .chartbar button { font-size: .72rem; padding: 2px 6px; }

@@ -9,9 +9,24 @@
    "seconds": 300
   },
   {
+   "id": "10m",
+   "label": "M10",
+   "seconds": 600
+  },
+  {
    "id": "15m",
    "label": "M15",
    "seconds": 900
+  },
+  {
+   "id": "30m",
+   "label": "M30",
+   "seconds": 1800
+  },
+  {
+   "id": "45m",
+   "label": "M45",
+   "seconds": 2700
   },
   {
    "id": "1h",
@@ -19,14 +34,42 @@
    "seconds": 3600
   },
   {
+   "id": "2h",
+   "label": "H2",
+   "seconds": 7200
+  },
+  {
+   "id": "3h",
+   "label": "H3",
+   "seconds": 10800
+  },
+  {
    "id": "4h",
    "label": "H4",
    "seconds": 14400
   },
   {
+   "id": "12h",
+   "label": "H12",
+   "seconds": 43200
+  },
+  {
    "id": "1d",
    "label": "D1",
-   "seconds": 86400
+   "seconds": 86400,
+   "fold": "D"
+  },
+  {
+   "id": "1w",
+   "label": "W1",
+   "seconds": 604800,
+   "fold": "W"
+  },
+  {
+   "id": "1M",
+   "label": "MN",
+   "seconds": 2592000,
+   "fold": "M"
   }
  ],
  "instruments": [
