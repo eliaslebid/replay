@@ -38,6 +38,7 @@
     lines: {},     // order id -> [overlay ids] for live order lines
     draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
     lastZone: null,
+    keepId: null,  // id of the re-armed (still empty) tool while keep-drawing is on
   };
 
   var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
@@ -45,7 +46,9 @@
   var stack = Dr.createStack(200);
   var moving = {};          // overlay id -> drawing as it was when a drag started
   var DRAW_LABELS = { segment: "Trend line", rayLine: "Ray", horizontalStraightLine: "Horizontal line",
-    fvgBox: "Zone", fibonacciLine: "Fibonacci", longPosition: "Long position", shortPosition: "Short position" };
+    fvgBox: "Zone", fibonacciLine: "Fibonacci", longPosition: "Long position", shortPosition: "Short position",
+    rectBox: "Rectangle", verticalStraightLine: "Vertical line", textLabel: "Text", priceRange: "Price range",
+    dateRange: "Date range", datePriceRange: "Date & price range" };
   var storage = (function () {
     try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
   })();
@@ -104,6 +107,55 @@
         attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
         styles: { style: "stroke_fill", color: "rgba(217,164,65,.13)", borderColor: "#d9a441", borderSize: 1 },
       }];
+    },
+  });
+
+  function boxFigure(a, b, fill, border) {
+    return { type: "rect",
+      attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
+      styles: { style: "stroke_fill", color: fill, borderColor: border, borderSize: 1 } };
+  }
+  function labelFigure(x, y, text) {
+    return { type: "text", attrs: { x: x, y: y, text: text, align: "center", baseline: "bottom" },
+      styles: { color: "#e8eaef", backgroundColor: "rgba(35,42,55,.9)", size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 },
+      ignoreEvent: true };
+  }
+  function priceLabel(o) {
+    var p = o.overlay.points;
+    return Dr.priceRangeText(p[0].value, p[1].value, pip(), S.inst ? D.pipValue(S.inst, p[1].value) : 10);
+  }
+  function dateLabel(o) {
+    var p = o.overlay.points;
+    return Dr.dateRangeText(p[0].timestamp / 1000, p[1].timestamp / 1000, S.tfSec);
+  }
+  function rangeOverlay(name, label) {
+    return {
+      name: name, totalStep: 3,
+      createPointFigures: function (o) {
+        if (o.coordinates.length < 2) return [];
+        var a = o.coordinates[0], b = o.coordinates[1];
+        return [boxFigure(a, b, "rgba(80,140,220,.10)", "#508cdc"),
+          labelFigure((a.x + b.x) / 2, Math.min(a.y, b.y) - 4, label(o))];
+      },
+    };
+  }
+  klinecharts.registerOverlay({
+    name: "rectBox", totalStep: 3,
+    createPointFigures: function (o) {
+      if (o.coordinates.length < 2) return [];
+      return [boxFigure(o.coordinates[0], o.coordinates[1], "rgba(152,160,173,.10)", "#98a0ad")];
+    },
+  });
+  klinecharts.registerOverlay(rangeOverlay("priceRange", priceLabel));
+  klinecharts.registerOverlay(rangeOverlay("dateRange", dateLabel));
+  klinecharts.registerOverlay(rangeOverlay("datePriceRange", function (o) { return priceLabel(o) + " · " + dateLabel(o); }));
+  klinecharts.registerOverlay({
+    name: "textLabel", totalStep: 2,
+    createPointFigures: function (o) {
+      var c = o.coordinates[0];
+      if (!c) return [];
+      return [{ type: "text", attrs: { x: c.x, y: c.y, text: String(o.overlay.extendData || "Text"), align: "left", baseline: "middle" },
+        styles: { color: "#e8eaef", backgroundColor: "rgba(217,164,65,.25)", size: 12, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 } }];
     },
   });
 
@@ -1051,6 +1103,7 @@
     var spec = { id: d.id, name: d.name, groupId: "drawings", points: d.points, lock: d.lock, visible: d.visible };
     if (d.styles) spec.styles = d.styles;
     if (d.extendData != null) spec.extendData = d.extendData;
+    spec.mode = magnetMode();
     var h = drawingHandlers(d.name);
     Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
     return spec;
@@ -1072,15 +1125,22 @@
   function redo() { var c = stack.redo(); if (c) applyCmd(c); }
 
   function onDrawn(ov) {
+    if (ov.name === "textLabel") {
+      var txt = window.prompt("Label text", "Note");
+      if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); armTool(document.querySelector('.rail button[data-tool="cursor"]')); return; }
+      chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
+      ov = chart.getOverlayById(ov.id);
+    }
     var d = Dr.serialize(ov);
     stack.push({ op: "create", before: null, after: d });
     setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
-    armTool(document.querySelector('.rail button[data-tool="cursor"]'));
-    if (/Position$/.test(ov.name)) showPlace(ov);
+    if (/Position$/.test(ov.name)) { armTool(document.querySelector('.rail button[data-tool="cursor"]')); showPlace(ov); return; }
+    if (session.prefs.keepDrawing) { S.keepId = Dr.newId(); startTool(ov.name, S.keepId); }
+    else armTool(document.querySelector('.rail button[data-tool="cursor"]'));
   }
 
-  function startTool(tool) {
-    var spec = { id: Dr.newId(), name: tool, groupId: "drawings" };
+  function startTool(tool, id) {
+    var spec = { id: id || Dr.newId(), name: tool, groupId: "drawings", mode: magnetMode() };
     var h = drawingHandlers(tool);
     Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
     chart.createOverlay(spec);
@@ -1088,10 +1148,63 @@
 
   document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
     btn.onclick = function () {
+      if (S.keepId && !findDrawing(S.keepId)) chart.removeOverlay(S.keepId);
+      S.keepId = null;
       armTool(btn);
       if (btn.dataset.tool !== "cursor") startTool(btn.dataset.tool);
     };
   });
+
+  /* --- magnet, keep-drawing, favourites --------------------------------------------- */
+  var MAGNETS = ["normal", "weak_magnet", "strong_magnet"];
+  function magnetMode() { return MAGNETS.indexOf(session.prefs.magnet) >= 0 ? session.prefs.magnet : "normal"; }
+  function renderMagnet() {
+    var m = magnetMode();
+    $("magnet").setAttribute("aria-pressed", String(m !== "normal"));
+    $("magnet").title = "Magnet: " + { normal: "off", weak_magnet: "weak", strong_magnet: "strong" }[m] + " (click to cycle)";
+    $("magnet").dataset.mode = m;
+  }
+  $("magnet").onclick = function () {
+    session.prefs.magnet = MAGNETS[(MAGNETS.indexOf(magnetMode()) + 1) % 3];
+    chart.overrideOverlay({ groupId: "drawings", mode: magnetMode() });
+    save(); renderMagnet();
+  };
+  $("keepDraw").onclick = function () {
+    session.prefs.keepDrawing = !session.prefs.keepDrawing;
+    this.setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
+    save();
+  };
+  $("keepDraw").setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
+  renderMagnet();
+
+  var FAV_KEY = "smcreplay.favtools";
+  function favs() { try { return JSON.parse(storage.getItem(FAV_KEY)) || []; } catch (e) { return []; } }
+  function renderFavs() {
+    var list = favs();
+    $("favbar").innerHTML = list.map(function (t) {
+      var src = document.querySelector('.rail button[data-tool="' + t + '"]');
+      return src ? "<button data-fav='" + esc(t) + "' title='" + esc(src.title) + "' aria-label='" + esc(src.title) + "'>" + src.textContent + "</button>" : "";
+    }).join("");
+    $("favbar").hidden = !list.length;
+    document.querySelectorAll(".rail button[data-tool]").forEach(function (b) {
+      b.classList.toggle("fav", list.indexOf(b.dataset.tool) >= 0);
+    });
+  }
+  document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
+    if (btn.dataset.tool === "cursor") return;
+    btn.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      var list = favs(), t = btn.dataset.tool, k = list.indexOf(t);
+      if (k >= 0) list.splice(k, 1); else list.push(t);
+      try { storage.setItem(FAV_KEY, JSON.stringify(list)); } catch (err) { /* private mode: session-only */ }
+      renderFavs();
+    });
+  });
+  $("favbar").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-fav]");
+    if (b) document.querySelector('.rail button[data-tool="' + b.dataset.fav + '"]').click();
+  });
+  renderFavs();
 
   $("clearDrawings").onclick = function () {
     var list = drawList().slice();
@@ -1163,7 +1276,15 @@
     });
   });
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") $("ctxmenu").hidden = true; });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    $("ctxmenu").hidden = true;
+    if (S.keepId) {                    // drop the re-armed, still-empty tool and stop the loop
+      if (!findDrawing(S.keepId)) chart.removeOverlay(S.keepId);
+      S.keepId = null;
+      armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+    }
+  });
   // A stale Place-order button must not outlive the position it belongs to.
   $("chart").addEventListener("mousedown", function () { $("posPlace").hidden = true; }, true);
   $("chart").addEventListener("wheel", hideChartPopups, { passive: true });

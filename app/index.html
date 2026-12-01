@@ -64,14 +64,24 @@
       <button data-tool="segment" aria-pressed="false" title="Trend line" aria-label="Trend line">╱</button>
       <button data-tool="rayLine" aria-pressed="false" title="Ray" aria-label="Ray">↗</button>
       <button data-tool="horizontalStraightLine" aria-pressed="false" title="Horizontal line" aria-label="Horizontal line">―</button>
+      <button data-tool="verticalStraightLine" aria-pressed="false" title="Vertical line" aria-label="Vertical line">│</button>
+      <button data-tool="rectBox" aria-pressed="false" title="Rectangle" aria-label="Rectangle">□</button>
       <button data-tool="fvgBox" aria-pressed="false" title="Zone / fair value gap box" aria-label="Zone or fair value gap box">▭</button>
       <button data-tool="fibonacciLine" aria-pressed="false" title="Fibonacci retracement" aria-label="Fibonacci retracement">𝑓</button>
+      <button data-tool="textLabel" aria-pressed="false" title="Text label" aria-label="Text label">T</button>
+      <button data-tool="priceRange" aria-pressed="false" title="Price range (pips and $ per lot)" aria-label="Price range">↕</button>
+      <button data-tool="dateRange" aria-pressed="false" title="Date range (bars and time)" aria-label="Date range">↔</button>
+      <button data-tool="datePriceRange" aria-pressed="false" title="Date and price range" aria-label="Date and price range">⤡</button>
       <button data-tool="longPosition" aria-pressed="false" title="Long position" aria-label="Long position">⬈</button>
       <button data-tool="shortPosition" aria-pressed="false" title="Short position" aria-label="Short position">⬊</button>
+      <hr />
+      <button id="magnet" aria-pressed="false" title="Magnet: off (click to cycle)" aria-label="Magnet">🧲</button>
+      <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing">∞</button>
       <hr />
       <button id="clearDrawings" title="Remove all drawings" aria-label="Remove all drawings">🗑</button>
     </div>
     <div id="chart" tabindex="-1"></div>
+    <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>

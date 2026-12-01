@@ -278,3 +278,13 @@ tbody tr:hover { background: var(--ink-3); }
 .tree .tname { flex: 1; color: var(--text-2); }
 .tree button { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
 .tree button:hover { border-color: var(--line); color: var(--text); }
+
+.rail { overflow-y: auto; }
+.rail button.fav { box-shadow: inset 2px 0 0 var(--amber); }
+.rail button[data-mode="weak_magnet"] { color: var(--amber); }
+.rail button[data-mode="strong_magnet"] { color: var(--amber-lift); background: var(--ink-3); }
+.favbar { grid-row: 1; grid-column: 1; align-self: start; justify-self: start; margin: 6px 0 0 calc(var(--rail-w) + 6px);
+  position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; }
+.favbar[hidden] { display: none; }
+.favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--text-2); }
+.favbar button:hover { border-color: var(--line); color: var(--text); }

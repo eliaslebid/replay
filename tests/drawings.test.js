@@ -65,3 +65,13 @@ test("pushed commands are copies, so later mutation cannot rewrite history", () 
 test("newId is unique", () => {
   assert.notEqual(Dr.newId(), Dr.newId());
 });
+
+test("priceRangeText gives signed pips and $ for one lot", () => {
+  assert.equal(Dr.priceRangeText(1.1, 1.1012, 0.0001, 10), "+12.0 pips · $120.00 /lot");
+  assert.equal(Dr.priceRangeText(1.1012, 1.1007, 0.0001, 10), "−5.0 pips · $50.00 /lot");
+});
+
+test("dateRangeText gives bars and duration in either direction", () => {
+  assert.equal(Dr.dateRangeText(0, 7200, 300), "24 bars · 2h 0m");
+  assert.equal(Dr.dateRangeText(90000, 0, 3600), "25 bars · 1d 1h 0m");
+});

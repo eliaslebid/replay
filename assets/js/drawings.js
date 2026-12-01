@@ -45,7 +45,19 @@
 
   function newId() { seq += 1; return "d" + Date.now().toString(36) + seq.toString(36); }
 
-  var api = { serialize: serialize, apply: apply, createStack: createStack, newId: newId };
+  function priceRangeText(v0, v1, pip, pipValue1Lot) {
+    var pips = Math.round(((v1 - v0) / pip) * 10) / 10;
+    var cash = Math.abs(pips) * pipValue1Lot;
+    return (pips >= 0 ? "+" : "−") + Math.abs(pips).toFixed(1) + " pips · $" + cash.toFixed(2) + " /lot";
+  }
+  function dateRangeText(t0, t1, tfSec) {
+    var secs = Math.abs(t1 - t0), bars = Math.round(secs / tfSec);
+    var d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
+    return bars + " bars · " + (d ? d + "d " : "") + h + "h " + m + "m";
+  }
+
+  var api = { serialize: serialize, apply: apply, createStack: createStack, newId: newId,
+    priceRangeText: priceRangeText, dateRangeText: dateRangeText };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayDrawings = api;
 })(this);
