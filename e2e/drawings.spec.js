@@ -6,6 +6,10 @@ function watchErrors(page) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   return errors;
 }
+// Every journey asserts no console errors.
+let errors;
+test.beforeEach(({ page }) => { errors = watchErrors(page); });
+test.afterEach(() => { expect(errors).toEqual([]); });
 // Clear storage once per test, not on every navigation, so reload keeps what was drawn.
 async function open(page, sym) {
   await page.addInitScript(() => {
@@ -29,7 +33,6 @@ const mounted = (page) => R(page, () => window.__replay.drawings()
   .filter((d) => window.__replay.chart.getOverlayById(d.id)).length);
 
 test("three drawings survive a reload", async ({ page }) => {
-  const errors = watchErrors(page);
   await open(page);
   await draw(page, "segment", [[0.4, 0.4], [0.6, 0.3]]);
   await draw(page, "fvgBox", [[0.45, 0.55], [0.6, 0.65]]);
@@ -40,7 +43,6 @@ test("three drawings survive a reload", async ({ page }) => {
   expect(await names(page)).toEqual(["segment", "fvgBox", "fibonacciLine"]);
   expect(await mounted(page)).toBe(3);
   await expect(page.locator("#tree li")).toHaveCount(3);
-  expect(errors).toEqual([]);
 });
 
 test("⌘Z removes the last drawing and ⇧⌘Z restores it", async ({ page }) => {
@@ -102,5 +104,9 @@ test("each symbol shows its own drawings", async ({ page }) => {
   await page.selectOption("#symbol", "EURUSD");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   expect(await names(page)).toEqual(["segment"]);
+  // A symbol switch restarts the session at bar 60; the segment was made at bar 200,
+  // so it shows again once the replay reaches that bar.
+  expect(await mounted(page)).toBe(0);
+  await R(page, () => window.__replay.advanceTo(200, null));
   expect(await mounted(page)).toBe(1);
 });

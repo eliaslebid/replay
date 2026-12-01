@@ -11,6 +11,10 @@ function watchErrors(page) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   return errors;
 }
+// Every journey asserts no console errors.
+let errors;
+test.beforeEach(({ page }) => { errors = watchErrors(page); });
+test.afterEach(() => { expect(errors).toEqual([]); });
 
 test("the timeframe list has 13 entries", async ({ page }) => {
   await open(page);
@@ -34,17 +38,14 @@ test("a D1 candle opens at 21:00 or 22:00 UTC (17:00 New York)", async ({ page }
 });
 
 test("W1 and MN load and step without errors", async ({ page }) => {
-  const errors = watchErrors(page);
   await open(page, "1w");
   await page.click("#next10");
   await page.selectOption("#tf", "1M");
   await page.click("#next10");
   expect(await R(page, () => window.__replay.S.display.length)).toBeGreaterThan(0);
-  expect(errors).toEqual([]);
 });
 
 test("Heikin Ashi is charted from revealed bars and follows each step", async ({ page }) => {
-  const errors = watchErrors(page);
   await open(page);
   await page.selectOption("#ctype", "ha");
   const chk = () => R(page, () => {
@@ -73,11 +74,9 @@ test("Heikin Ashi is charted from revealed bars and follows each step", async ({
   expect(s.same).toBe(true);
   expect(s.exact).toBe(true);
   expect(s.close).toBeCloseTo(s.haClose, 10);
-  expect(errors).toEqual([]);
 });
 
 test("cycling every chart type raises no errors and keeps the chart populated", async ({ page }) => {
-  const errors = watchErrors(page);
   await open(page);
   for (const t of ["hollow", "line", "area", "bars", "candles", "ha"]) {
     await page.selectOption("#ctype", t);
@@ -85,7 +84,6 @@ test("cycling every chart type raises no errors and keeps the chart populated", 
   }
   await page.click("#next1");
   expect(await R(page, () => window.__replay.chart.getDataList().length)).toBeGreaterThan(0);
-  expect(errors).toEqual([]);
 });
 
 test("chart type persists across a reload", async ({ page }) => {

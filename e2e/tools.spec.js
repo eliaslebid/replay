@@ -6,6 +6,10 @@ function watchErrors(page) {
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   return errors;
 }
+// Every journey asserts no console errors.
+let errors;
+test.beforeEach(({ page }) => { errors = watchErrors(page); });
+test.afterEach(() => { expect(errors).toEqual([]); });
 // Clear storage once per test, not on every navigation, so reload keeps what was drawn.
 async function open(page, sym) {
   await page.addInitScript(() => {
@@ -27,7 +31,6 @@ const R = (page, fn, arg) => page.evaluate(fn, arg);
 const names = (page) => R(page, () => window.__replay.drawings().map((d) => d.name));
 
 test("the six new tools draw and persist", async ({ page }) => {
-  const errors = watchErrors(page);
   await open(page);
   await draw(page, "rectBox", [[0.4, 0.4], [0.5, 0.5]]);
   await draw(page, "verticalStraightLine", [[0.55, 0.5]]);
@@ -42,7 +45,6 @@ test("the six new tools draw and persist", async ({ page }) => {
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   expect(await names(page)).toEqual(want);
-  expect(errors).toEqual([]);
 });
 
 test("the range labels are the real overlay text: pips and $ per lot, bars and time", async ({ page }) => {
