@@ -1312,6 +1312,13 @@
 
   window.__replay = { chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
-    drawings: function () { return drawList(); }, undo: undo, redo: redo };
+    drawings: function () { return drawList(); }, undo: undo, redo: redo,
+    rangeLabel: function (id) {   // the text the range overlays draw, via the same functions
+      var ov = chart.getOverlayById(id);
+      if (!ov) return null;
+      var o = { overlay: ov };
+      return ov.name === "dateRange" ? dateLabel(o)
+        : ov.name === "datePriceRange" ? priceLabel(o) + " · " + dateLabel(o) : priceLabel(o);
+    } };
   boot();
 })();

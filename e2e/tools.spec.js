@@ -45,12 +45,21 @@ test("the six new tools draw and persist", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("the price range label shows pips and $ for one lot", async ({ page }) => {
+test("the range labels are the real overlay text: pips and $ per lot, bars and time", async ({ page }) => {
   await open(page);
   await draw(page, "priceRange", [[0.6, 0.6], [0.65, 0.4]]);
-  const { v0, v1 } = await R(page, () => { const p = window.__replay.drawings()[0].points; return { v0: p[0].value, v1: p[1].value }; });
-  const text = await R(page, ([a, b]) => window.ReplayDrawings.priceRangeText(a, b, 0.0001, 10), [v0, v1]);
-  expect(text).toMatch(/^\+\d+\.\d pips · \$\d+\.\d\d \/lot$/);
+  await draw(page, "dateRange", [[0.6, 0.7], [0.7, 0.7]]);
+  const r = await R(page, () => {
+    const l = window.__replay.drawings();
+    return { p: l[0].points, pid: l[0].id, did: l[1].id,
+      price: window.__replay.rangeLabel(l[0].id), date: window.__replay.rangeLabel(l[1].id) };
+  });
+  // EURUSD: pip 0.0001, pip value 10 per lot (0.0001 x 100000, USD-quoted).
+  const pips = Math.round(((r.p[1].value - r.p[0].value) / 0.0001) * 10) / 10;
+  const want = (pips >= 0 ? "+" : "−") + Math.abs(pips).toFixed(1) + " pips · $" + (Math.abs(pips) * 10).toFixed(2) + " /lot";
+  expect(r.price).toBe(want);
+  expect(Math.abs(pips)).toBeGreaterThan(0);
+  expect(r.date).toMatch(/^\d+ bars · /);
 });
 
 test("cancelling the text prompt leaves no drawing", async ({ page }) => {
@@ -69,6 +78,9 @@ test("keep-drawing re-arms the tool; the magnet cycles and persists", async ({ p
   await page.waitForTimeout(600);
   expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
   await page.keyboard.press("Escape");
+  expect(await page.getAttribute('.rail button[data-tool="cursor"]', "aria-pressed")).toBe("true");
+  expect(await R(page, () => window.__replay.S.keepId)).toBeNull();
+  expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
   await page.click("#magnet");
   expect(await page.getAttribute("#magnet", "data-mode")).toBe("weak_magnet");
   await page.reload();
