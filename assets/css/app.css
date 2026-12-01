@@ -293,6 +293,15 @@ tbody tr:hover { background: var(--ink-3); }
   display: flex; align-items: center; gap: 4px; margin: 6px 70px 0 0; padding: 2px 4px;
   background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; font-size: .74rem; }
 .chartbar select, .chartbar button { font-size: .72rem; padding: 2px 6px; }
+@media (max-width: 560px) {
+  /* The rail is a 42px strip along the top here: keep it scrollable, and drop the
+     chart settings and favourites below it, clear of the price axis. */
+  .rail { padding: 4px 5px; }
+  .rail button { flex: 0 0 auto; }
+  .chartbar { justify-self: start; margin: 48px 74px 0 4px; max-width: calc(100% - 78px); overflow-x: auto; }
+  .chartbar > * { flex: 0 0 auto; }
+  .favbar { margin: 84px 0 0 4px; }
+}
 
 /* --- light theme ------------------------------------------------------------- */
 :root[data-theme="light"] {
@@ -305,6 +314,11 @@ tbody tr:hover { background: var(--ink-3); }
 .chartbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 /* --- shortcuts sheet --------------------------------------------------------- */
 .keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px; max-width: 460px; }
+.keys { box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.keys table { width: 100%; }
+.keys td { text-align: left; }
+.keys td:first-child { white-space: nowrap; }
+.keys td:last-child { white-space: normal; }
 .keys::backdrop { background: rgba(0, 0, 0, .45); }
 .keys h2 { font-family: var(--mono); font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 10px; }
 .keys td { padding: 3px 10px 3px 0; font-size: .8rem; vertical-align: top; }
