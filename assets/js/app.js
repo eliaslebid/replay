@@ -128,9 +128,14 @@
     var p = o.overlay.points;
     return Dr.priceRangeText(p[0].value, p[1].value, pip(), S.inst ? D.pipValue(S.inst, p[1].value) : 10);
   }
+  /* A live point right of the last bar has only a dataIndex: resolve it the way it is saved.
+     D1/W1/MN candles are not a fixed length, so there the bars are counted, not divided. */
   function dateLabel(o) {
-    var p = o.overlay.points;
-    return Dr.dateRangeText(p[0].timestamp / 1000, p[1].timestamp / 1000, S.tfSec);
+    var p = Dr.serialize({ points: o.overlay.points }, chartRef()).points;
+    var t0 = p[0].timestamp / 1000, t1 = p[1].timestamp / 1000;
+    var n = typeof S.unit === "number" ? null
+      : Dr.countCandles(S.display.map(function (b) { return b.time; }), t0, t1, S.tfSec);
+    return Dr.dateRangeText(t0, t1, S.tfSec, n);
   }
   function rangeOverlay(name, label) {
     return {
@@ -159,7 +164,7 @@
       var c = o.coordinates[0];
       if (!c) return [];
       return [{ type: "text", attrs: { x: c.x, y: c.y, text: String(o.overlay.extendData || "Text"), align: "left", baseline: "middle" },
-        styles: { color: "#e8eaef", backgroundColor: "rgba(217,164,65,.25)", size: 12, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 } }];
+        styles: { color: "#14100a", backgroundColor: "#d9a441", size: 12, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 } }];
     },
   });
 
@@ -210,8 +215,8 @@
     if (!p || p.length < 3) return;
     var dir = ov.name === "longPosition" ? "long" : "short";
     if (!positionLevels(dir, p).ok) { $("posPlace").hidden = true; return; }
-    var px = chart.convertToPixel([{ timestamp: p[0].timestamp, value: p[0].value }], { paneId: "candle_pane" })[0];
-    if (!px) return;
+    var px = chart.convertToPixel([{ timestamp: p[0].timestamp, dataIndex: p[0].dataIndex, value: p[0].value }], { paneId: "candle_pane" })[0];
+    if (!px || !isFinite(px.x) || !isFinite(px.y)) return;
     var off = chartOffset(), btn = $("posPlace");
     btn.style.left = (off.x + px.x) + "px";
     btn.style.top = Math.max(0, off.y + px.y - 28) + "px";
@@ -248,11 +253,22 @@
       overlay: {
         point: { color: "#d9a441", borderColor: "rgba(217,164,65,.35)" },
         line: { color: "#d9a441" },
-        text: { color: "#e8eaef", backgroundColor: "#d9a441" },
+        text: { color: "#14100a", backgroundColor: "#d9a441" },
       },
     };
   }
   chart.setStyles(chartStyles(session.prefs.theme));
+
+  /* A D1/W1/MN candle's time is the 17:00 New York boundary that opens it, i.e. the
+     evening before its first trading day; label it with the FX day (or month) it
+     trades instead. Intraday keeps klinecharts' formatter and the display timezone. */
+  var baseFormatDate = chart.getChartStore().getCustomApi().formatDate;
+  chart.setCustomApi({
+    formatDate: function (dateTimeFormat, timestamp, format, type) {
+      var label = T.foldLabel(timestamp, S.unit, format);
+      return label != null ? label : baseFormatDate(dateTimeFormat, timestamp, format, type);
+    },
+  });
 
   /* The chart overlay menu and Place-order button hold prices from one viewport/session;
      they are dropped whenever the chart is redrawn or the drawings go away. */
@@ -327,6 +343,8 @@
     clearOverlays(["zones"]);
     S.lastZone = null;
     if (shadingOn()) slice.forEach(zoneAdd);
+    // Points beyond the bars are mounted by index, and the indices just moved.
+    if (S.inst) mountAll();
     return slice;
   }
 
@@ -535,6 +553,15 @@
   /* --- data loading --------------------------------------------------------- */
   function monthOf(dateStr) { return dateStr.slice(0, 7); }
 
+  /* Point the symbol and date inputs back at the session on screen. */
+  function restoreInputs() {
+    if (!S.inst) return;
+    $("symbol").value = S.inst.symbol;
+    $("start").value = S.start;
+    $("start").min = S.inst.start;
+    $("start").max = S.inst.end;
+  }
+
   async function loadSession(symbol, dateStr, cursorAt) {
     /* Loading another symbol or date (or restarting this one) drops the book, so
        refuse while orders are still live and leave the current view alone. */
@@ -543,32 +570,30 @@
       var live = state();
       if (live.open.length || live.pending.length) {
         toast("Close or cancel open orders before loading another date or symbol.");
-        $("symbol").value = S.inst.symbol;
-        $("start").value = S.start;
-        $("start").min = S.inst.start;
-        $("start").max = S.inst.end;
+        restoreInputs();
         return;
       }
     }
-    stopAuto();
-    $("veil").hidden = false;
-    $("veil").textContent = "loading " + symbol + "…";
-
-    S.inst = D.instrument(symbol);
-    if (!S.inst) { $("veil").textContent = "unknown instrument"; return; }
-
-    /* Without this the chart assumes two decimals and pads the price axis out
-       to ten 0.01 ticks — on a pair that moves 14 pips a day the candles end up
-       occupying about 5% of the pane. Precision is per instrument: 5 for the
-       FX majors, 3 for USDJPY and gold. */
-    chart.setPriceVolumePrecision(S.inst.digits, 0);
-
+    /* S.inst stays on the session being shown until the new bars are in: every
+       drawing write is keyed by it, and an early return must leave it matching the chart. */
+    var inst = D.instrument(symbol);
+    if (!inst) { toast("Unknown instrument " + symbol + "."); restoreInputs(); return; }
     var month = monthOf(dateStr);
-    if (S.inst.months.indexOf(month) === -1) {
-      $("veil").hidden = true;
-      toast("No data for " + month + ". Coverage is " + S.inst.start + " to " + S.inst.end + ".");
+    if (inst.months.indexOf(month) === -1) {
+      toast("No data for " + month + ". Coverage is " + inst.start + " to " + inst.end + ".");
+      restoreInputs();
       return;
     }
+
+    stopAuto();
+    // Drop the shown drawings, their history and any armed tool before waiting, so
+    // nothing done while the bars load can land in either symbol's list.
+    unmountAll();
+    stack.clear();
+    moving = {};
+    disarmTool();
+    $("veil").hidden = false;
+    $("veil").textContent = "loading " + symbol + "…";
 
     var all;
     try {
@@ -586,8 +611,18 @@
     if (from < 0) {
       $("veil").hidden = true;
       toast("No bars on or after " + dateStr + ".");
+      restoreInputs();
+      if (S.inst) mountAll();
       return;
     }
+
+    S.inst = inst;
+    /* Without this the chart assumes two decimals and pads the price axis out
+       to ten 0.01 ticks — on a pair that moves 14 pips a day the candles end up
+       occupying about 5% of the pane. Precision is per instrument: 5 for the
+       FX majors, 3 for USDJPY and gold. Volume follows the feed's own decimals
+       (gold's M5 volume is a fraction, which 0 decimals rounds away). */
+    chart.setPriceVolumePrecision(inst.digits, D.volumeDigits(inst.symbol));
 
     // Everything before the start date is context the trader is allowed to see;
     // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
@@ -633,8 +668,8 @@
     unmountAll();
     stack.clear();
     removeBracket();
-    render();
-    mountAll();
+    S.shown = null;
+    render();   // mounts this symbol's drawings (applyCharted)
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
     $("veil").hidden = true;
@@ -691,23 +726,41 @@
         if (shadingOn()) zoneAdd(folded.bar);
       }
     }
+    syncShown();
     refresh();
     ticket.refresh();
     tick();
   }
 
   /* --- step size, step back, jumps, go-to-closed ------------------------------ */
+  /* "step: chart TF" on D1/W1/MN moves candle to candle: those are not a fixed
+     number of M5 bars (a week is ~1440, not 2016), so the bars are counted. */
+  function foldSync() { return $("stepSel").value === "sync" && typeof S.unit !== "number"; }
   function stepBars() { return $("stepSel").value === "sync" ? Math.max(1, Math.round(S.tfSec / 300)) : 1; }
+  function backBars() { return foldSync() ? (curBar() ? T.foldStep(S.bars, S.cursor, S.unit, -1) : 0) : stepBars(); }
+  async function stepFwd() {
+    if (!foldSync()) { next(stepBars()); return; }
+    var bars = S.bars;
+    var n = T.foldStep(bars, S.cursor, S.unit, 1);
+    for (var tries = 0; n < 0 && tries < 3; tries++) {
+      var more = await ensureAhead(bars.length + 1);
+      if (S.bars !== bars) return;
+      if (!more) break;
+      n = T.foldStep(bars, S.cursor, S.unit, 1);
+    }
+    next(n > 0 ? n : Math.max(1, S.bars.length - 1 - S.cursor));   // no next candle: run to the end of the data
+  }
 
-  function canBack() { return !!lastState && O.canStepBack(lastState, S.cursor, stepBars()); }
+  function canBack() { var n = backBars(); return !!lastState && n > 0 && O.canStepBack(lastState, S.cursor, n); }
   function stepBack() {
     if (!canBack()) {
       toast(lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
-        : "You can't rewind past your last order \u2014 those bars are already traded.");
+        : backBars() > 0 ? "You can't rewind past your last order \u2014 those bars are already traded."
+        : "There is no earlier candle in this session.");
       return;
     }
-    S.cursor -= stepBars();
+    S.cursor -= backBars();
     render();
     tick();
   }
@@ -780,7 +833,7 @@
     if (S.timer) return stopAuto();
     if ($("next1").disabled) return;
     $("play").textContent = "Pause";
-    S.timer = setInterval(function () { next(stepBars()); }, parseInt($("speed").value, 10));
+    S.timer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -1064,7 +1117,7 @@
   /* --- wiring --------------------------------------------------------------------- */
   $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
   $("random").onclick = randomDate;
-  $("next1").onclick = function () { next(stepBars()); };
+  $("next1").onclick = function () { stepFwd(); };
   $("next10").onclick = function () { next(10); };
   $("prev1").onclick = stepBack;
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
@@ -1182,12 +1235,30 @@
   };
 
   /* --- drawings: persisted per symbol, undoable ---------------------------------- */
+  /* The charted window, for Dr.serialize / Dr.mountPoints: a point right of the last
+     bar is index-only in klinecharts, so it is saved as a time at the nominal bar
+     length and mounted back as an index. */
+  function chartRef() {
+    var list = chart.getDataList();
+    if (!list.length) return null;
+    return { firstTs: list[0].timestamp, lastTs: list[list.length - 1].timestamp,
+      lastIdx: list.length - 1, barMs: S.tfSec * 1000 };
+  }
+  /* A drawing appears only from the replay bar it was made on (madeAt, seconds), so an
+     earlier date of the same symbol never shows a level drawn with later bars in view. */
+  function shownAt(d) { var b = curBar(); return d.madeAt == null || !b || d.madeAt <= b.time; }
+  function shownList() { return drawList().filter(shownAt); }
   function drawList() {
     var k = S.inst ? S.inst.symbol : "_";
     return session.drawings[k] || (session.drawings[k] = []);
   }
   function findDrawing(id) { return drawList().filter(function (d) { return d.id === id; })[0] || null; }
-  function setList(list) { session.drawings[S.inst.symbol] = list; save(); renderTree(); }
+  function setList(list) {
+    session.drawings[S.inst.symbol] = list;
+    S.shown = shownList().map(function (d) { return d.id; });
+    save();
+    renderTree();
+  }
 
   function drawingHandlers(name) {
     var h = {
@@ -1196,7 +1267,8 @@
       onPressedMoveEnd: function (e) {
         var before = moving[e.overlay.id];
         delete moving[e.overlay.id];
-        var after = Dr.serialize(e.overlay);
+        var after = Dr.serialize(e.overlay, chartRef());
+        if (before) after.madeAt = before.madeAt;
         if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
           stack.push({ op: "modify", before: before, after: after });
           setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
@@ -1209,7 +1281,7 @@
     return h;
   }
   function overlaySpec(d) {
-    var spec = { id: d.id, name: d.name, groupId: "drawings", points: d.points, lock: d.lock, visible: d.visible };
+    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: d.lock, visible: d.visible };
     if (d.styles) spec.styles = d.styles;
     if (d.extendData != null) spec.extendData = d.extendData;
     spec.mode = magnetMode();
@@ -1217,21 +1289,44 @@
     Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
     return spec;
   }
-  function mountAll() { drawList().forEach(function (d) { chart.createOverlay(overlaySpec(d)); }); renderTree(); }
-  function unmountAll() { hideChartPopups(); chart.removeOverlay({ groupId: "drawings" }); }
+  /* (Re)mount the drawings shown at the cursor. Runs after every redraw of the charted
+     window, since index-mounted points must be recomputed. When a drawing drops out
+     because the cursor went back, the undo history goes too: it could otherwise
+     remove or restore a drawing that is not on the chart. */
+  function mountAll() {
+    var list = drawList(), shown = list.filter(shownAt);
+    var ids = shown.map(function (d) { return d.id; });
+    if (S.shown && S.shown.some(function (id) { return ids.indexOf(id) < 0 && findDrawing(id); })) stack.clear();
+    list.forEach(function (d) { chart.removeOverlay(d.id); });
+    shown.forEach(function (d) { chart.createOverlay(overlaySpec(d)); });
+    S.shown = ids;
+    renderTree();
+  }
+  /* After a step forward: remount only when the set of shown drawings changed. */
+  function syncShown() {
+    if (!S.inst) return;
+    var ids = shownList().map(function (d) { return d.id; });
+    if (!S.shown || ids.join("|") !== S.shown.join("|")) mountAll();
+  }
+  function unmountAll() { hideChartPopups(); chart.removeOverlay({ groupId: "drawings" }); S.shown = null; }
+  function disarmTool() {
+    S.keepId = null;
+    armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+  }
 
   /* Apply a command to the chart and the list without touching history (undo/redo use this). */
   function applyCmd(cmd) {
     hideChartPopups();
-    if (cmd.op === "create") chart.createOverlay(overlaySpec(cmd.after));
+    if (cmd.op === "create") { if (shownAt(cmd.after)) chart.createOverlay(overlaySpec(cmd.after)); }
     else if (cmd.op === "remove") chart.removeOverlay(cmd.before.id);
-    else chart.overrideOverlay({ id: cmd.after.id, points: cmd.after.points, lock: cmd.after.lock,
+    else chart.overrideOverlay({ id: cmd.after.id, points: Dr.mountPoints(cmd.after.points, chartRef()), lock: cmd.after.lock,
       visible: cmd.after.visible, extendData: cmd.after.extendData });
     setList(Dr.apply(drawList(), cmd));
   }
   function doCmd(cmd) { stack.push(cmd); applyCmd(cmd); }
-  function undo() { var c = stack.undo(); if (c) applyCmd(c); }
-  function redo() { var c = stack.redo(); if (c) applyCmd(c); }
+  function loading() { return !$("veil").hidden; }
+  function undo() { if (loading()) return; var c = stack.undo(); if (c) applyCmd(c); }
+  function redo() { if (loading()) return; var c = stack.redo(); if (c) applyCmd(c); }
 
   function onDrawn(ov) {
     if (ov.name === "textLabel") {
@@ -1240,7 +1335,8 @@
       chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
       ov = chart.getOverlayById(ov.id);
     }
-    var d = Dr.serialize(ov);
+    var d = Dr.serialize(ov, chartRef());
+    d.madeAt = curBar() ? curBar().time : null;
     stack.push({ op: "create", before: null, after: d });
     setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
     if (/Position$/.test(ov.name)) { armTool(document.querySelector('.rail button[data-tool="cursor"]')); showPlace(ov); return; }
@@ -1316,7 +1412,8 @@
   renderFavs();
 
   $("clearDrawings").onclick = function () {
-    var list = drawList().slice();
+    if (loading()) return;
+    var list = shownList();   // a drawing made later in time is not on the chart, so it is not cleared
     if (!list.length) return;
     list.forEach(function (d) { doCmd({ op: "remove", before: d, after: null }); });
     toast("Removed " + list.length + " drawing" + (list.length > 1 ? "s" : "") + ". ⌘Z brings them back one at a time.");
@@ -1324,7 +1421,7 @@
 
   /* --- object tree ------------------------------------------------------------------ */
   function renderTree() {
-    var list = S.inst ? drawList() : [];
+    var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(DRAW_LABELS[d.name] || d.name) + " " + (i + 1) + "</span>" +
         "<button data-act='visible' aria-pressed='" + (!d.visible) + "' aria-label='" + (d.visible ? "Hide" : "Show") + "' title='" + (d.visible ? "Hide" : "Show") + "'>" + (d.visible ? "◉" : "○") + "</button>" +
@@ -1335,9 +1432,9 @@
   }
   $("tree").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-act]");
-    if (!b) return;
+    if (!b || loading()) return;
     var d = findDrawing(b.closest("li").dataset.id);
-    if (!d) return;
+    if (!d || !shownAt(d)) return;
     if (b.dataset.act === "remove") { doCmd({ op: "remove", before: d, after: null }); return; }
     var after = JSON.parse(JSON.stringify(d));
     if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = !d.visible;
@@ -1408,7 +1505,7 @@
     var k = e.key.toLowerCase();
     if (e.key === "?") { e.preventDefault(); openKeys(); }
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
-    else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); next(stepBars()); }
+    else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); toggleAuto(); }
     else if (k === "b") { ticket.setDir("long"); }
     else if (k === "s") { ticket.setDir("short"); }

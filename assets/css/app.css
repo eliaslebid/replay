@@ -211,8 +211,13 @@ tbody tr:hover { background: var(--ink-3); }
 
 /* --- positions panel and account bar (multi-order book) ------------------- */
 .chartwrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
-/* The chart, rail and veil stay absolutely positioned over grid row 1 only. */
+/* The chart and the rail are ordinary items of grid row 1, so the positions panel
+   and the quick bar sit below the chart (its volume pane and time axis included)
+   instead of over it. The veil still covers the whole workspace. */
 .chartwrap > #chart, .chartwrap > .rail, .chartwrap > .veil { grid-row: 1; grid-column: 1; }
+.chartwrap > #chart { position: relative; inset: auto; margin-left: var(--rail-w); min-width: 0; min-height: 0; }
+.chartwrap > .rail { position: relative; top: auto; bottom: auto; justify-self: start; align-self: stretch; min-height: 0; }
+.chartwrap > .veil { grid-row: 1 / -1; }
 .positions { grid-row: 2; grid-column: 1; position: relative; z-index: 6; background: var(--ink-2);
   border-top: 1px solid var(--line, #232a37); max-height: 34vh; overflow: auto; font-size: .78rem; }
 .ptabs { display: flex; gap: 4px; padding: 4px 8px; position: sticky; top: 0; background: inherit; }
@@ -233,8 +238,13 @@ tbody tr:hover { background: var(--ink-3); }
 @media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } }
 .acct { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 901px) {
+  /* The bar wraps instead of squeezing: the clock (and on narrower desktops a
+     control group) moves to a second line, and the workspace takes what is left. */
+  body { display: flex; flex-direction: column; }
+  .appbar { flex: 0 0 auto; height: auto; min-height: var(--bar-h); flex-wrap: wrap; row-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .appmain { flex: 1 1 0; min-height: 0; height: auto; }
   .appbar .bar-group { flex-shrink: 0; flex-wrap: nowrap; }
-  .appbar .clock { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .appbar .clock { flex: 0 0 auto; min-width: max-content; margin: 0 0 0 auto; }
 }
 
 /* --- order ticket and quick bar --------------------------------------------- */
@@ -301,6 +311,8 @@ tbody tr:hover { background: var(--ink-3); }
   .chartbar { justify-self: start; margin: 48px 74px 0 4px; max-width: calc(100% - 78px); overflow-x: auto; }
   .chartbar > * { flex: 0 0 auto; }
   .favbar { margin: 84px 0 0 4px; }
+  .chartwrap > #chart { margin: 42px 0 0 0; }
+  .chartwrap > .rail { justify-self: stretch; align-self: start; }
 }
 
 /* --- light theme ------------------------------------------------------------- */
