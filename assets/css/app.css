@@ -313,8 +313,8 @@ tbody tr:hover { background: var(--ink-3); }
 :root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
 .chartbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 /* --- shortcuts sheet --------------------------------------------------------- */
-.keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px; max-width: 460px; }
-.keys { box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
+  box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .keys table { width: 100%; }
 .keys td { text-align: left; }
 .keys td:first-child { white-space: nowrap; }
