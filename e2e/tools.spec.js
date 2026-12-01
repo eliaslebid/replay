@@ -51,7 +51,7 @@ test("the range labels are the real overlay text: pips and $ per lot, bars and t
   await draw(page, "dateRange", [[0.6, 0.7], [0.7, 0.7]]);
   const r = await R(page, () => {
     const l = window.__replay.drawings();
-    return { p: l[0].points, pid: l[0].id, did: l[1].id,
+    return { p: l[0].points, dp: l[1].points,
       price: window.__replay.rangeLabel(l[0].id), date: window.__replay.rangeLabel(l[1].id) };
   });
   // EURUSD: pip 0.0001, pip value 10 per lot (0.0001 x 100000, USD-quoted).
@@ -59,7 +59,11 @@ test("the range labels are the real overlay text: pips and $ per lot, bars and t
   const want = (pips >= 0 ? "+" : "−") + Math.abs(pips).toFixed(1) + " pips · $" + (Math.abs(pips) * 10).toFixed(2) + " /lot";
   expect(r.price).toBe(want);
   expect(Math.abs(pips)).toBeGreaterThan(0);
-  expect(r.date).toMatch(/^\d+ bars · /);
+  // 5m timeframe: 300 s per bar.
+  const secs = Math.abs(r.dp[1].timestamp - r.dp[0].timestamp) / 1000;
+  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60);
+  expect(secs).toBeGreaterThan(0);
+  expect(r.date).toBe(Math.round(secs / 300) + " bars · " + (d ? d + "d " : "") + h + "h " + m + "m");
 });
 
 test("cancelling the text prompt leaves no drawing", async ({ page }) => {
@@ -77,7 +81,10 @@ test("keep-drawing re-arms the tool; the magnet cycles and persists", async ({ p
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6);
   await page.waitForTimeout(600);
   expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
+  const pending = await R(page, () => window.__replay.S.keepId);
+  expect(pending).not.toBeNull();
   await page.keyboard.press("Escape");
+  expect(await R(page, (id) => window.__replay.chart.getOverlayById(id), pending)).toBeNull();
   expect(await page.getAttribute('.rail button[data-tool="cursor"]', "aria-pressed")).toBe("true");
   expect(await R(page, () => window.__replay.S.keepId)).toBeNull();
   expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
