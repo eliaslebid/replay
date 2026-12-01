@@ -104,7 +104,7 @@
         sheet is open.</p>
         
         <h2 id="timeframes">Timeframes and the clock</h2>
-        <p>The five-minute series is always the replay clock. Every other timeframe — M5, M10, M15,
+        <p>The five-minute series is always the replay clock. Every higher timeframe — M10, M15,
         M30, M45, H1, H2, H3, H4, H12, D1, W1 and MN — is folded from the five-minute bars you have
         already been shown, never loaded separately.</p>
         <p>This matters more than it sounds. If higher timeframes came from their own data files,
@@ -129,7 +129,8 @@
         The theme can be dark or light, and an optional volume pane sits under the price.</p>
         
         <h2 id="drawing">Drawing tools</h2>
-        <p>The rail on the left of the chart holds eleven drawing tools: trend line, ray,
+        <p>The rail on the left of the chart (along the top of the chart on a phone, where it
+        scrolls sideways) holds eleven drawing tools: trend line, ray,
         horizontal line, vertical line, rectangle, zone (fair value gap box), Fibonacci retracement,
         text, price range, date range, and date &amp; price range. The long and short position
         tools sit beside them and feed the order ticket.</p>
@@ -145,6 +146,8 @@
               close, strong always.</li>
           <li><strong>Keep drawing.</strong> The ∞ button keeps the tool selected after each
               drawing; <kbd>Esc</kbd> stops it.</li>
+          <li><strong>Remove all.</strong> The bin button at the foot of the rail removes every
+              drawing on the current instrument. <kbd>⌘Z</kbd> brings them back one at a time.</li>
           <li><strong>Favourites.</strong> Right-click a tool on the rail to add it to, or remove it
               from, your favourites strip.</li>
           <li><strong>Price range.</strong> The label shows the distance in pips and in dollars for
@@ -316,7 +319,7 @@
         shifts every session by an hour for about eight months of the year without ever looking
         obviously broken; there is
         <a href="../blog/timezone-trap/">a note about that</a>.</p>
-        <p>Shading is only drawn on M5 and M15. An H4 or D1 candle spans several sessions at once,
+        <p>Shading is only drawn on M5, M10 and M15. An H4 or D1 candle spans several sessions at once,
         so colouring it would be a lie.</p>
         
         <h2 id="data">Data and coverage</h2>
