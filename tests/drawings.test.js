@@ -8,7 +8,54 @@ const ov = { id: "d1", name: "segment", points: [{ timestamp: 1000, value: 1.1, 
 test("serialize keeps only the persisted fields and drops dataIndex", () => {
   assert.deepEqual(Dr.serialize(ov), { id: "d1", name: "segment",
     points: [{ timestamp: 1000, value: 1.1 }, { timestamp: 2000, value: 1.2 }],
-    styles: null, lock: false, visible: true, extendData: null });
+    styles: null, lock: false, visible: true, extendData: null, madeAt: null });
+});
+
+test("serialize keeps madeAt (the replay bar time the drawing was made at)", () => {
+  assert.equal(Dr.serialize(Object.assign({}, ov, { madeAt: 1741000000 })).madeAt, 1741000000);
+  assert.equal(JSON.parse(JSON.stringify(Dr.serialize(ov))).madeAt, null);
+});
+
+// The chart holds bars 0..9, the last at t = 10 000 000 ms, 5m bars.
+const REF = { firstTs: 10000000 - 9 * 300000, lastTs: 10000000, lastIdx: 9, barMs: 300000 };
+
+test("serialize gives a point right of the last bar an extrapolated timestamp", () => {
+  const live = { id: "d2", name: "rectBox", points: [{ timestamp: 9700000, value: 1.1, dataIndex: 8 }, { dataIndex: 13, value: 1.2 }] };
+  assert.deepEqual(Dr.serialize(live, REF).points, [{ timestamp: 9700000, value: 1.1 }, { timestamp: 11200000, value: 1.2 }]);
+  // Left of the first bar extrapolates backwards the same way.
+  assert.deepEqual(Dr.serialize({ points: [{ dataIndex: -2, value: 1 }] }, REF).points, [{ timestamp: REF.firstTs - 600000, value: 1 }]);
+  // Without a reference an index-only point keeps no x, as before.
+  assert.deepEqual(Dr.serialize(live).points[1], { timestamp: undefined, value: 1.2 });
+});
+
+test("mountPoints turns a stored time beyond the data back into a bar index", () => {
+  const pts = [{ timestamp: 9700000, value: 1.1 }, { timestamp: 11200000, value: 1.2 }, { timestamp: REF.firstTs - 600000, value: 1 }];
+  assert.deepEqual(Dr.mountPoints(pts, REF), [{ timestamp: 9700000, value: 1.1 }, { dataIndex: 13, value: 1.2 }, { dataIndex: -2, value: 1 }]);
+  // The round trip is stable.
+  const back = Dr.serialize({ points: Dr.mountPoints(pts, REF) }, REF).points;
+  assert.deepEqual(back, pts);
+  // An empty chart leaves points alone.
+  assert.deepEqual(Dr.mountPoints(pts, null), pts);
+});
+
+test("apply(remove) drops only that drawing; an unknown op throws", () => {
+  const a = { id: "a" }, b = { id: "b" };
+  assert.deepEqual(Dr.apply([a, b], { op: "remove", before: a, after: null }), [b]);
+  assert.deepEqual(Dr.apply([a, b], { op: "remove", before: { id: "zz" }, after: null }), [a, b]);
+  assert.throws(() => Dr.apply([a], { op: "rename", before: a, after: a }), /unknown drawing op rename/);
+});
+
+test("dateRangeText takes a counted bar number for D1/W1/MN", () => {
+  assert.equal(Dr.dateRangeText(0, 7 * 86400, 86400, 5), "5 bars · 7d 0h 0m");
+  assert.equal(Dr.dateRangeText(0, 7 * 86400, 86400, "≈5"), "≈5 bars · 7d 0h 0m");
+});
+
+test("countCandles counts candle opens between two times, ≈ past the last candle", () => {
+  const times = [0, 100, 200, 300];   // candle opens, seconds
+  assert.equal(Dr.countCandles(times, 0, 300, 100), 3);
+  assert.equal(Dr.countCandles(times, 300, 50, 100), 3);       // either direction: candle 0 to candle 3
+  assert.equal(Dr.countCandles(times, 150, 250, 100), 1);
+  assert.equal(Dr.countCandles(times, 100, 600, 100), "≈5");   // 200, 300 + three nominal beyond the last
 });
 
 test("serialize → JSON → apply(create) round-trips", () => {

@@ -39,3 +39,15 @@ test("aggregate sums volume into the folded bar", () => {
   assert.equal(out.length, 1);
   assert.equal(out[0].volume, 6);
 });
+
+test("volumeDigits follows the chunk's vd", async () => {
+  const saved = global.fetch;
+  try {
+    global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(Object.assign({}, PAYLOAD, { v: [39338], vd: 5 })) });
+    assert.equal(D.volumeDigits("XAUUSD"), 0);
+    await D.loadChunk("XAUUSD", "2025-03");
+    assert.equal(D.volumeDigits("XAUUSD"), 5);
+  } finally {
+    global.fetch = saved;
+  }
+});

@@ -58,7 +58,38 @@
     return out;
   }
 
-  var api = { bucketStart: bucketStart, unitOf: unitOf, fold: fold, haStep: haStep, heikinAshi: heikinAshi };
+  /* Axis / tooltip / crosshair text for a D, W or M candle (time in ms): the FX day
+     (or month) it trades, not the 17:00 New York boundary its timestamp sits on.
+     `format` is the klinecharts pattern being asked for. Intraday units: null. */
+  function foldLabel(tsMs, unit, format) {
+    if (typeof unit === "number") return null;
+    var key = K.fxDayKey(Math.floor(tsMs / 1000) + 1);
+    var y = key.slice(0, 4), m = key.slice(5, 7), d = key.slice(8, 10);
+    if (format === "YYYY") return y;
+    if (unit === "M" || format === "YYYY-MM") return y + "-" + m;
+    if (format === "HH:mm" || format === "MM-DD") return m + "-" + d;
+    return key;
+  }
+
+  /* M5 bars from `cursor` to the first bar of the next (dir 1) or previous (dir -1)
+     candle of a fold unit. Forward: -1 when the next candle is not loaded yet.
+     Back: 0 when the session has no earlier candle. */
+  function foldStep(bars, cursor, unit, dir) {
+    var k = bucketStart(bars[cursor].time, unit), i;
+    if (dir > 0) {
+      for (i = cursor + 1; i < bars.length; i++) if (bucketStart(bars[i].time, unit) !== k) return i - cursor;
+      return -1;
+    }
+    i = cursor;
+    while (i > 0 && bucketStart(bars[i - 1].time, unit) === k) i--;
+    if (i === 0) return 0;
+    var k2 = bucketStart(bars[i - 1].time, unit), j = i - 1;
+    while (j > 0 && bucketStart(bars[j - 1].time, unit) === k2) j--;
+    return cursor - j;
+  }
+
+  var api = { bucketStart: bucketStart, unitOf: unitOf, fold: fold, haStep: haStep, heikinAshi: heikinAshi,
+    foldLabel: foldLabel, foldStep: foldStep };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayTransform = api;
 })(this);

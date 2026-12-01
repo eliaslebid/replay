@@ -17,6 +17,7 @@
   var manifest = null;
   var chunks = new Map(); // "SYMBOL/YYYY-MM" -> bar array
   var inflight = new Map();
+  var vdigits = {};       // symbol -> volume decimals of its chunks
 
   /* --- decoding ---------------------------------------------------------- */
 
@@ -97,7 +98,10 @@
     var job = fetch(BASE + symbol + "/" + month + ".json")
       .then(function (res) {
         if (!res.ok) return null;
-        return res.json().then(decodeMonth);
+        return res.json().then(function (payload) {
+          vdigits[symbol] = payload.vd || 0;
+          return decodeMonth(payload);
+        });
       })
       .catch(function () {
         return null;
@@ -111,6 +115,9 @@
     inflight.set(key, job);
     return job;
   }
+
+  /* Decimal places of the feed volume (the chunk's `vd`): 2 for FX, 5 for gold. */
+  function volumeDigits(symbol) { return vdigits[symbol] || 0; }
 
   /* The month after `month` that the instrument actually has, or null. */
   function nextMonth(symbol, month) {
@@ -180,6 +187,7 @@
     shiftMonth: shiftMonth,
     nextMonth: nextMonth,
     loadChunk: loadChunk,
+    volumeDigits: volumeDigits,
   };
   })();
   if (typeof module !== "undefined" && module.exports) module.exports = api;
