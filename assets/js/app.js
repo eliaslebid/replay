@@ -58,7 +58,7 @@
   function pip() { return S.inst ? S.inst.pip : 0.0001; }
   function fmt(p) { return Number(p).toFixed(digits()); }
   function kbar(b) {
-    return { timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close };
+    return { timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume };
   }
   function curBar() { return S.bars[S.cursor]; }
   function iso(ts) { return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 16); }
@@ -238,11 +238,12 @@
       if (bar.low < last.low) last.low = bar.low;
       last.close = bar.close;
       if (!last.session && bar.session) last.session = bar.session;
+      if (bar.volume != null) last.volume = (last.volume || 0) + bar.volume;
       return { bar: last, isNew: false };
     }
     var fresh = {
       time: key, open: bar.open, high: bar.high, low: bar.low,
-      close: bar.close, session: bar.session,
+      close: bar.close, session: bar.session, volume: bar.volume,
     };
     list.push(fresh);
     return { bar: fresh, isNew: true };
@@ -266,7 +267,7 @@
     hideChartPopups();
     var revealed = S.context.concat(S.bars.slice(0, S.cursor + 1));
     S.display = D.aggregate(revealed, S.tfSec).map(function (b) {
-      return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session };
+      return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session, volume: b.volume };
     });
     applyCharted();
     removeBracket();

@@ -20,3 +20,22 @@ test("loadChunk does not cache a failed fetch", async () => {
     global.fetch = saved;
   }
 });
+
+test("decodeMonth emits volume when the payload has v", () => {
+  const p = Object.assign({}, PAYLOAD, { bars: 3, t: [1, 1, 1], o: [110000, 1, 1], h: [110010, 1, 1],
+    l: [109990, 1, 1], c: [110005, 1, 1], z: "111", vd: 2, v: [5985, -5895, 39346] });
+  const bars = D.decodeMonth(p);
+  assert.deepEqual(bars.map((b) => b.volume), [59.85, 0.9, 394.36]);
+});
+
+test("a payload without v has no volume key", () => {
+  const bars = D.decodeMonth(PAYLOAD);
+  assert.equal("volume" in bars[0], false);
+});
+
+test("aggregate sums volume into the folded bar", () => {
+  const bars = [0, 1, 2].map((k) => ({ time: 900 * 10 + k * 300, open: 1, high: 1, low: 1, close: 1, session: 0, volume: k + 1 }));
+  const out = D.aggregate(bars, 900);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].volume, 6);
+});

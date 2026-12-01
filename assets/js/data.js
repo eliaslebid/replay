@@ -39,6 +39,8 @@
     var scale = Math.pow(10, payload.digits);
     var tf = payload.tf;
     var z = payload.z;
+    var v = payload.v ? undelta(payload.v) : null;
+    var vscale = Math.pow(10, payload.vd || 0);
     var bars = new Array(payload.bars);
     for (var i = 0; i < payload.bars; i++) {
       bars[i] = {
@@ -49,6 +51,7 @@
         close: c[i] / scale,
         session: z.charCodeAt(i) - 48, // 0 none, 1 London, 2 New York
       };
+      if (v) bars[i].volume = Math.round((v[i] / vscale) * 1e5) / 1e5;
     }
     return bars;
   }
@@ -166,12 +169,14 @@
           low: b.low,
           close: b.close,
           session: b.session,
+          volume: b.volume,
         };
       } else {
         if (b.high > cur.high) cur.high = b.high;
         if (b.low < cur.low) cur.low = b.low;
         cur.close = b.close;
         if (!cur.session && b.session) cur.session = b.session;
+        if (b.volume != null) cur.volume = (cur.volume || 0) + b.volume;
       }
     }
     if (cur) out.push(cur);
