@@ -91,7 +91,7 @@
     var r = readForm();
     $("newError").textContent = r.error || "";
     if (r.error) return;
-    Se.create(storage, r.opts);
+    try { Se.create(storage, r.opts); } catch (e) { $("newError").textContent = e.message; return; }
     $("newName").value = "";
     render();
   }
@@ -228,7 +228,8 @@
       $("renameDlg").showModal();
       $("renameInput").select();
     } else if (act === "duplicate") {
-      Se.duplicate(storage, id);
+      $("importError").textContent = "";
+      try { Se.duplicate(storage, id); } catch (e) { $("importError").textContent = e.message; return; }
       render();
     } else if (act === "export") {
       download(id);

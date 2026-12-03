@@ -258,3 +258,41 @@ test("parseRules copes with rule texts that are property names", () => {
   assert.equal(out[2].id, "r9");
   assert.deepEqual(out.map((r) => r.text), ["constructor", "toString", "valueOf", "__proto__"]);
 });
+
+/* A storage whose setItem throws once `full` is set, as a browser does at its quota. */
+function fullable() {
+  const st = mem();
+  st.full = false;
+  const set = st.setItem;
+  st.setItem = (k, v) => { if (st.full) throw new Error("QuotaExceededError"); set(k, v); };
+  return st;
+}
+const FULL = /Browser storage is full — export old sessions and delete them\./;
+
+test("create, duplicate, rename and import throw when storage is full, and leave nothing behind", () => {
+  const st = fullable();
+  const base = Se.create(st, OPTS);
+  const file = Se.exportJson(base);
+  const before = JSON.stringify([...st._m.entries()]);
+  st.full = true;
+  assert.throws(() => Se.create(st, { name: "Another" }), FULL);
+  assert.throws(() => Se.duplicate(st, base.id), FULL);
+  assert.throws(() => Se.rename(st, base.id, "Renamed"), FULL);
+  assert.throws(() => Se.importJson(st, file), FULL);
+  assert.equal(JSON.stringify([...st._m.entries()]), before);     // nothing written, nothing half-written
+  assert.equal(Se.get(st, base.id).name, "London");
+  assert.equal(Se.list(st).length, 1);
+  st.full = false;
+  assert.equal(Se.create(st, { name: "Fits now" }).name, "Fits now");
+});
+
+test("a save that fails after the record was written does not leave an index entry for it", () => {
+  const st = mem();
+  St.load(st);
+  const set = st.setItem;
+  st.setItem = (k, v) => { if (k === St.INDEX) throw new Error("QuotaExceededError"); set(k, v); };
+  assert.throws(() => Se.create(st, { name: "Half" }), FULL);
+  st.setItem = set;
+  assert.equal(Se.list(st).length, 1);
+  assert.equal([...st._m.keys()].filter((k) => k.indexOf(St.PREFIX) === 0).length, 1);
+});

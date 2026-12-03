@@ -239,7 +239,7 @@
   }
   function signed(v) { return (v < 0 ? MINUS : "+") + Math.abs(v).toFixed(2) + "R"; }
   function simText(out, how) {
-    var tail = out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the data, " +
+    var tail = out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the re-run window, " +
       out.cancelled + " never filled with these levels.";
     if (!out.n) return "No trades could be re-priced. " + tail;
     return "Re-priced " + plural(out.n, "trade", "trades") + " with " + how + ": " + signed(out.simR) + " instead of " + signed(out.baseR) +

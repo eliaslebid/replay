@@ -23,6 +23,21 @@
     return i;
   }
   function get(st, id) { return St.load(st, id); }
+  var FULL = "Browser storage is full — export old sessions and delete them.";
+  /* Store a session or throw. A session that did not exist before leaves nothing half-written
+     behind (its record, or an index entry pointing at one); an existing one keeps its old copy. */
+  function persist(st, s, isNew) {
+    if (St.save(st, s, true)) return s;
+    if (isNew) {
+      try {
+        st.removeItem(St.PREFIX + s.id);
+        var idx = index(st);
+        idx.ids = idx.ids.filter(function (x) { return x !== s.id; });
+        St.write(st, St.INDEX, idx);
+      } catch (e) { /* storage is failing anyway; the list skips an unreadable entry */ }
+    }
+    throw new Error(FULL);
+  }
   function must(st, id) {
     var s = get(st, id);
     if (!s) throw new Error("Unknown session " + id + ".");
@@ -57,23 +72,20 @@
     if (o.costs) s.prefs.costs = o.costs;
     if (o.prop) s.prop = { dailyLossPct: o.prop.dailyLossPct, maxLossPct: o.prop.maxLossPct, targetPct: o.prop.targetPct || 0 };
     if (o.strategyId) s.strategyId = o.strategyId;
-    St.save(st, s, true);
-    return s;
+    return persist(st, s, true);
   }
   function duplicate(st, id) {
     var s = clone(must(st, id));
     s.id = newId();
     s.name = s.name + " copy";
     s.createdAt = Date.now();
-    St.save(st, s, true);
-    return s;
+    return persist(st, s, true);
   }
   function rename(st, id, name) {
     var s = must(st, id), n = String(name || "").trim();
     if (!n) throw new Error("A session needs a name.");
     s.name = n.slice(0, 60);
-    St.save(st, s, true);
-    return s;
+    return persist(st, s, false);
   }
   function remove(st, id, force) {
     var idx = index(st);
@@ -122,8 +134,7 @@
       s.id = newId();
       s.name = s.name + " (imported)";
     }
-    St.save(st, s, true);
-    return s;
+    return persist(st, s, true);
   }
 
   /* --- strategies: a named checklist of rules, shared by the sessions that pick it --------- */

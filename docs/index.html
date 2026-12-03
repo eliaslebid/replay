@@ -68,9 +68,10 @@
         <p>Open <a href="../app/">the replay workspace</a>. It loads an instrument and a date
         immediately — there is nothing to configure first.</p>
         <ol>
-          <li>Pick an <strong>instrument</strong> and a <strong>start date</strong>, then press
-              <strong>Load</strong>. Or press <strong>Random</strong> to be dropped somewhere
-              arbitrary in the nearly seven years of history.</li>
+          <li>Pick an <strong>instrument</strong> in the header and it is charted at once, without
+              restarting anything. To start at another date, set the <strong>start date</strong> and
+              press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
+              to be dropped somewhere arbitrary in the nearly seven years of history.</li>
           <li>You start sixty bars into the session, with roughly two months of prior price action
               available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
@@ -487,8 +488,11 @@
               the rule, and switches off Place and the quick Buy and Sell buttons. Open positions are
               not closed for you, and you can still close them or cancel orders; a real firm may flatten
               the account instead.</li>
-          <li><strong>Passed.</strong> Reaching the target shows a banner and stops automatic
-              playback. Nothing else changes, and you can keep trading.</li>
+          <li><strong>Passed.</strong> Reaching the target shows a banner, stops automatic playback
+              and the step in progress (a +10 step or a jump halts on the passing bar), and
+              <strong>ends rule checking</strong>: a pass ends the challenge, so later losses are not
+              tested against the floors and the daily floor shown stops updating. You can keep
+              trading.</li>
           <li><strong>No rewinding.</strong> Step back is off in a session with prop rules, a share
               link never moves its clock back, and the starting balance is locked once it has started.</li>
         </ul>
@@ -533,7 +537,8 @@
         this browser's IndexedDB, not in the session record, so it is not in an exported file. It
         shows the chart as it looked on screen, with its timeframe and drawings.
         <strong>After a +10 step or a step of the chart timeframe it can show bars past the
-        exit</strong>, because the trade is booked once the whole step has been revealed. If
+        exit</strong>, because a trade is booked once the whole step has been revealed. The exception is a
+        <a href="#prop">prop session</a> that has not yet passed or failed, which books bar by bar. If
         IndexedDB is unavailable the entry says there is no snapshot. Reset in the journal panel and
         deleting a session remove their snapshots.</p>
         
@@ -560,7 +565,8 @@
               are by exit time in UTC. The calendar has one tile per FX day (rolling at 17:00 New York)
               by exit time.</li>
           <li><strong>Excursion</strong> shows histograms of MFE and MAE in R and how much more was
-              available than was taken: the average of MFE minus the result, floored at zero.</li>
+              available than was taken: the mean over trades of MFE minus the result, floored at zero
+              <strong>per trade</strong>.</li>
           <li><strong>Drawdown</strong> is measured on closed trades in order of exit: the fall from
               the highest balance so far in $ (and in %, when a starting balance is known), the
               average fall, the longest recovery, and the maximum in R. It does not see how far an open
@@ -592,8 +598,10 @@
               manual closes and the BE button are ignored, so a trade you managed by hand is compared
               against its unmanaged self.</li>
           <li><strong>Not every trade counts.</strong> The result line states how many were skipped (no
-              order data, such as trades from before this feature), how many were still open at the end
-              of the data, which is reported rather than guessed, and how many <strong>never filled with
+              order data, such as trades from before this feature, or a placement bar that is not in
+              the loaded bars), how many were still open at the end
+              of the bars loaded for the re-run (the months from placement to the original exit, plus
+              two for the target simulator), which is reported rather than guessed, and how many <strong>never filled with
               these levels</strong>: a resting order the engine cancelled, or that never reached its
               entry, once re-priced. Those are kept out of the totals; the totals compare the same
               trades before and after.</li>
@@ -646,8 +654,8 @@
           <li><strong>The simulators ignore your management.</strong> A trade you moved or closed by
               hand is re-priced as if you had not, and the Monte Carlo band assumes independent
               trades.</li>
-          <li><strong>Snapshots can be late or missing.</strong> After a +10 step or a chart-timeframe
-              step a snapshot can show bars past the exit, and a trade that closes on a symbol that is
+          <li><strong>Snapshots can be late or missing.</strong> A snapshot taken after a +10 step or a chart-timeframe step can show bars past the exit
+              (a prop session that has not yet passed or failed books bar by bar and does not), and a trade that closes on a symbol that is
               not on screen has none.</li>
           <li><strong>Small journals mislead.</strong> The checklist review and MinTRL are only as
               good as the number of trades behind them.</li>

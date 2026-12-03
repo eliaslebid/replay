@@ -46,6 +46,33 @@ test("a daily-loss breach fails the session and locks ordering", async ({ page }
   expect(errors).toEqual([]);
 });
 
+test("dragging a resting order's entry in a failed session is refused and the order survives", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await propSession(page, 0.5);
+  const id = await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 50 });
+    return r.place({ dir: "long", type: "limit", entry: p - 0.05, sl: p - 0.06, targets: [], lots: 0.01 });
+  });
+  await page.click("#next1");
+  await expect(page.locator("#propBanner")).toHaveText("Failed — daily loss");
+  const before = await R(page, (i) => {
+    const r = window.__replay, o = r.session.book.orders.filter((x) => x.id === i)[0];
+    return { n: r.session.book.orders.length, entry: o.entry, actions: o.actions.length, pending: r.state().pending.length };
+  }, id);
+  expect(before.pending).toBe(1);
+  await R(page, (i) => { const r = window.__replay; r.onLineDrag(i, "entry", r.S.bars[r.S.cursor].close - 0.04); }, id);
+  await expect(page.locator("#toast")).toContainText("failed its prop rules");
+  const after = await R(page, (i) => {
+    const r = window.__replay, o = r.session.book.orders.filter((x) => x.id === i)[0];
+    return { n: r.session.book.orders.length, entry: o.entry, actions: o.actions.length, pending: r.state().pending.length };
+  }, id);
+  expect(after).toEqual(before);   // nothing cancelled, nothing re-placed
+  expect(errors).toEqual([]);
+});
+
 test("a session inside its limits stays open; a breach inside a +10 step is not skipped", async ({ page }) => {
   await propSession(page, 5);
   await R(page, () => {

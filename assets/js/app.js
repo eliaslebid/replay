@@ -632,6 +632,8 @@
       value = r.res.targets.map(function (t, j) { return { price: j === k ? v : t.price, pct: t.pct }; });
     }
     if (kind === "entry" && r.res.status !== "pending") return reject("A filled entry cannot move.");
+    // Moving an entry cancels the order and places a new one, which a failed session refuses: keep the order.
+    if (kind === "entry" && session.status === "failed") return reject("This session failed its prop rules — ordering is off.");
     var err = O.checkAction(o, r.res, curBar().close, kind, value);
     if (err) return reject(err);
     if (kind === "entry") {
