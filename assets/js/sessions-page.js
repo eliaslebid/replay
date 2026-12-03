@@ -237,6 +237,7 @@
       if (!t) return;
       if (confirm("Delete “" + t.name + "” and its " + t.journal.length + (t.journal.length === 1 ? " trade" : " trades") + "? This cannot be undone.")) {
         Se.remove(storage, id, true);
+        if (window.ReplayShots) window.ReplayShots.removeSession(id).catch(function () {});
         render();
       }
     }

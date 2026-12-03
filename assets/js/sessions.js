@@ -99,6 +99,7 @@
     if (!isObj(t) || !finite(t.r) || !finite(t.exitTime)) return false;
     if (t.tags !== undefined && t.tags !== null && !Array.isArray(t.tags)) return false;
     if (t.checks !== undefined && t.checks !== null && !isObj(t.checks)) return false;
+    if (t.notes !== undefined && t.notes !== null && typeof t.notes !== "string") return false;
     if (t.strategyId !== undefined && t.strategyId !== null && typeof t.strategyId !== "string") return false;
     return OPTIONAL_NUMBERS.every(function (k) { return t[k] === undefined || t[k] === null || finite(t[k]); });
   }

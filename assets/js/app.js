@@ -476,13 +476,26 @@
     refresh();
   }
 
+  var Sh = window.ReplayShots;
+  /* The chart as it stands when the trade is booked. Only when the trade's own symbol is
+     the one on screen; otherwise the picture would be of another instrument. */
+  function snapshot(row) {
+    if (!S.inst || row.symbol !== S.inst.symbol) return;
+    var url;
+    try { url = chart.getConvertPictureUrl(true, "png", (PALETTES[session.prefs.theme] || PALETTES.dark).bg); }
+    catch (e) { return; }
+    Sh.shrink(url).then(function (blob) { return Sh.put(Sh.key(session.id, row), blob); }).catch(function () {});
+  }
+
   /* Book every newly closed order into the journal (once). refresh() does this on every
      redraw; a prop session also does it bar by bar, so the balance is current at each bar. */
   function bookClosed(st) {
     st.closed.forEach(function (x) {
       if (session.booked[x.order.id]) return;
       session.booked[x.order.id] = true;
-      session.journal.push(O.journalRow(x.order, x.res, x.bars));
+      var row = O.journalRow(x.order, x.res, x.bars);
+      session.journal.push(row);
+      snapshot(row);
       if (x.order.symbol === S.inst.symbol) {
         mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
       }
@@ -1133,7 +1146,7 @@
     tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
-      return "<tr><td class='l'>" + (i + 1) + "</td><td class='l'>" + esc(t.symbol) +
+      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + (i + 1) + (t.notes ? " ✎" : "") + "</td><td class='l'>" + esc(t.symbol) +
         "</td><td class='l'>" + esc(t.dir) + "</td><td class='" + cls + "'>" +
         (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cls + "'>" + cash +
         "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
@@ -1155,12 +1168,77 @@
       statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
   }
 
+  /* --- trade entry: notes, tags and the chart as it stood at the close ---------- */
+  var shotUrl = null, shotFor = -1;
+  function revokeShot() {
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = null;
+    $("tdShot").removeAttribute("src");
+  }
+  function showShot(blob) {
+    revokeShot();
+    if (blob) { shotUrl = URL.createObjectURL(blob); $("tdShot").src = shotUrl; }
+    $("tdShot").hidden = !blob;
+    $("tdNoShot").hidden = !!blob;
+  }
+  function openTrade(i) {
+    var t = session.journal[i];
+    if (!t) return;
+    shotFor = i;
+    var dollars = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+$" : "−$") + Math.abs(t.cash).toFixed(2);
+    $("tdTitle").textContent = "#" + (i + 1) + " " + t.symbol + " " + t.dir + " · " + (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R";
+    $("tdFacts").textContent = "Placed " + clockText(t.placedTime != null ? t.placedTime : t.entryTime) +
+      " · exit " + clockText(t.exitTime) + " (" + t.reason + ") · " +
+      (t.lots != null ? t.lots + " lots · " : "") + (t.costs || "research") + " costs · MFE " + (t.mfeR || 0).toFixed(1) +
+      "R · MAE " + (t.maeR || 0).toFixed(1) + "R · " + dollars;
+    $("tdNotes").value = t.notes || "";
+    $("tdTags").value = (t.tags || []).join(", ");
+    $("tdPrev").disabled = i <= 0;
+    $("tdNext").disabled = i >= session.journal.length - 1;
+    showShot(null);
+    $("tdNoShot").hidden = true;   // not known yet; the lookup below decides
+    if (!$("tradeDlg").open) $("tradeDlg").showModal();
+    var ask = function () { return Sh ? Sh.get(Sh.key(session.id, t)) : Promise.reject(new Error("no snapshots")); };
+    var show = function (blob) { if (shotFor === i && $("tradeDlg").open) showShot(blob || null); };
+    ask().then(show, function () { show(null); });
+  }
+  $("tradelog").addEventListener("click", function (e) {
+    var tr = e.target.closest && e.target.closest("tr.jrow");
+    if (tr) openTrade(+tr.getAttribute("data-i"));
+  });
+  $("tradelog").addEventListener("keydown", function (e) {
+    var tr = e.target.closest && e.target.closest("tr.jrow");
+    if (tr && e.key === "Enter") { e.preventDefault(); openTrade(+tr.getAttribute("data-i")); }
+  });
+  $("tdNotes").addEventListener("input", function () {
+    var t = session.journal[shotFor];
+    if (!t) return;
+    t.notes = this.value.slice(0, 4000);
+    save();
+    var cell = $("tradelog").querySelector("tr[data-i='" + shotFor + "'] td");
+    if (cell) cell.textContent = (shotFor + 1) + (t.notes ? " ✎" : "");
+  });
+  $("tdTags").addEventListener("change", function () {
+    var t = session.journal[shotFor];
+    if (!t) return;
+    t.tags = this.value.split(",").map(function (x) { return x.trim().slice(0, 24); })
+      .filter(function (x, k, all) { return x && all.indexOf(x) === k; }).slice(0, 12);
+    this.value = t.tags.join(", ");
+    save();
+    renderJournal();
+  });
+  $("tdPrev").onclick = function () { openTrade(shotFor - 1); };
+  $("tdNext").onclick = function () { openTrade(shotFor + 1); };
+  $("tradeDlg").addEventListener("close", function () { shotFor = -1; revokeShot(); });
+
+  function csvText(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+
   function exportCsv() {
     var rows = session.journal;
     if (!rows.length) { toast("Nothing to export yet."); return; }
     var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
-      "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs"];
+      "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs", "tags", "notes"];
     var lines = [head.join(",")];
     rows.forEach(function (t, i) {
       var d = t.digits || 5;
@@ -1171,6 +1249,7 @@
         t.entry != null ? t.entry.toFixed(d) : "", t.sl.toFixed(d), tp != null ? tp.toFixed(d) : "",
         iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk != null ? t.risk : "", (t.plannedRR || 0).toFixed(2),
         t.lots != null ? t.lots : "", t.cash.toFixed(2), t.costs, (t.mfeR || 0).toFixed(2), (t.maeR || 0).toFixed(2), (t.legs || []).length,
+        csvText((t.tags || []).join(";")), csvText(t.notes || ""),
       ].join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -1478,6 +1557,7 @@
     if (!session.journal.length) { toast("The journal is already empty."); return; }
     if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
     session.journal = [];
+    if (Sh) Sh.removeSession(session.id).catch(function () {});
     refresh();
     toast("Journal cleared.");
   };
@@ -1707,7 +1787,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open) return;
+    if ($("keysDlg").open || $("tradeDlg").open) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -1762,7 +1842,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if ($("keysDlg").open || $("tradeDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
@@ -1779,7 +1859,7 @@
     else if (k === "enter") {
       // On a focused button or link Enter already activates it natively (the Place button included);
       // acting here as well would fire its handler twice, or press a second button's action.
-      if (tag === "button" || tag === "a") return;
+      if (tag === "button" || tag === "a" || (e.target.closest && e.target.closest("tr.jrow"))) return;
       if (!$("enter").disabled) { e.preventDefault(); $("enter").onclick(); }
     }
   });
@@ -1788,7 +1868,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+  window.__replay = { shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,

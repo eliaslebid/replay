@@ -17,7 +17,7 @@
   /* filter select id -> ReplayStats.keys name */
   var FILTERS = { fSession: "session", fSymbol: "symbol", fSide: "side", fModel: "model", fTag: "tag",
     fKillzone: "killzone", fWeekday: "weekday", fHour: "hour", fPreset: "preset" };
-  var sessions = [], rows = [], view = [], names = {}, generation = 0;
+  var sessions = [], rows = [], view = [], names = Object.create(null), generation = 0;
 
   function esc(s) { return G.esc(s).replace(/'/g, "&#39;"); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
@@ -46,7 +46,7 @@
 
   /* --- filters --------------------------------------------------------------- */
   function valuesOf(keyName) {
-    var seen = {}, out = [];
+    var seen = Object.create(null), out = [];   // values are free text: "constructor" must not read as seen
     rows.forEach(function (t) {
       var k = S.keys[keyName](t);
       (Array.isArray(k) ? k : [k]).forEach(function (one) {

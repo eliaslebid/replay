@@ -151,7 +151,8 @@ test("import rejects a journal row whose numbers are not numbers", () => {
   const bad = [null, "row", [], Object.assign({}, row, { r: "3" }), Object.assign({}, row, { r: null }), Object.assign({}, row, { r: NaN }),
     Object.assign({}, row, { exitTime: "2025-03-03" }), Object.assign({}, row, { exitTime: undefined }),
     Object.assign({}, row, { cash: "100" }), Object.assign({}, row, { placedTime: "x" }), Object.assign({}, row, { fillTime: {} }),
-    Object.assign({}, row, { mfeR: "1" }), Object.assign({}, row, { maeR: true }), Object.assign({}, row, { tags: "sweep" })];
+    Object.assign({}, row, { mfeR: "1" }), Object.assign({}, row, { maeR: true }), Object.assign({}, row, { tags: "sweep" }),
+    Object.assign({}, row, { notes: 5 }), Object.assign({}, row, { notes: ["a"] }), Object.assign({}, row, { notes: {} })];
   for (const b of bad) {
     const st = mem();
     const text = JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [row, b] }) });
@@ -159,7 +160,7 @@ test("import rejects a journal row whose numbers are not numbers", () => {
     assert.equal(st._m.size, 0);
   }
   const st = mem();                       // null optional numbers and absent tags are fine
-  const ok = Object.assign({}, row, { cash: null, fillTime: null, mfeR: null, maeR: null });
+  const ok = Object.assign({}, row, { cash: null, fillTime: null, mfeR: null, maeR: null, notes: null });
   delete ok.tags;
   assert.equal(Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [ok] }) })).journal.length, 1);
 });

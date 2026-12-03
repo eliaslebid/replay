@@ -239,6 +239,22 @@
   <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
   <form method="dialog"><button class="btn-ghost">Close</button></form>
 </dialog>
+<dialog id="tradeDlg" class="trade" aria-label="Trade entry">
+  <h2 id="tdTitle"></h2>
+  <p class="readout" id="tdFacts"></p>
+  <img id="tdShot" alt="Chart at the close of this trade" hidden />
+  <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
+  <label for="tdNotes">Notes</label>
+  <textarea id="tdNotes" rows="5" placeholder="What did you see? What would you do again?"></textarea>
+  <label for="tdTags">Tags</label>
+  <input id="tdTags" placeholder="comma,separated" />
+  <div class="actions">
+    <button id="tdPrev" class="btn-ghost">← Previous</button>
+    <button id="tdNext" class="btn-ghost">Next →</button>
+    <button id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
+    <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="../assets/js/klinecharts.min.js"></script>
@@ -254,6 +270,7 @@
 <script src="../assets/js/prop.js"></script>
 <script src="../assets/js/stats.js"></script>
 <script src="../assets/js/drawings.js"></script>
+<script src="../assets/js/shots.js"></script>
 <script src="../assets/js/positions.js"></script>
 <script src="../assets/js/ticket.js"></script>
 <script src="../assets/js/app.js"></script>

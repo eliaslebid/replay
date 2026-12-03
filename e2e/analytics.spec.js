@@ -80,17 +80,22 @@ test("markup in a session name, symbol, tag or model is shown as text, never run
     const row = { id: 1, key: "1@1741000000", symbol: evil, dir: "long", type: "market", placedTime: 1740990000, fillTime: 1740990000,
       exitTime: 1741000000, entry: 1.05, sl: 1.049, targets: [], lots: 1, r: 1, cash: 100, reason: "target", legs: [], mfeR: 1, maeR: -0.2,
       ambiguousBars: 0, costs: "research", tags: [evil], model: evil, session: null, digits: 5, actions: 0 };
+    const proto = Object.assign({}, row, { id: 2, key: "2@1741003600", exitTime: 1741003600, r: -1, cash: -100, tags: ["constructor"] });
     const s = { v: 2, id: "evil", name: evil, startBalance: 10000, symbols: [evil], symbol: evil, tf: "5m", start: "2025-03-03",
-      clockTs: null, book: { orders: [], seq: 1 }, journal: [row], booked: {}, drawings: {},
+      clockTs: null, book: { orders: [], seq: 1 }, journal: [row, proto], booked: {}, drawings: {},
       prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
     localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "evil", ids: ["evil"] }));
     localStorage.setItem("smcreplay.s.evil", JSON.stringify(s));
   }, evil);
   await page.goto("/app/analytics/");
-  await expect(page.locator("#count")).toHaveText("1 trade");
+  await expect(page.locator("#count")).toHaveText("2 trades");
   await expect(page.locator("img")).toHaveCount(0);
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
   for (const id of ["#fSession", "#fSymbol", "#fTag", "#fModel"]) {
     await expect(page.locator(id + " option", { hasText: evil })).toHaveCount(1);
   }
+  // A tag named like an Object.prototype member is a real filter option, and filters to its one trade.
+  await expect(page.locator('#fTag option[value="constructor"]')).toHaveCount(1);
+  await page.selectOption("#fTag", "constructor");
+  await expect(page.locator("#count")).toHaveText("1 trade");
 });
