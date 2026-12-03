@@ -95,14 +95,18 @@ test("export then import round-trips; a colliding id gets a new one", () => {
   assert.notEqual(twin.id, s.id);
   assert.equal(twin.name, "London (imported)");
   const a = Se.get(st, s.id), b = Se.get(st, twin.id);
-  b.id = a.id; b.name = a.name;
+  assert.equal(b.rev, a.rev + 1);                    // the import is one more save of the exported record
+  b.id = a.id; b.name = a.name; b.rev = a.rev;
   assert.deepEqual(b, a);
 
   Se.remove(st, s.id, true);
   Se.remove(st, twin.id, true);
   const back = Se.importJson(st, text);              // no collision: the id is kept
   assert.equal(back.id, s.id);
-  assert.deepEqual(Se.get(st, back.id), a);
+  const c = Se.get(st, back.id);
+  assert.equal(c.rev, a.rev + 1);
+  c.rev = a.rev;
+  assert.deepEqual(c, a);
 });
 
 test("import rejects anything that is not a session file", () => {
@@ -122,16 +126,6 @@ test("quota counts the app's keys and warns past 4 MB", () => {
   St.save(st, s, true);
   assert.ok(Se.quota(st) > Se.QUOTA_WARN);
   assert.equal(Se.overQuota(st), true);
-});
-
-test("compact drops empty drawing lists and stale booked flags", () => {
-  const s = St.fresh("EURUSD", "s1", "x");
-  s.drawings = { EURUSD: [], GBPUSD: [{ id: "d" }] };
-  s.book.orders = [{ id: 3 }];
-  s.booked = { 1: true, 3: true };
-  Se.compact(s);
-  assert.deepEqual(Object.keys(s.drawings), ["GBPUSD"]);
-  assert.deepEqual(s.booked, { 3: true });
 });
 
 test("import rejects a structurally broken session and stores nothing", () => {
@@ -295,4 +289,96 @@ test("a save that fails after the record was written does not leave an index ent
   st.setItem = set;
   assert.equal(Se.list(st).length, 1);
   assert.equal([...st._m.keys()].filter((k) => k.indexOf(St.PREFIX) === 0).length, 1);
+});
+
+/* A session as 0.6.0 writes it, with one order and one drawing. */
+function richSession() {
+  const s = St.fresh("EURUSD", "rich1", "Rich");
+  s.prop = { dailyLossPct: 0.05, maxLossPct: 0.1, targetPct: 0.1 };
+  s.book = { orders: [{ id: 1, symbol: "EURUSD", dir: "long", type: "limit", entry: 1.05, sl: 1.049, lots: 1,
+    placedTs: 1740992400, targets: [{ price: 1.052, pct: 1 }], actions: [{ ts: 1740992700, kind: "sl", value: 1.0495 }],
+    pip: 0.0001, pipValue: 10, digits: 5 }], seq: 1 };
+  s.drawings = { EURUSD: [{ id: "d1", name: "segment", points: [{ timestamp: 1740992400000, value: 1.05 }], lock: false, visible: true }] };
+  return s;
+}
+function fileOf(s) { return JSON.stringify({ format: "smcreplay.session", version: 1, session: s }); }
+
+test("import accepts a well-formed session with orders and drawings", () => {
+  const st = mem();
+  assert.equal(Se.importJson(st, fileOf(richSession())).book.orders.length, 1);
+});
+
+test("import rejects hostile or malformed orders, drawings, prop and ids, and stores nothing", () => {
+  const order = (patch) => (s) => { Object.assign(s.book.orders[0], patch); };
+  const cases = {
+    "id with markup": (s) => { s.id = "<img src=x onerror=alert(1)>"; },
+    "id too long": (s) => { s.id = "a".repeat(65); },
+    "id not a string": (s) => { s.id = 5; },
+    "order null": (s) => { s.book.orders = [null]; },
+    "order a string": (s) => { s.book.orders = ["x"]; },
+    "order id a string": order({ id: "1" }),
+    "order id fractional": order({ id: 1.5 }),
+    "dir with markup": order({ dir: "<img src=x onerror=alert(1)>" }),
+    "type unknown": order({ type: "iceberg" }),
+    "symbol not a string": order({ symbol: 5 }),
+    "entry not finite": order({ entry: "1.05" }),
+    "sl missing": order({ sl: undefined }),
+    "lots null": order({ lots: null }),
+    "no placedTs or placedIdx": order({ placedTs: undefined }),
+    "placedTs a string": order({ placedTs: "1740992400" }),
+    "targets not an array": order({ targets: "1.052" }),
+    "target price not finite": order({ targets: [{ price: "x", pct: 1 }] }),
+    "target null": order({ targets: [null] }),
+    "actions not an array": order({ actions: {} }),
+    "action null": order({ actions: [null] }),
+    "action without ts or idx": order({ actions: [{ kind: "sl", value: 1 }] }),
+    "action kind not a string": order({ actions: [{ ts: 1740992700, kind: 3 }] }),
+    "digits out of range": order({ digits: 200 }),
+    "seq not finite": (s) => { s.book.seq = "1"; },
+    "drawings entry not an array": (s) => { s.drawings.EURUSD = { id: "d1" }; },
+    "drawing null": (s) => { s.drawings.EURUSD = [null]; },
+    "drawing id not a string": (s) => { s.drawings.EURUSD[0].id = 7; },
+    "drawing name not a string": (s) => { s.drawings.EURUSD[0].name = null; },
+    "drawing points not an array": (s) => { s.drawings.EURUSD[0].points = "x"; },
+    "prop not an object": (s) => { s.prop = "x"; },
+    "prop daily zero": (s) => { s.prop.dailyLossPct = 0; },
+    "prop max above 1": (s) => { s.prop.maxLossPct = 5; },
+    "prop target a string": (s) => { s.prop.targetPct = "0.1"; },
+    "prop target above 10": (s) => { s.prop.targetPct = 11; },
+    "prefs an array": (s) => { s.prefs = []; },
+  };
+  for (const name of Object.keys(cases)) {
+    const s = richSession();
+    cases[name](s);
+    const st = mem();
+    assert.throws(() => Se.importJson(st, fileOf(s)), /session file/i, name);
+    assert.equal(st._m.size, 0, name);
+  }
+});
+
+test("a lock or visible flag that is not a boolean is refused on import", () => {
+  const s = richSession();
+  s.drawings.EURUSD[0].lock = "x' autofocus onfocus='alert(2)";
+  assert.throws(() => Se.importJson(mem(), fileOf(s)), /session file/i);
+  const t = richSession();
+  t.drawings.EURUSD[0].visible = "<b>";
+  assert.throws(() => Se.importJson(mem(), fileOf(t)), /session file/i);
+});
+
+test("sessions exported by 0.4.0 and 0.5.0 still import", () => {
+  const v040 = { v: 2, id: "old040", name: "0.4.0", startBalance: 100000, symbol: "EURUSD", tf: "5m", start: "2025-03-03",
+    cursor: 90, journal: [], booked: {}, prefs: { costs: "research" },
+    book: { seq: 1, orders: [{ id: 1, symbol: "EURUSD", dir: "short", type: "market", entry: 1.05, sl: 1.052, lots: 0.5,
+      targets: [{ price: 1.046, pct: 0.5 }, { price: 1.044, pct: 0.5 }], placedIdx: 61, pip: 0.0001, pipValue: 10, digits: 5,
+      costs: { name: "research" }, actions: [{ idx: 70, kind: "sl", value: 1.05 }, { idx: 80, kind: "close", value: "all" }] }] } };
+  const v050 = Object.assign({}, v040, { id: "old050", name: "0.5.0", prefs: { costs: "light", theme: "light", chartType: "ha" },
+    drawings: { EURUSD: [{ id: "d1", name: "fvgBox", points: [{ timestamp: 1740992400000, value: 1.05 }, { timestamp: 1740996000000, value: 1.051 }],
+      styles: null, lock: true, visible: true, extendData: null, madeAt: 1740992400 }] } });
+  for (const old of [v040, v050]) {
+    const st = mem();
+    const s = Se.importJson(st, fileOf(old));
+    assert.equal(s.id, old.id);
+    assert.equal(s.book.orders[0].placedIdx, 61);
+    assert.equal(s.prefs.sizeMode, "pct");
+  }
 });

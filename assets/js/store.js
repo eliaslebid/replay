@@ -18,7 +18,7 @@
   }
   function fresh(symbol, id, name) {
     return {
-      v: 2, id: id || "default", name: name || "Default", startBalance: 100000, createdAt: null,
+      v: 2, id: id || "default", name: name || "Default", rev: 0, startBalance: 100000, createdAt: null,
       symbols: symbol ? [symbol] : [], symbol: symbol || null, tf: "5m", start: null, clockTs: null,
       book: { orders: [], seq: 0 }, journal: [], booked: {},
       drawings: {},
@@ -46,9 +46,13 @@
     var f = fresh();
     Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
-    if (!s.prefs.costsBySymbol) s.prefs.costsBySymbol = {};
+    Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
+    s.rev = revOf(s);
     return s;
   }
+  /* The revision counter of a stored session: every save bumps it, so a tab that holds an
+     older copy can tell that someone else wrote the session since it read it. */
+  function revOf(s) { return typeof s.rev === "number" && s.rev >= 0 && s.rev % 1 === 0 ? s.rev : 0; }
   function load(st, id) {
     var idx = read(st, INDEX);
     var want = id || (idx && (idx.current || (idx.ids && idx.ids[0])));
@@ -63,7 +67,10 @@
     return out;
   }
   function save(st, s, keepCurrent) {
+    var before = s.rev;
+    s.rev = revOf(s) + 1;
     var ok = write(st, PREFIX + s.id, s);
+    if (!ok) s.rev = before;    // nothing stored: the copy still matches the record
     var idx = read(st, INDEX) || { current: null, ids: [] };
     if (!idx.ids) idx.ids = [];
     if (idx.ids.indexOf(s.id) === -1) idx.ids.push(s.id);
@@ -71,7 +78,23 @@
     return write(st, INDEX, idx) && ok;
   }
 
-  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, fresh: fresh, backfill: backfill, read: read, write: write };
+  /* True when the stored record of `s` is gone or carries another rev than `s`: writing `s`
+     now would undo what another tab (or the sessions page) changed, or resurrect a deleted session. */
+  function stale(st, s) {
+    var cur = read(st, PREFIX + s.id);
+    return !cur || typeof cur !== "object" || revOf(cur) !== revOf(s);
+  }
+
+  /* The theme of the session the app would open, read without creating or writing anything
+     (the sessions and analytics pages only need the colours). No session: dark. */
+  function theme(st) {
+    var idx = read(st, INDEX);
+    var id = idx && (idx.current || (Array.isArray(idx.ids) && idx.ids[0]));
+    var s = id ? read(st, PREFIX + id) : null;
+    return s && s.prefs && s.prefs.theme === "light" ? "light" : "dark";
+  }
+
+  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, stale: stale, theme: theme, fresh: fresh, backfill: backfill, read: read, write: write };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayStore = api;
 })(this);

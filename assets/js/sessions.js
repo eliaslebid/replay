@@ -115,12 +115,40 @@
     if (t.strategyId !== undefined && t.strategyId !== null && typeof t.strategyId !== "string") return false;
     return OPTIONAL_NUMBERS.every(function (k) { return t[k] === undefined || t[k] === null || finite(t[k]); });
   }
+  /* Orders and drawings are rendered into the workspace's markup and fed to the engine, so
+     every field either is used as markup-free data of the right type or the file is refused.
+     0.4.0/0.5.0 orders carry placedIdx and action idx instead of times. */
+  function isInt(v) { return finite(v) && v % 1 === 0; }
+  function wellTarget(t) { return isObj(t) && finite(t.price) && finite(t.pct); }
+  function wellAction(a) { return isObj(a) && (finite(a.ts) || (a.ts == null && finite(a.idx))) && typeof a.kind === "string"; }
+  function wellOrder(o) {
+    if (!isObj(o) || !isInt(o.id) || (o.dir !== "long" && o.dir !== "short")) return false;
+    if (["market", "limit", "stop"].indexOf(o.type) === -1 || typeof o.symbol !== "string") return false;
+    if (!finite(o.entry) || !finite(o.sl) || !finite(o.lots)) return false;
+    if (!finite(o.placedTs) && !(o.placedTs == null && finite(o.placedIdx))) return false;
+    if (!Array.isArray(o.targets) || !o.targets.every(wellTarget)) return false;
+    if (!Array.isArray(o.actions) || !o.actions.every(wellAction)) return false;
+    return o.digits === undefined || (isInt(o.digits) && o.digits >= 0 && o.digits <= 10);
+  }
+  function wellDrawing(d) {
+    if (!isObj(d) || typeof d.id !== "string" || typeof d.name !== "string" || !Array.isArray(d.points)) return false;
+    return [d.lock, d.visible].every(function (b) { return b === undefined || typeof b === "boolean"; });
+  }
+  function fraction(v, lo, hi) { return finite(v) && v > lo && v <= hi; }
+  function wellProp(p) {
+    return isObj(p) && fraction(p.dailyLossPct, 0, 1) && fraction(p.maxLossPct, 0, 1) && finite(p.targetPct) && p.targetPct >= 0 && p.targetPct <= 10;
+  }
   function wellFormed(s) {
+    if (s.id !== undefined && !(typeof s.id === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(s.id))) return false;
     if (s.journal !== undefined && !(Array.isArray(s.journal) && s.journal.every(wellRow))) return false;
     if (s.symbols !== undefined && !Array.isArray(s.symbols)) return false;
-    if (s.book !== undefined && !(isObj(s.book) && Array.isArray(s.book.orders))) return false;
+    if (s.book !== undefined && !(isObj(s.book) && Array.isArray(s.book.orders) && s.book.orders.every(wellOrder) &&
+      finite(s.book.seq))) return false;
     if (s.prefs !== undefined && !isObj(s.prefs)) return false;
-    if (s.drawings !== undefined && !isObj(s.drawings)) return false;
+    if (s.drawings !== undefined && !(isObj(s.drawings) && Object.keys(s.drawings).every(function (k) {
+      return Array.isArray(s.drawings[k]) && s.drawings[k].every(wellDrawing);
+    }))) return false;
+    if (s.prop !== undefined && s.prop !== null && !wellProp(s.prop)) return false;
     return true;
   }
 
@@ -188,18 +216,9 @@
   }
   function overQuota(st) { return quota(st) > QUOTA_WARN; }
 
-  /* Drop what can be rebuilt or is empty. Never touches orders, journal rows or drawings in use. */
-  function compact(s) {
-    Object.keys(s.drawings || {}).forEach(function (k) { if (!s.drawings[k] || !s.drawings[k].length) delete s.drawings[k]; });
-    var live = Object.create(null);
-    s.book.orders.forEach(function (o) { live[o.id] = true; });
-    Object.keys(s.booked || {}).forEach(function (k) { if (!live[k]) delete s.booked[k]; });
-    return s;
-  }
-
   var api = { list: list, get: get, create: create, duplicate: duplicate, rename: rename, remove: remove,
     setCurrent: setCurrent, exportJson: exportJson, importJson: importJson, quota: quota, overQuota: overQuota,
-    compact: compact, QUOTA_WARN: QUOTA_WARN, newId: newId, strategies: strategies, strategy: strategy,
+    QUOTA_WARN: QUOTA_WARN, newId: newId, strategies: strategies, strategy: strategy,
     saveStrategy: saveStrategy, removeStrategy: removeStrategy, parseRules: parseRules, rulesText: rulesText };
   if (node) module.exports = api;
   else root.ReplaySessions = api;

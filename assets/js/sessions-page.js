@@ -23,8 +23,7 @@
   function plain(v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
 
   function applyTheme() {
-    var s = St.load(storage);
-    document.documentElement.dataset.theme = s.prefs.theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = St.theme(storage);
   }
 
   /* --- the form ------------------------------------------------------------ */

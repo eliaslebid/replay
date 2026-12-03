@@ -1,12 +1,13 @@
 const { test, expect } = require("@playwright/test");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
-async function propSession(page, daily) {
+async function propSession(page, daily, symbols) {
   await page.goto("/app/sessions/");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.fill("#newName", "Challenge");
   await page.fill("#newStart", "2025-03-03");
+  for (const s of symbols || []) await page.check('#newSymbols input[value="' + s + '"]');
   await page.check("#newProp");
   await page.fill("#propDaily", String(daily));
   await page.fill("#propMax", "10");
@@ -137,4 +138,93 @@ test("a link's ?at= never rewinds a resumed prop session", async ({ page }) => {
   await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=10");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
+});
+
+const NO_RESTART = "A prop session cannot be restarted — create a new session for another date.";
+const propSnap = (page) => R(page, () => {
+  const r = window.__replay, ps = r.session.propState;
+  return { clock: r.session.clockTs, start: r.session.start, dailyFloor: ps && ps.dailyFloor, lastTs: ps && ps.lastTs,
+    startBalance: r.session.startBalance };
+});
+
+test("a started prop session cannot be restarted by Load, Random or a link to another date", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await propSession(page, 5);
+  await page.click("#next1");
+  const before = await propSnap(page);
+  expect(before.lastTs).toBe(before.clock);
+  await expect(page.locator("#startBal")).toBeDisabled();
+  for (const how of ["same date", "another date", "random"]) {
+    if (how === "another date") await page.fill("#start", "2025-03-10");
+    if (how === "random") await page.click("#random"); else await page.click("#load");
+    await expect(page.locator("#toast")).toHaveText(NO_RESTART);
+    expect(await propSnap(page), how).toEqual(before);
+    await expect(page.locator("#start")).toHaveValue("2025-03-03");
+    await expect(page.locator("#startBal")).toBeDisabled();
+    await expect(page.locator("#veil")).toBeHidden();
+  }
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-10");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#toast")).toHaveText(NO_RESTART);
+  expect(await propSnap(page)).toEqual(before);
+  await expect(page.locator("#start")).toHaveValue("2025-03-03");
+  await expect(page.locator("#startBal")).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test("a prop session that has not taken its first step may still pick its date", async ({ page }) => {
+  await propSession(page, 5);
+  expect(await R(page, () => window.__replay.session.propState)).toBe(null);
+  await page.fill("#start", "2025-03-10");
+  await page.click("#load");
+  await expect.poll(() => R(page, () => window.__replay.session.start)).toBe("2025-03-10");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.session.propState.lastTs)).toBe(await R(page, () => window.__replay.session.clockTs));
+});
+
+test("a forward ?at= is ignored on a resumed prop session with an open position", async ({ page }) => {
+  await propSession(page, 5);
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 1 });
+  });
+  await page.click("#next1");
+  const before = await propSnap(page);
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=2000");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  expect(await R(page, () => window.__replay.state().open.length)).toBe(1);
+  expect(await propSnap(page)).toEqual(before);
+});
+
+test("a prop session does not step while a symbol with a live order is still loading", async ({ page }) => {
+  await propSession(page, 5, ["GBPUSD"]);
+  await R(page, () => window.__replay.chartSymbol("GBPUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 1 });
+  });
+  await R(page, () => window.__replay.chartSymbol("EURUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("EURUSD");
+  // GBPUSD's series ends at the clock, as if its next month had not arrived yet.
+  const clock = await R(page, () => {
+    const r = window.__replay, g = r.SER().GBPUSD.bars, t = r.session.clockTs;
+    let i = g.length - 1;
+    while (g[i].time > t) i--;
+    g.length = i + 1;
+    return t;
+  });
+  await page.click("#next1");
+  await expect(page.locator("#toast")).toHaveText("Still loading GBPUSD bars — try again in a moment.");
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
+  // Once the bars are in, the step goes through.
+  await expect.poll(() => R(page, () => {
+    const g = window.__replay.SER().GBPUSD.bars;
+    return g[g.length - 1].time > window.__replay.session.clockTs;
+  })).toBe(true);
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock + 300);
 });

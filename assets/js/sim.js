@@ -25,9 +25,12 @@
     if (change && change.rr != null) o.targets = [{ price: o.entry + side * risk * change.rr, pct: 1 }];
     return o;
   }
-  function reprice(row, bars, change) {
+  /* `untilTs`: the owning session's clock. Bars after it have not been replayed yet, so they
+     are cut before resolving and a trade still running there is reported as open. */
+  function reprice(row, bars, change, untilTs) {
     var o = orderFromRow(row);
     if (!o) return null;
+    if (untilTs != null) bars = bars.slice(0, O.idxAt(bars, untilTs) + 1);
     apply(o, change);
     o.placedIdx = O.idxAt(bars, row.placedTime);
     if (o.placedIdx < 0 || bars[o.placedIdx].time !== row.placedTime) return null;
@@ -43,15 +46,16 @@
     }
     return out;
   }
-  /* A further target can outlive the original exit, so an RR run loads two more months. */
-  function run(rows, loadBars, change) {
+  /* A further target can outlive the original exit, so an RR run loads two more months, but
+     never re-prices past `clockOf(row)` (the row's session clock; null for no cap). */
+  function run(rows, loadBars, change, clockOf) {
     var out = { n: 0, skipped: 0, unresolved: 0, cancelled: 0, baseR: 0, simR: 0, rows: [] };
     var extra = change && change.rr != null ? 2 : 0;
     return rows.reduce(function (chain, row) {
       return chain.then(function () {
         if (!orderFromRow(row)) { out.skipped += 1; return null; }
         return loadBars(row.symbol, months(row, extra)).then(function (bars) {
-          var res = reprice(row, bars, change);
+          var res = reprice(row, bars, change, clockOf ? clockOf(row) : null);
           if (!res) { out.skipped += 1; return; }
           if (res.status !== "closed") {
             // A resting order the engine cancelled, or one that never reached its entry, never filled with these levels.

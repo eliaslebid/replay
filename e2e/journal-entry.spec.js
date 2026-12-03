@@ -155,3 +155,28 @@ test("formula-looking notes and tags are written to the CSV with a leading quote
   const csv = require("fs").readFileSync(await dl.path(), "utf8");
   expect(csv).toContain(`,"'-up;ok","'=1+1"`);
 });
+
+test("the CSV export copes with a row without stop or cash and quotes every text column", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=60");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.evaluate(() => {
+    const idx = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")), key = "smcreplay.s." + idx.current;
+    const s = JSON.parse(localStorage.getItem(key)), ts = Date.parse("2025-03-03T09:00:00Z") / 1000;
+    s.journal.push({ symbol: "=X", dir: "long", type: "market", placedTime: ts, exitTime: ts + 600, r: 1, cash: null,
+      reason: "\tstop", costs: "+cmd", tags: ["@a"], notes: "\rb" });
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#tradelog tr.jrow")).toHaveCount(1);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
+  const line = require("fs").readFileSync(await dl.path(), "utf8").split("\n")[1];
+  expect(line.startsWith(`1,"'=X","long","market",2025-03-03 09:00,2025-03-03 09:00,,,,2025-03-03 09:10,"'\tstop",1.0000,`)).toBe(true);
+  expect(line).toContain(`,"'+cmd",`);
+  expect(line.endsWith(`,"'@a","'\rb"`)).toBe(true);
+  expect(errors).toEqual([]);
+});

@@ -17,7 +17,7 @@
   /* filter select id -> ReplayStats.keys name */
   var FILTERS = { fSession: "session", fSymbol: "symbol", fSide: "side", fModel: "model", fTag: "tag",
     fKillzone: "killzone", fWeekday: "weekday", fHour: "hour", fPreset: "preset" };
-  var sessions = [], rows = [], view = [], names = Object.create(null), generation = 0;
+  var sessions = [], rows = [], view = [], names = Object.create(null), clocks = Object.create(null), generation = 0;
 
   function esc(s) { return G.esc(s).replace(/'/g, "&#39;"); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
@@ -40,8 +40,7 @@
   }
 
   function applyTheme() {
-    var s = St.load(storage);
-    document.documentElement.dataset.theme = s.prefs.theme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = St.theme(storage);
   }
 
   /* --- filters --------------------------------------------------------------- */
@@ -237,9 +236,18 @@
       return Promise.all(months.filter(function (m) { return have.indexOf(m) !== -1; }).map(function (m) { return D.loadChunk(symbol, m); }));
     }).then(function (parts) { return [].concat.apply([], parts); });
   }
+  /* No look-ahead: a row is re-priced only on bars its session has replayed. A session saved
+     by 0.5.0 and not opened since has no clock; its last journal exit stands in for it. */
+  function sessionClock(s) {
+    if (typeof s.clockTs === "number" && isFinite(s.clockTs)) return s.clockTs;
+    var last = null;
+    (s.journal || []).forEach(function (t) { if (isFinite(t.exitTime) && (last === null || t.exitTime > last)) last = t.exitTime; });
+    return last;
+  }
+  function clockOf(row) { var c = clocks[row.sessionId]; return c == null ? null : c; }
   function signed(v) { return (v < 0 ? MINUS : "+") + Math.abs(v).toFixed(2) + "R"; }
   function simText(out, how) {
-    var tail = out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the re-run window, " +
+    var tail = out.skipped + " skipped (no order data), " + out.unresolved + " still open at the session's clock or the end of the re-run window, " +
       out.cancelled + " never filled with these levels.";
     if (!out.n) return "No trades could be re-priced. " + tail;
     return "Re-priced " + plural(out.n, "trade", "trades") + " with " + how + ": " + signed(out.simR) + " instead of " + signed(out.baseR) +
@@ -257,7 +265,7 @@
       var token = generation, v = Number(input.value), label = run.textContent;
       run.disabled = true;
       run.textContent = "re-pricing…";
-      Sim.run(view, loadBars, change(v)).then(function (out) {
+      Sim.run(view, loadBars, change(v), clockOf).then(function (out) {
         if (token === generation) outEl.textContent = simText(out, how(v));
       }, function () {
         if (token === generation) outEl.textContent = "The bars could not be loaded.";
@@ -317,7 +325,7 @@
   function boot() {
     applyTheme();
     sessions = Se.list(storage).map(function (r) { return Se.get(storage, r.id); }).filter(Boolean);
-    sessions.forEach(function (s) { names[s.id] = s.name; });
+    sessions.forEach(function (s) { names[s.id] = s.name; clocks[s.id] = sessionClock(s); });
     rows = S.collect(sessions);
     fillFilters();
     Object.keys(FILTERS).forEach(function (id) { $(id).addEventListener("change", render); });

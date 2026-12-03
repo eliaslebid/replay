@@ -65,9 +65,29 @@
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  /* Optimistic concurrency: every save bumps the stored session's rev, so before writing, the
+     workspace checks the record is still the one it loaded or last wrote. If another tab (the
+     sessions page included) changed or deleted it, nothing is written and the workspace locks
+     until a reload. Storage that keeps nothing (blocked) has nothing to guard. */
+  var guarded = !!St.read(storage, St.PREFIX + session.id);
+  var staleLocked = false;
+  var LOCKED = ["next1", "next10", "prev1", "play", "jumpSel", "load", "random", "enter", "qBuy", "qSell"];
+  function applyLock() { if (staleLocked) LOCKED.forEach(function (id) { $(id).disabled = true; }); }
+  function checkStale() {
+    if (staleLocked) return true;
+    if (!guarded || !St.stale(storage, session)) return false;
+    staleLocked = true;
+    stopAuto();
+    $("staleBanner").hidden = false;
+    applyLock();
+    return true;
+  }
+  window.addEventListener("storage", function (e) { if (e.key === null || e.key === St.PREFIX + session.id) checkStale(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) checkStale(); });
   var saveFailed = false;
   function save() {
-    if (St.save(storage, session)) { saveFailed = false; return; }
+    if (checkStale()) return;
+    if (St.save(storage, session)) { saveFailed = false; guarded = true; return; }
     if (saveFailed) return;
     saveFailed = true;
     toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
@@ -426,7 +446,7 @@
   /* --- order book ------------------------------------------------------------- */
   function place(o) {
     var b = curBar();
-    if (!b) return null;
+    if (!b || checkStale()) return null;
     if (session.status === "failed") { toast("This session failed its prop rules — ordering is off."); return null; }
     o.placedTs = b.time;
     o.symbol = S.inst.symbol;
@@ -443,6 +463,7 @@
   }
 
   function act(id, kind, value) {
+    if (checkStale()) return;
     var st = state(), row = null;
     st.open.concat(st.pending).forEach(function (x) { if (x.order.id === id) row = x; });
     if (!row) return;
@@ -546,7 +567,10 @@
     bookClosed(lastState);
     drawOrderLines(lastState);
     P.render($("positions"), lastState, {
-      fmt: function (p, o) { return Number(p).toFixed(o && o.digits != null ? o.digits : digits()); }, iso: iso,
+      fmt: function (p, o) {
+        var d = o && typeof o.digits === "number" && o.digits >= 0 && o.digits <= 10 ? o.digits : digits();
+        return Number(p).toFixed(d);
+      }, iso: iso,
       onAction: act, onGoClosed: function (id) { goClosed(id); },
     });
     renderAccount(lastState);
@@ -561,6 +585,7 @@
     $("prev1").disabled = !canBack();
     $("prev1").title = canBack() ? "Step back (⇧←)" : session.prop ? "Step back is off in a session with prop rules" :
       "Step back is only available while flat, and never before your last order";
+    applyLock();
   }
 
   function renderAccount(st) {
@@ -620,6 +645,7 @@
   }
 
   function onLineDrag(id, key, v) {
+    if (checkStale()) return reject("This session was changed in another tab — reload to continue.");
     var o = O.get(session.book, id);
     var r = lastState.open.concat(lastState.pending).filter(function (x) {
       return x.order.id === id && x.order.symbol === S.inst.symbol;
@@ -715,11 +741,21 @@
     return null;
   }
 
+  /* The prop guard's daily anchor and balance history cannot be replayed honestly, so once a
+     session with prop rules has taken its first step its date, clock and balance are fixed. */
+  function propStarted() { return !!(session.prop && session.propState); }
+  var NO_PROP_RESTART = "A prop session cannot be restarted — create a new session for another date.";
   /* Open the session on `dateStr` with `chartSym` charted. `restart` (a new date, Load or
      Random) drops the book; otherwise the saved clock resumes. `at` is a share link's bar
      index into the charted symbol. Returns false, leaving the screen as it was, on refusal
      or failure. */
   async function openSession(dateStr, chartSym, at, restart) {
+    if (checkStale()) { restoreInputs(); return false; }
+    if (restart && propStarted()) {
+      toast(NO_PROP_RESTART);
+      restoreInputs();
+      return false;
+    }
     if (restart) {
       var live = state();
       if (live.open.length || live.pending.length) {
@@ -834,7 +870,9 @@
         delete session.cursor;
         await extendOthers(session.clockTs);
       }
-      if (given) {
+      // With prop rules the clock only moves through next(), which runs the guard on every bar:
+      // a link's ?at= is ignored in both directions.
+      if (given && !session.prop) {
         // Time is forward-only: never rewind past an order the book already placed or
         // closed (a lower ?at= is ignored), and not at all while one is live.
         while (at > S.bars.length - 1) {
@@ -844,8 +882,6 @@
         var target = S.bars[Math.min(at, S.bars.length - 1)].time;
         var now = state();
         var floor = now.open.length || now.pending.length ? Math.max(now.floorTs, session.clockTs) : now.floorTs;
-        // The prop guard cannot follow a rewind, so with prop rules the saved clock is a floor even when flat.
-        if (session.prop) floor = Math.max(floor, session.clockTs);
         session.clockTs = Math.max(target, floor);
         await extendOthers(session.clockTs);
       }
@@ -872,6 +908,7 @@
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
     renderProp();
+    applyLock();
     $("veil").hidden = true;
 
     ticket.resetDefaults();
@@ -985,12 +1022,30 @@
   }
 
   /* --- replay control -------------------------------------------------------- */
+  /* With prop rules every symbol holding an open or pending order must have its bars up to
+     `ts`: a lagging series would be marked at a stale bar, and once it loaded the floor check
+     would skip the bars in between. Stop, say so, and load them. True when holding. */
+  function holdForLag(ts) {
+    var st = state(), lag = null;
+    st.open.concat(st.pending).forEach(function (x) {
+      var sym = x.order.symbol, last = x.bars[x.bars.length - 1];
+      if (lag || !O.lagging(x.bars, O.idxAt(x.bars, ts), ts)) return;
+      if (D.nextMonth(sym, iso(last.time).slice(0, 7))) lag = sym;   // the end of the data is not lag
+    });
+    if (!lag) return false;
+    stopAuto();
+    toast("Still loading " + lag + " bars — try again in a moment.");
+    if (SER[lag]) safeExtend(SER[lag], ts).then(function () { refresh(); });
+    return true;
+  }
   function next(n) {
+    if (checkStale()) return;
     hideChartPopups();
     ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
     extendOthers(session.clockTs + (n + 1) * 300);   // fire and forget: the other symbols keep up with the clock
     for (var k = 0; k < n; k++) {
       if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
+      if (session.prop && holdForLag(S.bars[S.cursor + 1].time)) break;
       S.cursor++;
       var b = curBar();
       var prevTs = session.clockTs;
@@ -1046,6 +1101,7 @@
     return !!lastState && n > 0 && S.cursor - n >= 0 && O.canStepBack(lastState, S.bars[S.cursor - n].time);
   }
   function stepBack() {
+    if (checkStale()) return;
     if (!canBack()) {
       toast(session.prop ? "Step back is off in a session with prop rules." : lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
@@ -1133,7 +1189,7 @@
   }
   function toggleAuto() {
     if (S.timer) return stopAuto();
-    if ($("next1").disabled) return;
+    if ($("next1").disabled || staleLocked) return;
     $("play").textContent = "Pause";
     S.timer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
   }
@@ -1301,8 +1357,8 @@
 
   /* A quoted CSV text cell. A value a spreadsheet would read as a formula gets a leading '. */
   function csvText(v) {
-    v = String(v);
-    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    v = v == null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
     return '"' + v.replace(/"/g, '""') + '"';
   }
 
@@ -1313,16 +1369,19 @@
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
       "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs", "tags", "notes"];
     var lines = [head.join(",")];
+    /* A missing or non-numeric value exports as an empty cell rather than throwing. */
+    function num(v, d) { return typeof v === "number" && isFinite(v) ? (d == null ? String(v) : v.toFixed(d)) : ""; }
+    function time(ts) { return typeof ts === "number" && isFinite(ts) ? iso(ts) : ""; }
     rows.forEach(function (t, i) {
-      var d = t.digits || 5;
+      var d = typeof t.digits === "number" && t.digits >= 0 && t.digits <= 10 ? t.digits : 5;
       var placed = t.placedTime != null ? t.placedTime : t.entryTime;
-      var tp = t.targets && t.targets.length ? t.targets[t.targets.length - 1].price : t.tp;
+      var tp = t.targets && t.targets.length && t.targets[t.targets.length - 1] ? t.targets[t.targets.length - 1].price : t.tp;
       lines.push([
-        i + 1, t.symbol, t.dir, t.type || "market", iso(placed), iso(t.fillTime || placed),
-        t.entry != null ? t.entry.toFixed(d) : "", t.sl.toFixed(d), tp != null ? tp.toFixed(d) : "",
-        iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk != null ? t.risk : "", (t.plannedRR || 0).toFixed(2),
-        t.lots != null ? t.lots : "", t.cash.toFixed(2), t.costs, (t.mfeR || 0).toFixed(2), (t.maeR || 0).toFixed(2), (t.legs || []).length,
-        csvText((t.tags || []).join(";")), csvText(t.notes || ""),
+        i + 1, csvText(t.symbol), csvText(t.dir), csvText(t.type || "market"), time(placed), time(t.fillTime || placed),
+        num(t.entry, d), num(t.sl, d), num(tp, d),
+        time(t.exitTime), csvText(t.reason), num(t.r, 4), num(t.risk), num(t.plannedRR || 0, 2),
+        num(t.lots), num(t.cash, 2), csvText(t.costs), num(t.mfeR || 0, 2), num(t.maeR || 0, 2), Array.isArray(t.legs) ? t.legs.length : 0,
+        csvText(Array.isArray(t.tags) ? t.tags.join(";") : ""), csvText(t.notes || ""),
       ].join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -1420,7 +1479,7 @@
     };
     $("startBal").onchange = function () {
       var v = Number(String(this.value).trim());
-      if (session.book.orders.length || !isFinite(v) || !(v > 0)) { this.value = session.startBalance; return; }
+      if (session.book.orders.length || propStarted() || !isFinite(v) || !(v > 0)) { this.value = session.startBalance; return; }
       session.startBalance = v;
       save();
       refresh();
@@ -1484,6 +1543,15 @@
     /* Another date (or a session never opened) starts over. Symbols no longer do: a
        ?sym= of the same session is charted alongside the others on the same clock. */
     var restart = !session.start || session.start !== from || (session.clockTs == null && session.cursor == null);
+    /* A started prop session keeps its date: a link to another one reopens it and says why. */
+    if (restart && propStarted() && session.start) {
+      var keep = D.instrument(session.symbol) ? session.symbol : symbol;
+      show(keep, session.start);
+      await openSession(session.start, keep, null, false);
+      ticket.drawChecklist();
+      toast(NO_PROP_RESTART);
+      return;
+    }
     /* A link or default that points at another date must not discard live orders
        saved in this session: reopen it and say why. */
     if (restart && session.start && session.book.orders.length && D.instrument(session.symbol)) {
@@ -1628,6 +1696,7 @@
   $("share").onclick = shareLink;
 
   $("reset").onclick = function () {
+    if (checkStale()) return;
     if (!session.journal.length) { toast("The journal is already empty."); return; }
     if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
     session.journal = [];
@@ -1698,7 +1767,7 @@
     return h;
   }
   function overlaySpec(d) {
-    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: d.lock, visible: d.visible };
+    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: !!d.lock, visible: d.visible !== false };
     if (d.styles) spec.styles = d.styles;
     if (d.extendData != null) spec.extendData = d.extendData;
     spec.mode = magnetMode();
@@ -1840,9 +1909,10 @@
   function renderTree() {
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
+      var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
       return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(DRAW_LABELS[d.name] || d.name) + " " + (i + 1) + "</span>" +
-        "<button data-act='visible' aria-pressed='" + (!d.visible) + "' aria-label='" + (d.visible ? "Hide" : "Show") + "' title='" + (d.visible ? "Hide" : "Show") + "'>" + (d.visible ? "◉" : "○") + "</button>" +
-        "<button data-act='lock' aria-pressed='" + d.lock + "' aria-label='" + (d.lock ? "Unlock" : "Lock") + "' title='" + (d.lock ? "Unlock" : "Lock") + "'>" + (d.lock ? "🔒" : "🔓") + "</button>" +
+        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
+        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
     }).join("");
     $("treeEmpty").hidden = list.length > 0;
@@ -1854,7 +1924,7 @@
     if (!d || !shownAt(d)) return;
     if (b.dataset.act === "remove") { doCmd({ op: "remove", before: d, after: null }); return; }
     var after = JSON.parse(JSON.stringify(d));
-    if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = !d.visible;
+    if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = d.visible === false;
     doCmd({ op: "modify", before: d, after: after });
   });
 

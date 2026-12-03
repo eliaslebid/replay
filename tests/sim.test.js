@@ -115,3 +115,22 @@ test("a variant the engine cancels is counted apart, never as open or in the tot
   assert.equal(same.cancelled, 0);
   near(same.simR, 1);
 });
+
+test("no look-ahead: a run never reads bars past the session's clock", async () => {
+  const row = rowFor(C.snapshot("off"));
+  assert.equal(Sim.reprice(row, BARS, { rr: 1 }).reason, "target");      // reached on slot 3
+  const capped = Sim.reprice(row, BARS, { rr: 1 }, at(2));                // the clock stands at slot 2
+  assert.equal(capped.status, "open");
+  assert.equal(Sim.reprice(row, BARS, { rr: 1 }, at(3)).reason, "target");
+  assert.equal(Sim.reprice(row, BARS, { rr: 1 }, null).reason, "target");   // null: no cap
+  assert.equal(Sim.reprice(row, BARS, {}, at(0)), null);                   // placed after the cap: nothing to re-run
+  const clocks = [];
+  const clockOf = (r) => { clocks.push(r.key); return r.key === "late" ? at(3) : at(2); };
+  const out = await Sim.run([row, Object.assign({}, row, { key: "late" })], () => Promise.resolve(BARS), { rr: 1 }, clockOf);
+  assert.deepEqual(out.rows.map((x) => x.status), ["open", "closed"]);
+  assert.equal(out.unresolved, 1);
+  assert.equal(out.n, 1);
+  assert.deepEqual(clocks, [row.key, "late"]);
+  const free = await Sim.run([row], () => Promise.resolve(BARS), { rr: 1 });   // no clockOf: as before
+  assert.equal(free.n, 1);
+});
