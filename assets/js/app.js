@@ -54,15 +54,23 @@
     rectBox: "Rectangle", verticalStraightLine: "Vertical line", textLabel: "Text", priceRange: "Price range",
     dateRange: "Date range", datePriceRange: "Date & price range" };
   var storage = (function () {
-    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
+    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
   })();
-  var session = St.load(storage);
-  if (!session.drawings) session.drawings = {};
+  var Se = window.ReplaySessions;
+  var wanted = new URLSearchParams(location.search).get("s");
+  var session = (wanted && St.load(storage, wanted)) || St.load(storage);
+  if (wanted && session.id === wanted) Se.setCurrent(storage, wanted);
+  $("sessLink").textContent = session.name;
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  function save() { St.save(storage, session); }
+  var saveFailed = false;
+  function save() {
+    if (St.save(storage, session) || saveFailed) return;
+    saveFailed = true;
+    toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
+  }
   function costsSnap() { return Co.snapshot(session.prefs.costs, session.prefs.custom); }
   function state() { return O.stateAt(session.book, S.bars, S.cursor); }
 
@@ -645,7 +653,8 @@
     S.cursor = Math.min(cursorAt != null && isFinite(cursorAt) ? cursorAt : 60, S.bars.length - 1);
 
     if (switching) {
-      session.book = O.create(); session.booked = {};
+      var seq = session.book.seq;
+      session.book = O.create(); session.book.seq = seq; session.booked = {};
     } else if (session.cursor != null && S.bars.length) {
       // Same session reopened: time is forward-only, so never rewind past an
       // order the book already placed or closed (a lower ?at= is ignored).

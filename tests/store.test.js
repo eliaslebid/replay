@@ -69,3 +69,61 @@ test("an older v2 session without drawings is backfilled on load", () => {
   s.setItem(St.INDEX, JSON.stringify({ current: "default", ids: ["default"] }));
   assert.deepEqual(St.load(s).drawings, {});
 });
+
+test("fresh carries the 0.6.0 fields", () => {
+  const s = St.fresh("EURUSD", "s1", "London");
+  assert.equal(s.id, "s1");
+  assert.equal(s.name, "London");
+  assert.deepEqual(s.symbols, ["EURUSD"]);
+  assert.equal(s.clockTs, null);
+  assert.equal(s.prop, null);
+  assert.equal(s.status, null);
+  assert.equal(s.strategyId, null);
+  assert.deepEqual(s.prefs.costsBySymbol, {});
+  assert.equal("cursor" in s, false);
+});
+
+test("a 0.5.0 session is backfilled, not reset", () => {
+  const old = { v: 2, id: "default", name: "Default", startBalance: 5000, symbol: "GBPUSD", tf: "15m",
+    start: "2025-03-03", cursor: 70, book: { orders: [{ id: 1, placedIdx: 62, actions: [] }], seq: 1 },
+    journal: [{ r: 1 }], booked: { 1: true }, prefs: { costs: "light" } };
+  const st = mem({ "smcreplay.sessions.v1": JSON.stringify({ current: "default", ids: ["default"] }),
+    "smcreplay.s.default": JSON.stringify(old) });
+  const s = St.load(st);
+  assert.equal(s.startBalance, 5000);
+  assert.deepEqual(s.symbols, ["GBPUSD"]);
+  assert.equal(s.cursor, 70);              // kept for the one-time conversion in app.js
+  assert.equal(s.clockTs, null);
+  assert.equal(s.book.orders[0].placedIdx, 62);
+  assert.deepEqual(s.drawings, {});
+  assert.deepEqual(s.prefs.costsBySymbol, {});
+  assert.equal(s.prefs.costs, "light");
+});
+
+test("load by id; an unknown id is null; save can keep the current session", () => {
+  const st = mem();
+  const a = St.load(st);                           // creates "default" and makes it current
+  const b = St.fresh("EURUSD", "s2", "Second");
+  assert.equal(St.save(st, b, true), true);
+  assert.equal(JSON.parse(st.getItem(St.INDEX)).current, a.id);
+  assert.deepEqual(JSON.parse(st.getItem(St.INDEX)).ids, ["default", "s2"]);
+  assert.equal(St.load(st, "s2").name, "Second");
+  assert.equal(St.load(st, "nope"), null);
+  St.save(st, b);
+  assert.equal(JSON.parse(st.getItem(St.INDEX)).current, "s2");
+});
+
+test("with no current session the first listed one is loaded, never overwritten", () => {
+  const st = mem();
+  const keep = St.fresh("EURUSD", "default", "Mine");
+  keep.startBalance = 777;
+  St.save(st, keep);
+  st.setItem(St.INDEX, JSON.stringify({ current: null, ids: ["default"] }));
+  assert.equal(St.load(st).startBalance, 777);
+});
+
+test("save reports a failed write", () => {
+  const st = mem();
+  st.setItem = () => { throw new Error("QuotaExceededError"); };
+  assert.equal(St.save(st, St.fresh()), false);
+});

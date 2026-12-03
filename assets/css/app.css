@@ -338,3 +338,53 @@ tbody tr:hover { background: var(--ink-3); }
 .keys h2 { font-family: var(--mono); font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 10px; }
 .keys td { padding: 3px 10px 3px 0; font-size: .8rem; vertical-align: top; }
 .keys kbd { font-family: var(--mono); font-size: .72rem; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
+
+/* --- session link in the app bar --------------------------------------------- */
+.appbar .sesslink {
+  font-family: var(--mono); font-size: .72rem; color: var(--text-2); text-decoration: none; white-space: nowrap;
+  max-width: 16ch; overflow: hidden; text-overflow: ellipsis;
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; background: var(--ink-3);
+}
+.appbar .sesslink:hover { color: var(--amber); border-color: var(--amber); }
+
+/* --- full-page layouts (sessions, analytics): they scroll like a document ----- */
+body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
+.pagebar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  max-width: 980px; margin: 0 auto; padding: 14px 16px;
+}
+.pagebar a { color: var(--text-2); text-decoration: none; font-size: .82rem; }
+.pagebar a:hover { color: var(--amber); }
+.pagebar nav { display: flex; gap: 16px; }
+.pagemain { max-width: 980px; margin: 0 auto; padding: 0 16px 48px; }
+.pagemain h1 { font-family: var(--serif); font-weight: 400; font-size: 2rem; margin: 6px 0 4px; }
+.pagemain .box { margin-top: 18px; }
+.sectionhead {
+  font-family: var(--mono); font-size: .64rem; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--text-3); margin: 26px 0 10px; font-weight: 400;
+}
+.symset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0 0; padding: 8px 10px; }
+.symset legend { font-size: .7rem; color: var(--text-3); padding: 0 4px; }
+.symlist { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.symopt { font-family: var(--mono); font-size: .78rem; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
+.symopt input, .chk input[type="checkbox"] { padding: 0; }
+.propfields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.sesslist { display: grid; gap: 10px; }
+.sess {
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px;
+  display: grid; gap: 6px;
+}
+.sess[aria-current="true"] { border-color: var(--amber); }
+.sesshead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.sname { font-family: var(--serif); font-size: 1.25rem; overflow-wrap: anywhere; }
+.smeta { margin: 0; font-family: var(--mono); font-size: .74rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sessact { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 4px; }
+.sessact button { padding: 4px 10px; font-size: .76rem; }
+.badge {
+  font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+  border-radius: 3px; padding: 2px 6px; border: 1px solid var(--line); color: var(--text-3);
+}
+.badge.failed { color: var(--down); border-color: var(--down); }
+.badge.passed { color: var(--up); border-color: var(--up); }
+@media (max-width: 560px) { .propfields { grid-template-columns: 1fr; } }

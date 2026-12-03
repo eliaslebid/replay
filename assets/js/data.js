@@ -13,7 +13,8 @@
   "use strict";
   var T = typeof module !== "undefined" && module.exports ? require("./transform.js") : root.ReplayTransform;
 
-  var BASE = "../data/"; // app lives at /app/, data at /data/
+  // The app lives at /app/, its sub-pages at /app/<name>/; those set REPLAY_ROOT to "../../".
+  var BASE = (typeof root.REPLAY_ROOT === "string" ? root.REPLAY_ROOT : "../") + "data/";
   var manifest = null;
   var chunks = new Map(); // "SYMBOL/YYYY-MM" -> bar array
   var inflight = new Map();

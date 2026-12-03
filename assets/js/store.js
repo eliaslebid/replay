@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Session persistence (localStorage). One session in phase 1; the index is
-   already a list so phase 3's named sessions need no second migration.
+   Session persistence (localStorage). The index holds many named
+   sessions (phase 3); `current` is the one the app opens.
    v1 keys (smcreplay.journal.v1 / smcreplay.session.v1) are migrated once
    and left in place as a read-only backup.
    ========================================================================== */
@@ -16,13 +16,14 @@
   function write(st, key, val) {
     try { st.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; }
   }
-  function fresh(symbol) {
+  function fresh(symbol, id, name) {
     return {
-      v: 2, id: "default", name: "Default", startBalance: 100000,
-      symbol: symbol || null, tf: "5m", start: null, cursor: null,
+      v: 2, id: id || "default", name: name || "Default", startBalance: 100000, createdAt: null,
+      symbols: symbol ? [symbol] : [], symbol: symbol || null, tf: "5m", start: null, clockTs: null,
       book: { orders: [], seq: 0 }, journal: [], booked: {},
       drawings: {},
-      prefs: { costs: "research", custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" },
+      prop: null, propState: null, status: null, statusReason: null, strategyId: null,
+      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" },
     };
   }
   function migrate(st) {
@@ -37,30 +38,40 @@
       return out;
     });
     var old = read(st, V1_SESSION);
-    if (old) { s.symbol = old.symbol; s.tf = old.tf || "5m"; s.cursor = old.cursor; s.start = old.start; }
+    if (old) { s.symbol = old.symbol; s.symbols = old.symbol ? [old.symbol] : []; s.tf = old.tf || "5m"; s.cursor = old.cursor; s.start = old.start; }
     return s;
   }
-  function load(st) {
+  /* Sessions written by an older release gain the fields added since; nothing is dropped. */
+  function backfill(s) {
+    var f = fresh();
+    Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
+    if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
+    if (!s.prefs.costsBySymbol) s.prefs.costsBySymbol = {};
+    return s;
+  }
+  function load(st, id) {
     var idx = read(st, INDEX);
-    if (idx && idx.current) {
-      var s = read(st, PREFIX + idx.current);
-      if (s && s.v === 2) { if (!s.drawings) s.drawings = {}; return s; }
+    var want = id || (idx && (idx.current || (idx.ids && idx.ids[0])));
+    if (want) {
+      var s = read(st, PREFIX + want);
+      if (s && s.v === 2) return backfill(s);
     }
+    if (id) return null;
     var hasV1 = read(st, V1_JOURNAL) != null || read(st, V1_SESSION) != null;
     var out = hasV1 ? migrate(st) : fresh();
     save(st, out);
     return out;
   }
-  function save(st, s) {
-    write(st, PREFIX + s.id, s);
-    var idx = read(st, INDEX) || { current: s.id, ids: [] };
-    if (!idx.ids || !idx.ids.length) idx.ids = [];
+  function save(st, s, keepCurrent) {
+    var ok = write(st, PREFIX + s.id, s);
+    var idx = read(st, INDEX) || { current: null, ids: [] };
+    if (!idx.ids) idx.ids = [];
     if (idx.ids.indexOf(s.id) === -1) idx.ids.push(s.id);
-    idx.current = s.id;
-    write(st, INDEX, idx);
+    if (!keepCurrent || !idx.current) idx.current = s.id;
+    return write(st, INDEX, idx) && ok;
   }
 
-  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, fresh: fresh };
+  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, fresh: fresh, backfill: backfill, read: read, write: write };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayStore = api;
 })(this);
