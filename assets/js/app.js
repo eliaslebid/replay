@@ -1201,32 +1201,45 @@
       model: t.model || null, session: t.session || null,
     };
   }
+  /* Rows whose Send is in flight. Kept here, not on the row, so save() never stores it. */
+  var sending = [];
   function syncNotionBtn(t) {
-    var b = $("tdNotion");
+    var b = $("tdNotion"), busy = !!t && sending.indexOf(t) !== -1;
     b.hidden = !(relay && t && !t.legacy);
-    b.disabled = !!(t && t.notion);
-    b.textContent = t && t.notion ? "Sent to Notion ✓" : "Send to Notion";
+    b.disabled = !!(t && t.notion) || busy;
+    b.textContent = t && t.notion ? "Sent to Notion ✓" : busy ? "Sending…" : "Send to Notion";
+  }
+  function notionWhy(r, j) {
+    if (j && j.reason) return j.reason;
+    if (j && j.detail) return typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    return "HTTP " + r.status;
   }
   $("tdNotion").onclick = function () {
     var i = shotFor, t = session.journal[i];
-    if (!t || t.notion || $("tdNotion").disabled) return;
-    $("tdNotion").disabled = true;
-    function fail(why) {
-      toast("Notion: " + why);
+    if (!t || t.notion || sending.indexOf(t) !== -1) return;
+    sending.push(t);
+    syncNotionBtn(t);
+    function done() {
+      sending.splice(sending.indexOf(t), 1);
       if (shotFor === i) syncNotionBtn(t);
     }
     fetch("/replay/notion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(notionRow(t)) })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (j && j.written) {
-          t.notion = j.url || true;
+      .then(function (r) {
+        return r.json().then(function (j) { return { r: r, j: j }; }, function () { return { r: r, j: null }; });
+      })
+      .then(function (x) {
+        if (x.r.ok && x.j && x.j.written) {
+          t.notion = x.j.url || true;
           save();
           toast("Sent to Notion.");
-          if (shotFor === i) syncNotionBtn(t);
         } else {
-          fail((j && j.reason) || "not written");
+          toast("Notion: " + notionWhy(x.r, x.j));
         }
-      }, function (err) { fail(String((err && err.message) || err)); });
+        done();
+      }, function (err) {
+        toast("Notion: " + String((err && err.message) || err));
+        done();
+      });
   };
   function openTrade(i) {
     var t = session.journal[i];

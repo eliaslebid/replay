@@ -58,3 +58,57 @@ test("a refusal is shown, and nothing is marked", async ({ page }) => {
   await expect(page.locator("#tdNotion")).toBeEnabled();
   expect(await R(page, () => window.__replay.session.journal[0].notion)).toBeUndefined();
 });
+
+test("a refusal with a detail body shows the detail", async ({ page }) => {
+  await page.route("**/replay/notion", (route) => route.fulfill({ status: 403, contentType: "application/json",
+    body: JSON.stringify({ detail: "The Notion relay only accepts requests from this machine." }) }));
+  await tradeAndOpen(page);
+  await R(page, () => window.__replay.setRelay(true));
+  await page.locator("#tradelog tr.jrow").first().click();
+  await page.click("#tdNotion");
+  await expect(page.locator("#toast")).toContainText("only accepts requests from this machine");
+  await expect(page.locator("#tdNotion")).toBeEnabled();
+});
+
+test("an error with no JSON body shows the HTTP status", async ({ page }) => {
+  await page.route("**/replay/notion", (route) => route.fulfill({ status: 502, contentType: "text/plain", body: "bad gateway" }));
+  await tradeAndOpen(page);
+  await R(page, () => window.__replay.setRelay(true));
+  await page.locator("#tradelog tr.jrow").first().click();
+  await page.click("#tdNotion");
+  await expect(page.locator("#toast")).toContainText("HTTP 502");
+});
+
+test("leaving a row while its send is in flight and coming back does not allow a second post", async ({ page }) => {
+  const bodies = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  await page.route("**/replay/notion", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    await gate;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ written: true, url: "https://notion.so/x" }) });
+  });
+  await tradeAndOpen(page);
+  await R(page, () => {   // a second closed trade, so Prev/Next have somewhere to go
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    return r.place({ dir: "short", type: "market", entry: p, sl: p + 0.001, targets: [{ price: p - 0.002, pct: 1 }], lots: 1, model: "OFC" });
+  });
+  await page.click("#next1");
+  await R(page, () => window.__replay.act(window.__replay.session.book.orders[1].id, "close", "all"));
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.session.journal.length)).toBe(2);
+  await R(page, () => window.__replay.setRelay(true));
+  await page.locator("#tradelog tr.jrow").first().click();
+  await page.click("#tdNotion");
+  await expect(page.locator("#tdNotion")).toBeDisabled();
+  await page.click("#tdNext");
+  await page.click("#tdPrev");
+  await expect(page.locator("#tdNotion")).toBeDisabled();
+  await expect(page.locator("#tdNotion")).toHaveText("Sending…");
+  await page.locator("#tdNotion").click({ force: true, trial: false }).catch(() => {});
+  release();
+  await expect(page.locator("#tdNotion")).toHaveText("Sent to Notion ✓");
+  expect(bodies.length).toBe(1);
+  const saved = await R(page, () => JSON.stringify(window.__replay.session.journal.map((r) => r.notion)));
+  expect(saved).toBe(JSON.stringify(["https://notion.so/x", null]));
+});
