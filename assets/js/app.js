@@ -67,7 +67,8 @@
   }
   var saveFailed = false;
   function save() {
-    if (St.save(storage, session) || saveFailed) return;
+    if (St.save(storage, session)) { saveFailed = false; return; }
+    if (saveFailed) return;
     saveFailed = true;
     toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
   }

@@ -133,3 +133,39 @@ test("compact drops empty drawing lists and stale booked flags", () => {
   assert.deepEqual(Object.keys(s.drawings), ["GBPUSD"]);
   assert.deepEqual(s.booked, { 3: true });
 });
+
+test("import rejects a structurally broken session and stores nothing", () => {
+  const good = St.fresh("EURUSD", "x1", "Good");
+  const broken = [{ journal: "x" }, { book: null }, { book: {} }, { symbols: 5 }, { prefs: null }, { drawings: [] }];
+  for (const patch of broken) {
+    const st = mem();
+    const text = JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, patch) });
+    assert.throws(() => Se.importJson(st, text), /session file/i, JSON.stringify(patch));
+    assert.equal(st._m.size, 0);
+  }
+});
+
+test("import still accepts an older export that lacks the newer fields", () => {
+  const st = mem();
+  const old = { v: 2, id: "old1", name: "Old", startBalance: 5000, symbol: "GBPUSD", tf: "5m", start: "2025-03-03",
+    cursor: 70, book: { orders: [], seq: 0 }, journal: [], booked: {}, prefs: { costs: "light" } };
+  const s = Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: old }));
+  assert.equal(s.id, "old1");
+  assert.deepEqual(s.symbols, ["GBPUSD"]);
+  assert.deepEqual(s.drawings, {});
+});
+
+test("list skips an unreadable stored session and still lists the good ones", () => {
+  const st = mem();
+  St.load(st);
+  const good = Se.create(st, OPTS);
+  const bad = Se.create(st, OPTS);
+  for (const patch of [{ journal: "x" }, { prefs: null }, { journal: null }]) {
+    st.setItem(St.PREFIX + bad.id, JSON.stringify(Object.assign({}, bad, patch)));
+    const ids = Se.list(st).map((r) => r.id);
+    assert.ok(ids.includes(good.id), JSON.stringify(patch));
+    assert.ok(!ids.includes(bad.id), JSON.stringify(patch));
+  }
+  Se.remove(st, bad.id);                 // and it can still be deleted
+  assert.equal(st.getItem(St.PREFIX + bad.id), null);
+});

@@ -166,7 +166,7 @@
     } else if (act === "delete") {
       var t = Se.get(storage, id);
       if (!t) return;
-      if (confirm("Delete “" + t.name + "” and its " + t.journal.length + " trades? This cannot be undone.")) {
+      if (confirm("Delete “" + t.name + "” and its " + t.journal.length + (t.journal.length === 1 ? " trade" : " trades") + "? This cannot be undone.")) {
         Se.remove(storage, id, true);
         render();
       }

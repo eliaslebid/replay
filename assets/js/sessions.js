@@ -32,13 +32,17 @@
   function list(st) {
     var idx = index(st);
     return idx.ids.map(function (id) {
-      var raw = st.getItem(St.PREFIX + id);
-      var s = get(st, id);
-      if (!s) return null;
-      var net = s.journal.reduce(function (a, r) { return r.legacy ? a : a + (r.cash || 0); }, 0);
-      return { id: s.id, name: s.name, startBalance: s.startBalance, symbols: s.symbols.slice(), start: s.start,
-        createdAt: s.createdAt, trades: s.journal.length, net: net, status: s.status, prop: s.prop,
-        strategyId: s.strategyId, current: idx.current === id, bytes: raw ? raw.length * 2 : 0 };
+      try {
+        var raw = st.getItem(St.PREFIX + id);
+        var s = get(st, id);
+        if (!s) return null;
+        var net = s.journal.reduce(function (a, r) { return r.legacy ? a : a + (r.cash || 0); }, 0);
+        return { id: s.id, name: s.name, startBalance: s.startBalance, symbols: s.symbols.slice(), start: s.start,
+          createdAt: s.createdAt, trades: s.journal.length, net: net, status: s.status, prop: s.prop,
+          strategyId: s.strategyId, current: idx.current === id, bytes: raw ? raw.length * 2 : 0 };
+      } catch (e) {
+        return null;    // an unreadable session must not take the whole list down
+      }
     }).filter(Boolean);
   }
 
@@ -86,11 +90,22 @@
     St.write(st, St.INDEX, idx);
   }
 
+  /* A field that is absent is filled by backfill (older exports); one that is present must have its shape. */
+  function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function wellFormed(s) {
+    if (s.journal !== undefined && !Array.isArray(s.journal)) return false;
+    if (s.symbols !== undefined && !Array.isArray(s.symbols)) return false;
+    if (s.book !== undefined && !(isObj(s.book) && Array.isArray(s.book.orders))) return false;
+    if (s.prefs !== undefined && !isObj(s.prefs)) return false;
+    if (s.drawings !== undefined && !isObj(s.drawings)) return false;
+    return true;
+  }
+
   function exportJson(s) { return JSON.stringify({ format: FORMAT, version: 1, session: s }); }
   function importJson(st, text) {
     var doc = null;
     try { doc = JSON.parse(text); } catch (e) { doc = null; }
-    if (!doc || doc.format !== FORMAT || !doc.session || doc.session.v !== 2) throw new Error("That is not a session file.");
+    if (!doc || doc.format !== FORMAT || !doc.session || doc.session.v !== 2 || !wellFormed(doc.session)) throw new Error("That is not a session file.");
     var s = St.backfill(clone(doc.session));
     if (!s.id || index(st).ids.indexOf(s.id) !== -1) {
       s.id = newId();
