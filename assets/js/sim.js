@@ -1,0 +1,67 @@
+/* ==========================================================================
+   "What if" simulators. A closed trade is re-priced from the order as it was
+   placed, on the same bars, by ReplayFill.resolve — never from summary
+   statistics. Manual edits made during the trade are not replayed.
+   ========================================================================== */
+(function (root) {
+  "use strict";
+  var node = typeof module !== "undefined" && module.exports;
+  var F = node ? require("./fill.js") : root.ReplayFill;
+  var C = node ? require("./costs.js") : root.ReplayCosts;
+  var O = node ? require("./orders.js") : root.ReplayOrders;
+
+  function orderFromRow(row) {
+    if (!row || row.legacy || !row.sim || row.sim.entry == null) return null;
+    return {
+      dir: row.dir, type: row.type || "market", entry: row.sim.entry, sl: row.sl,
+      targets: (row.targets || []).map(function (t) { return { price: t.price, pct: t.pct }; }),
+      lots: row.lots, pip: row.sim.pip, pipValue: row.sim.pipValue, be: row.sim.be || null,
+      costs: row.sim.costs, actions: [],
+    };
+  }
+  function apply(o, change) {
+    var side = o.dir === "long" ? 1 : -1, risk = Math.abs(o.entry - o.sl);
+    if (change && change.stopScale != null) o.sl = o.entry - side * risk * change.stopScale;
+    if (change && change.rr != null) o.targets = [{ price: o.entry + side * risk * change.rr, pct: 1 }];
+    return o;
+  }
+  function reprice(row, bars, change) {
+    var o = orderFromRow(row);
+    if (!o) return null;
+    apply(o, change);
+    o.placedIdx = O.idxAt(bars, row.placedTime);
+    if (o.placedIdx < 0 || bars[o.placedIdx].time !== row.placedTime) return null;
+    var r = F.resolve(o, bars, bars.length - 1, C.model(o.costs, o.pip));
+    return { status: r.status, r: r.r, cash: r.realizedCash, reason: r.reason,
+      exitTime: r.exitIdx >= 0 ? bars[r.exitIdx].time : null };
+  }
+  function months(row, extra) {
+    var a = new Date(row.placedTime * 1000), b = new Date(row.exitTime * 1000), out = [];
+    var end = b.getUTCFullYear() * 12 + b.getUTCMonth() + (extra || 0);
+    for (var k = a.getUTCFullYear() * 12 + a.getUTCMonth(); k <= end; k++) {
+      out.push(Math.floor(k / 12) + "-" + (k % 12 < 9 ? "0" : "") + (k % 12 + 1));
+    }
+    return out;
+  }
+  /* A further target can outlive the original exit, so an RR run loads two more months. */
+  function run(rows, loadBars, change) {
+    var out = { n: 0, skipped: 0, unresolved: 0, baseR: 0, simR: 0, rows: [] };
+    var extra = change && change.rr != null ? 2 : 0;
+    return rows.reduce(function (chain, row) {
+      return chain.then(function () {
+        if (!orderFromRow(row)) { out.skipped += 1; return null; }
+        return loadBars(row.symbol, months(row, extra)).then(function (bars) {
+          var res = reprice(row, bars, change);
+          if (!res) { out.skipped += 1; return; }
+          if (res.status !== "closed") { out.unresolved += 1; out.rows.push({ key: row.key, r0: row.r, r1: null, status: res.status }); return; }
+          out.n += 1; out.baseR += row.r; out.simR += res.r;
+          out.rows.push({ key: row.key, r0: row.r, r1: res.r, status: res.status });
+        });
+      });
+    }, Promise.resolve()).then(function () { return out; });
+  }
+
+  var api = { orderFromRow: orderFromRow, reprice: reprice, months: months, run: run };
+  if (node) module.exports = api;
+  else root.ReplaySim = api;
+})(this);

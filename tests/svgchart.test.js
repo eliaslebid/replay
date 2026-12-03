@@ -32,3 +32,11 @@ test("a flat series still renders finite coordinates", () => {
   const svg = G.line([{ values: [5, 5, 5] }], {});
   assert.equal(/NaN|Infinity/.test(svg), false);
 });
+
+test("band draws the 5-95 envelope and the median", () => {
+  const svg = G.band({ p5: [0, -1, -2], p50: [1, 2, 3], p95: [2, 4, 6] }, { label: "Monte Carlo" });
+  assert.equal(count(svg, /<polygon class="band"/g), 1);
+  assert.equal(count(svg, /<polyline class="ln"/g), 1);
+  assert.equal(svg.match(/<polygon class="band" points="([^"]+)"/)[1].split(" ").length, 6);
+  assert.ok(G.band(null, {}).indexOf("No data") > 0);
+});

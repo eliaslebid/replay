@@ -68,6 +68,33 @@
 
     <h2 class="sectionhead">Risk</h2>
     <section class="box"><h2>Drawdown</h2><div id="drawdown" class="readout"></div></section>
+    <section class="box" aria-labelledby="mcHead">
+      <h2 id="mcHead"><span>Monte Carlo</span>
+        <span class="inline"><label for="mcSeed">Seed</label><input id="mcSeed" type="number" min="1" step="1" value="1" /></span></h2>
+      <div id="mc"></div>
+      <p id="mcText" class="readout"></p>
+      <p class="hint">Each path draws the same number of trades, with replacement, from the trades above. The band is the 5th to 95th percentile of cumulative R; the line is the median. The same seed gives the same band.</p>
+    </section>
+
+    <h2 class="sectionhead">Simulators</h2>
+    <section class="box" aria-labelledby="simHead">
+      <h2 id="simHead">What if</h2>
+      <p id="simNote" class="hint">Each closed trade is re-priced on the bars with the same engine, from the order as it was placed. Manual edits made during the trade are not replayed. Results are in R against each variant's own risk.</p>
+      <div class="sim">
+        <label for="simStop">Stop distance</label>
+        <input id="simStop" type="range" min="50" max="100" step="5" value="75" />
+        <output id="simStopVal" for="simStop">75%</output>
+        <button id="simStopRun" class="btn-ghost" type="button">Re-price</button>
+      </div>
+      <p id="simStopOut" class="readout" aria-live="polite"></p>
+      <div class="sim">
+        <label for="simRR">Single target at</label>
+        <input id="simRR" type="range" min="1" max="5" step="0.5" value="2" />
+        <output id="simRRVal" for="simRR">2.0R</output>
+        <button id="simRRRun" class="btn-ghost" type="button">Re-price</button>
+      </div>
+      <p id="simRROut" class="readout" aria-live="polite"></p>
+    </section>
 
     <h2 class="sectionhead">Honesty</h2>
     <section class="box" aria-label="Sample size and caveats">
@@ -89,6 +116,7 @@
 <script src="../../assets/js/store.js"></script>
 <script src="../../assets/js/sessions.js"></script>
 <script src="../../assets/js/stats.js"></script>
+<script src="../../assets/js/sim.js"></script>
 <script src="../../assets/js/svgchart.js"></script>
 <script src="../../assets/js/analytics-page.js"></script>
 </body>

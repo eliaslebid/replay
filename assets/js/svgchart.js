@@ -81,7 +81,19 @@
     return out + "</svg>";
   }
 
-  var api = { line: line, bars: bars, histogram: histogram, esc: esc };
+  function band(mc, o) {
+    var g = box(o, 640, 180);
+    if (!mc || !mc.p50 || !mc.p50.length) return empty(g);
+    var rg = range(mc.p5.concat(mc.p95, [0])), n = mc.p50.length;
+    function x(i) { return g.l + (n > 1 ? i / (n - 1) : 0.5) * (g.w - g.l - g.r); }
+    function y(v) { return g.t + ((rg.hi - v) / (rg.hi - rg.lo)) * (g.h - g.t - g.b); }
+    function pt(v, i) { return n2(x(i)) + "," + n2(y(v)); }
+    var hull = mc.p95.map(pt).concat(mc.p5.map(pt).reverse());
+    return head(g) + yAxis(g, rg.lo, rg.hi, y) + '<polygon class="band" points="' + hull.join(" ") + '" />' +
+      '<polyline class="ln" points="' + mc.p50.map(pt).join(" ") + '" /></svg>';
+  }
+
+  var api = { line: line, bars: bars, histogram: histogram, band: band, esc: esc };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplaySvg = api;
 })(this);

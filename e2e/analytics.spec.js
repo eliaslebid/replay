@@ -32,6 +32,13 @@ test("filters change the counts and the honesty row tells the truth", async ({ p
   await expect(page.locator("#mixed")).toContainText("off, research");
   await expect(page.locator("#ambiguous")).toContainText("1 bar");
   await expect(page.locator("#minTrl")).toContainText("12 trades logged");
+  await expect(page.locator("#mc polygon.band")).toHaveCount(1);
+  await expect(page.locator("#mcText")).toContainText("1,000 reshuffles of these 12 trades");
+  const mcText = await page.locator("#mcText").textContent();
+  await page.locator("#mcSeed").fill("2");
+  await expect(page.locator("#mcText")).not.toHaveText(mcText);
+  await page.locator("#mcSeed").fill("1");
+  await expect(page.locator("#mcText")).toHaveText(mcText);        // the same seed gives the same band
 
   await page.selectOption("#fSymbol", "GBPUSD");
   await expect(page.locator("#count")).toHaveText("4 trades");
@@ -64,4 +71,25 @@ test("no trades shows the empty state, and the app links here", async ({ page })
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await page.click('a[href="analytics/"]');
   await expect(page).toHaveURL(/\/app\/analytics\/$/);
+});
+
+test("markup in a session name, symbol, tag or model is shown as text, never run", async ({ page }) => {
+  const evil = '"><img src=x onerror="window.__xss=1">';
+  await page.addInitScript((evil) => {
+    const row = { id: 1, key: "1@1741000000", symbol: evil, dir: "long", type: "market", placedTime: 1740990000, fillTime: 1740990000,
+      exitTime: 1741000000, entry: 1.05, sl: 1.049, targets: [], lots: 1, r: 1, cash: 100, reason: "target", legs: [], mfeR: 1, maeR: -0.2,
+      ambiguousBars: 0, costs: "research", tags: [evil], model: evil, session: null, digits: 5, actions: 0 };
+    const s = { v: 2, id: "evil", name: evil, startBalance: 10000, symbols: [evil], symbol: evil, tf: "5m", start: "2025-03-03",
+      clockTs: null, book: { orders: [], seq: 1 }, journal: [row], booked: {}, drawings: {},
+      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+    localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "evil", ids: ["evil"] }));
+    localStorage.setItem("smcreplay.s.evil", JSON.stringify(s));
+  }, evil);
+  await page.goto("/app/analytics/");
+  await expect(page.locator("#count")).toHaveText("1 trade");
+  await expect(page.locator("img")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+  for (const id of ["#fSession", "#fSymbol", "#fTag", "#fModel"]) {
+    await expect(page.locator(id + " option", { hasText: evil })).toHaveCount(1);
+  }
 });

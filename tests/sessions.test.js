@@ -86,7 +86,7 @@ test("remove refuses the current session unless forced", () => {
 test("export then import round-trips; a colliding id gets a new one", () => {
   const st = mem();
   const s = Se.create(st, OPTS);
-  s.journal = [{ r: 1, cash: 10, notes: "x" }];
+  s.journal = [{ r: 1, cash: 10, exitTime: 1741000000, notes: "x" }];
   s.drawings = { EURUSD: [{ id: "d1", name: "segment", points: [] }] };
   St.save(st, s, true);
   const text = Se.exportJson(Se.get(st, s.id));
@@ -143,6 +143,36 @@ test("import rejects a structurally broken session and stores nothing", () => {
     assert.throws(() => Se.importJson(st, text), /session file/i, JSON.stringify(patch));
     assert.equal(st._m.size, 0);
   }
+});
+
+test("import rejects a journal row whose numbers are not numbers", () => {
+  const good = St.fresh("EURUSD", "x2", "Good");
+  const row = { r: 1, cash: 100, exitTime: 1741000000, placedTime: 1740990000, fillTime: null, mfeR: 1.5, maeR: -0.4, tags: ["a"] };
+  const bad = [null, "row", [], Object.assign({}, row, { r: "3" }), Object.assign({}, row, { r: null }), Object.assign({}, row, { r: NaN }),
+    Object.assign({}, row, { exitTime: "2025-03-03" }), Object.assign({}, row, { exitTime: undefined }),
+    Object.assign({}, row, { cash: "100" }), Object.assign({}, row, { placedTime: "x" }), Object.assign({}, row, { fillTime: {} }),
+    Object.assign({}, row, { mfeR: "1" }), Object.assign({}, row, { maeR: true }), Object.assign({}, row, { tags: "sweep" })];
+  for (const b of bad) {
+    const st = mem();
+    const text = JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [row, b] }) });
+    assert.throws(() => Se.importJson(st, text), /session file/i, JSON.stringify(b));
+    assert.equal(st._m.size, 0);
+  }
+  const st = mem();                       // null optional numbers and absent tags are fine
+  const ok = Object.assign({}, row, { cash: null, fillTime: null, mfeR: null, maeR: null });
+  delete ok.tags;
+  assert.equal(Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [ok] }) })).journal.length, 1);
+});
+
+test("import accepts old-format and legacy journal rows", () => {
+  const st = mem();
+  const old = { v: 2, id: "old2", name: "Old", startBalance: 5000, symbol: "EURUSD", tf: "5m", start: "2025-03-03", cursor: 70,
+    book: { orders: [], seq: 2 }, booked: {}, prefs: { costs: "light" },
+    journal: [{ id: 1, symbol: "EURUSD", dir: "long", entryTime: 1740990000, exitTime: 1740993000, entry: 1.05, sl: 1.049, r: 2, cash: 200, reason: "target" },
+      { symbol: "EURUSD", dir: "short", r: -1, risk: 1, entryTime: 1, exitTime: 2, reason: "stop", cash: -10, costs: "research-v1", legacy: true }] };
+  const s = Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: old }));
+  assert.equal(s.journal.length, 2);
+  assert.equal(s.journal[1].legacy, true);
 });
 
 test("import still accepts an older export that lacks the newer fields", () => {

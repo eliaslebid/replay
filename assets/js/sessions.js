@@ -92,8 +92,16 @@
 
   /* A field that is absent is filled by backfill (older exports); one that is present must have its shape. */
   function isObj(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
+  function finite(v) { return typeof v === "number" && isFinite(v); }
+  /* Every row feeds the journal box and the analytics page, so its numbers must be numbers. */
+  var OPTIONAL_NUMBERS = ["cash", "placedTime", "fillTime", "mfeR", "maeR"];
+  function wellRow(t) {
+    if (!isObj(t) || !finite(t.r) || !finite(t.exitTime)) return false;
+    if (t.tags !== undefined && t.tags !== null && !Array.isArray(t.tags)) return false;
+    return OPTIONAL_NUMBERS.every(function (k) { return t[k] === undefined || t[k] === null || finite(t[k]); });
+  }
   function wellFormed(s) {
-    if (s.journal !== undefined && !Array.isArray(s.journal)) return false;
+    if (s.journal !== undefined && !(Array.isArray(s.journal) && s.journal.every(wellRow))) return false;
     if (s.symbols !== undefined && !Array.isArray(s.symbols)) return false;
     if (s.book !== undefined && !(isObj(s.book) && Array.isArray(s.book.orders))) return false;
     if (s.prefs !== undefined && !isObj(s.prefs)) return false;

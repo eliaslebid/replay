@@ -5,6 +5,9 @@ const path = require("node:path");
 const S = require("../assets/js/stats.js");
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "stats.json"), "utf8"));
 const ts = (iso) => Date.parse(iso) / 1000;
+// mulberry32 from seed 1 (0.6270739405881613 is its published first value), and the 1000-path final band of ROWS.
+const PINNED_RNG = [0.6270739405881613, 0.002735721180215478, 0.5274470399599522];
+const PINNED_FINAL = { p5: -0.9500000000000002, p50: 5.5, p95: 12.5 };
 const near = (a, b, eps) => assert.ok(Math.abs(a - b) < (eps || 1e-9), a + " vs " + b);
 
 // Ten trades on Monday 2025-03-03 (New York is UTC-5). r, cash, side, killzone tag, placed (UTC).
@@ -158,4 +161,35 @@ test("minTRL edge cases and the normal quantile", () => {
   near(S.normalPpf(0.5), 0, 1e-9);
   near(S.normalPpf(0.95), 1.6448536269514722, 1e-7);
   near(S.normalPpf(0.01), -2.3263478740408408, 1e-7);
+});
+
+test("Monte Carlo is deterministic per seed and ordered", () => {
+  const rs = ROWS.map((t) => t.r);
+  const a = S.monteCarlo(rs, 500, 42), b = S.monteCarlo(rs, 500, 42), c = S.monteCarlo(rs, 500, 43);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.equal(a.n, 500);
+  assert.equal(a.steps, 10);
+  assert.equal(a.p5.length, 10);
+  a.p5.forEach((v, k) => assert.ok(v <= a.p50[k] && a.p50[k] <= a.p95[k]));
+  assert.ok(a.final.p5 <= a.final.p50 && a.final.p50 <= a.final.p95);
+  assert.ok(a.probLoss >= 0 && a.probLoss <= 1);
+  assert.ok(a.maxDD.p50 <= a.maxDD.p95);
+  assert.equal(S.monteCarlo([], 100, 1), null);
+});
+
+test("Monte Carlo of a constant sequence has no spread", () => {
+  const mc = S.monteCarlo([1, 1, 1, 1], 200, 7);
+  assert.deepEqual(mc.p5, [1, 2, 3, 4]);
+  assert.deepEqual(mc.p95, [1, 2, 3, 4]);
+  assert.equal(mc.probLoss, 0);
+  assert.equal(mc.maxDD.p95, 0);
+});
+
+test("the generator is pinned", () => {
+  const next = S.rng(1);
+  const first = [next(), next(), next()];
+  first.forEach((v) => assert.ok(v >= 0 && v < 1));
+  assert.deepEqual(first, PINNED_RNG);
+  assert.deepEqual(S.monteCarlo(ROWS.map((t) => t.r), 1000, 1).final, PINNED_FINAL);
 });

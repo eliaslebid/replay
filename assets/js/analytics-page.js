@@ -6,6 +6,7 @@
 (function () {
   "use strict";
   var St = window.ReplayStore, Se = window.ReplaySessions, S = window.ReplayStats, G = window.ReplaySvg;
+  var Sim = window.ReplaySim, D = window.ReplayData;
   var $ = function (id) { return document.getElementById(id); };
   var storage = (function () {
     try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
@@ -16,7 +17,7 @@
   /* filter select id -> ReplayStats.keys name */
   var FILTERS = { fSession: "session", fSymbol: "symbol", fSide: "side", fModel: "model", fTag: "tag",
     fKillzone: "killzone", fWeekday: "weekday", fHour: "hour", fPreset: "preset" };
-  var sessions = [], rows = [], view = [], names = {};
+  var sessions = [], rows = [], view = [], names = {}, generation = 0;
 
   function esc(s) { return G.esc(s).replace(/'/g, "&#39;"); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
@@ -169,6 +170,60 @@
     $("drawdown").innerHTML = lines.join("<br />");
   }
 
+  /* --- Monte Carlo --------------------------------------------------------- */
+  function fmtR1(v) { return (v < 0 ? MINUS : "") + Math.abs(v).toFixed(1) + "R"; }
+  function renderMonteCarlo() {
+    var n = view.length;
+    if (n < 5) {
+      $("mc").innerHTML = G.band(null, { label: "Monte Carlo cumulative R", width: 900, height: 220 });
+      $("mcText").textContent = "At least 5 trades are needed.";
+      return;
+    }
+    var seed = parseInt($("mcSeed").value, 10);
+    if (!(seed >= 1)) seed = 1;
+    var ordered = view.slice().sort(function (a, b) { return a.exitTime - b.exitTime; });
+    var mc = S.monteCarlo(ordered.map(function (t) { return t.r; }), 1000, seed);
+    $("mc").innerHTML = G.band(mc, { label: "Monte Carlo cumulative R, 5th to 95th percentile and median", width: 900, height: 220 });
+    $("mcText").textContent = mc.n.toLocaleString("en-US") + " reshuffles of these " + n + " trades: 5% end below " + fmtR1(mc.final.p5) +
+      ", half above " + fmtR1(mc.final.p50) + ", 5% above " + fmtR1(mc.final.p95) + ". " + Math.round(mc.probLoss * 100) +
+      "% of paths end at a loss. Median worst drawdown " + mc.maxDD.p50.toFixed(1) + "R.";
+  }
+
+  /* --- simulators ----------------------------------------------------------- */
+  var initPromise = null;
+  function loadBars(symbol, months) {
+    initPromise = initPromise || D.init();
+    return initPromise.then(function () {
+      var inst = D.instrument(symbol), have = inst ? inst.months : [];
+      return Promise.all(months.filter(function (m) { return have.indexOf(m) !== -1; }).map(function (m) { return D.loadChunk(symbol, m); }));
+    }).then(function (parts) { return [].concat.apply([], parts); });
+  }
+  function signed(v) { return (v < 0 ? MINUS : "+") + Math.abs(v).toFixed(2) + "R"; }
+  function simText(out, how) {
+    if (!out.n) return "No trades could be re-priced.";
+    return "Re-priced " + plural(out.n, "trade", "trades") + " with " + how + ": " + signed(out.simR) + " instead of " + signed(out.baseR) +
+      " (" + signed(out.simR - out.baseR) + "). " + out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the data.";
+  }
+  /* A filter change clears both outputs and orphans any run still in flight. */
+  function clearSim() {
+    generation += 1;
+    ["simStopOut", "simRROut"].forEach(function (id) { $(id).textContent = ""; });
+  }
+  function wireSim(prefix, change, how) {
+    var input = $(prefix), run = $(prefix + "Run"), outEl = $(prefix + "Out");
+    input.addEventListener("input", function () { $(prefix + "Val").textContent = prefix === "simStop" ? input.value + "%" : Number(input.value).toFixed(1) + "R"; outEl.textContent = ""; });
+    run.addEventListener("click", function () {
+      var token = generation, v = Number(input.value), label = run.textContent;
+      run.disabled = true;
+      run.textContent = "re-pricing…";
+      Sim.run(view, loadBars, change(v)).then(function (out) {
+        if (token === generation) outEl.textContent = simText(out, how(v));
+      }, function () {
+        if (token === generation) outEl.textContent = "The bars could not be loaded.";
+      }).then(function () { run.disabled = false; run.textContent = label; });
+    });
+  }
+
   function renderHonesty(s) {
     var m = s.n < 3 ? NaN : S.minTRL(view.map(function (t) { return t.r; }));
     var text;
@@ -189,6 +244,7 @@
   function render() {
     var f = current();
     view = S.filter(rows, f);
+    clearSim();
     $("count").textContent = plural(view.length, "trade", "trades");
     var none = view.length === 0;
     $("noTrades").hidden = !none;
@@ -212,6 +268,7 @@
     renderCalendar();
     renderExcursion();
     renderDrawdown(S.equity(view, base), s, base);
+    renderMonteCarlo();
     renderHonesty(s);
   }
 
@@ -222,6 +279,9 @@
     rows = S.collect(sessions);
     fillFilters();
     Object.keys(FILTERS).forEach(function (id) { $(id).addEventListener("change", render); });
+    $("mcSeed").addEventListener("input", function () { if (view.length) renderMonteCarlo(); });
+    wireSim("simStop", function (v) { return { stopScale: v / 100 }; }, function (v) { return "the stop at " + v + "% of its distance"; });
+    wireSim("simRR", function (v) { return { rr: v }; }, function (v) { return "a single target at " + v.toFixed(1) + "R"; });
     $("fReset").addEventListener("click", function () {
       Object.keys(FILTERS).forEach(function (id) { $(id).value = ""; });
       render();
