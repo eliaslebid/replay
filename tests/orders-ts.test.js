@@ -132,3 +132,10 @@ test("migrate turns 0.5.0 bar indices into times, once", () => {
   O.migrate(far, A);
   assert.equal(far.orders[0].placedTs, at(5));   // clamped to the last bar that exists
 });
+
+test("lagging: the last loaded bar is older than the clock; a market break is not", () => {
+  assert.equal(O.lagging(B, O.idxAt(B, at(3)), at(3)), false);        // B's gap: its next bar is loaded
+  const short = B.slice(0, 2);                                          // B loaded only up to slot 1
+  assert.equal(O.lagging(short, O.idxAt(short, at(3)), at(3)), true);
+  assert.equal(O.lagging(short, O.idxAt(short, at(1)), at(1)), false); // caught up with the clock
+});

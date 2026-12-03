@@ -56,7 +56,7 @@ test("positions on two symbols share one clock; switching the chart keeps the bo
 });
 
 test("Space cycles the watchlist, P plays, and a reload restores symbols and clock", async ({ page }) => {
-  await openFresh(page);
+  const errors = await openFresh(page);
   await page.selectOption("#symbol", "GBPUSD");
   await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
   await page.locator("#chart").click({ position: { x: 300, y: 200 } });
@@ -77,10 +77,11 @@ test("Space cycles the watchlist, P plays, and a reload restores symbols and clo
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(saved.clock);
   expect(await R(page, () => window.__replay.state().open.length)).toBe(saved.n);
   expect(await R(page, () => Object.keys(window.__replay.SER()).sort())).toEqual(["EURUSD", "GBPUSD"]);
+  expect(errors).toEqual([]);
 });
 
 test("a symbol with orders cannot be removed; an idle one can", async ({ page }) => {
-  await openFresh(page);
+  const errors = await openFresh(page);
   await place(page, "long");
   await page.selectOption("#symbol", "GBPUSD");
   await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
@@ -90,6 +91,71 @@ test("a symbol with orders cannot be removed; an idle one can", async ({ page })
   await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("USDJPY");
   await page.locator('#watch li[data-sym="GBPUSD"] [data-act=rm]').click();
   await expect(page.locator("#watch li")).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+async function seed050(page, symbols, ix) {
+  await page.evaluate(([syms, ix]) => {
+    localStorage.clear();
+    const s = { v: 2, id: "default", name: "Default", startBalance: 100000, symbol: "EURUSD", tf: "5m", start: "2025-03-03",
+      cursor: ix.cursor, book: { orders: [{ id: 1, dir: "long", type: "market", entry: 1.04, sl: 1.0, targets: [], lots: 1,
+        symbol: "EURUSD", pip: 0.0001, pipValue: 10, digits: 5, placedIdx: ix.placed, actions: [{ idx: ix.act, kind: "sl", value: 1.01 }] }], seq: 1 },
+      journal: [], booked: {}, drawings: {}, prefs: { costs: "research", custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+    if (syms) s.symbols = syms;
+    localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "default", ids: ["default"] }));
+    localStorage.setItem("smcreplay.s.default", JSON.stringify(s));
+  }, [symbols, ix]);
+}
+
+/* GBPUSD shares EURUSD's bar times; XAUUSD does not after its 22:00 UTC daily break,
+   so there the indices sit past it and a conversion on the charted series would shift them. */
+for (const [other, ix] of [["GBPUSD", { placed: 62, act: 65, cursor: 70 }], ["XAUUSD", { placed: 280, act: 285, cursor: 290 }]]) {
+test("a 0.5.0 session opened with ?sym=" + other + " is converted against its own symbol's bars", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(URL0);
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await seed050(page, [], ix);   // even with an empty symbol list, the saved symbol's series is loaded
+  await page.goto("/app/?sym=" + other + "&from=2025-03-03");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  const got = await R(page, (ix) => {
+    const r = window.__replay, o = r.session.book.orders[0], E = r.SER().EURUSD.bars;
+    return { charted: r.S.inst.symbol, placed: o.placedTs, tPlaced: E[ix.placed].time, act: o.actions[0], tAct: E[ix.act].time,
+      clock: r.session.clockTs, tClock: E[ix.cursor].time, syms: r.session.symbols.slice().sort(), open: r.state().open.length };
+  }, ix);
+  expect(got.charted).toBe(other);
+  expect(got.placed).toBe(got.tPlaced);
+  expect(got.act).toEqual({ ts: got.tAct, kind: "sl", value: 1.01 });
+  expect(got.clock).toBe(got.tClock);
+  expect(got.syms).toEqual(["EURUSD", other]);
+  expect(got.open).toBe(1);
+  expect(errors).toEqual([]);
+});
+}
+
+test("an action on a symbol whose bars lag the clock is refused until they load", async ({ page }) => {
+  const errors = await openFresh(page);
+  await page.selectOption("#symbol", "GBPUSD");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
+  await place(page, "long");
+  await page.selectOption("#symbol", "EURUSD");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("EURUSD");
+  // Simulate GBPUSD's background extension still in flight: its loaded bars stop before the clock.
+  const id = await R(page, () => {
+    const r = window.__replay, g = r.SER().GBPUSD.bars, k = g.findIndex((b) => b.time > r.session.clockTs);
+    window.__tail = g.splice(k - 1);          // keep bars up to two before the clock
+    r.D.loadChunk = () => new Promise(() => {});
+    return r.session.book.orders[0].id;
+  });
+  await R(page, (i) => window.__replay.act(i, "close", "all"), id);
+  await expect(page.locator("#toast")).toContainText("Still loading GBPUSD bars");
+  expect(await R(page, () => window.__replay.session.book.orders[0].actions.length)).toBe(0);
+  // Once the bars are in, the same close goes through at the clock.
+  await R(page, () => { const g = window.__replay.SER().GBPUSD.bars; window.__tail.forEach((b) => g.push(b)); });
+  await R(page, (i) => window.__replay.act(i, "close", "all"), id);
+  const a = await R(page, () => window.__replay.session.book.orders[0].actions[0]);
+  expect(a.ts).toBe(await R(page, () => window.__replay.session.clockTs));
+  expect(errors).toEqual([]);
 });
 
 test("a session saved by 0.5.0 is converted from bar indices to times", async ({ page }) => {

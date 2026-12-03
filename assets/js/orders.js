@@ -185,7 +185,14 @@
     return n;
   }
 
-  var api = { create: create, add: add, act: act, get: get, idxAt: idxAt, stateAt: stateAt, resolveOrder: resolveOrder,
+  /* True when `cursor` is the last loaded bar of `bars` and that bar is older than the
+     clock: the series has not caught up yet (a later bar would already be loaded in a
+     market break), so an action stamped now would use a stale bar. */
+  function lagging(bars, cursor, clockTs) {
+    return cursor === bars.length - 1 && bars[cursor].time < clockTs;
+  }
+
+  var api = { lagging: lagging, create: create, add: add, act: act, get: get, idxAt: idxAt, stateAt: stateAt, resolveOrder: resolveOrder,
     canStepBack: canStepBack, nextEventTs: nextEventTs, journalRow: journalRow, checkAction: checkAction, migrate: migrate };
   if (node) module.exports = api;
   else root.ReplayOrders = api;

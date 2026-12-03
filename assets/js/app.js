@@ -444,6 +444,7 @@
     var st = state(), row = null;
     st.open.concat(st.pending).forEach(function (x) { if (x.order.id === id) row = x; });
     if (!row) return;
+    if (lagging(row)) return;
     var b = row.bars[row.cursor];   // the order's own symbol at the clock
     if (kind === "close") {
       if (value === "half") value = F.round2(row.res.remainingLots / 2) || "all";
@@ -454,6 +455,17 @@
     }
     O.act(session.book, id, b.time, kind, value);
     refresh();
+  }
+  /* A row whose series has not loaded up to the clock yet (the other symbols are extended
+     in the background) would stamp a stale bar: refuse, and load the missing months.
+     A symbol in a market break (its next bar already loaded) stays actionable. */
+  function lagging(row) {
+    var sym = row.order.symbol, last = row.bars[row.bars.length - 1];
+    if (!O.lagging(row.bars, row.cursor, session.clockTs)) return false;
+    if (!D.nextMonth(sym, iso(last.time).slice(0, 7))) return false;
+    toast("Still loading " + sym + " bars — try again in a moment.");
+    if (SER[sym]) safeExtend(SER[sym], session.clockTs).then(function () { refresh(); });
+    return true;
   }
   /* A refused edit: say why and snap any dragged line back to its level. */
   function reject(msg) {
@@ -619,6 +631,15 @@
     }
     return false;
   }
+  /* extendSeries for the awaits that must not reject: a failed month is reported and
+     the session carries on with the bars it has. */
+  function safeExtend(ser, ts) {
+    return extendSeries(ser, ts).catch(function (err) {
+      if (S.inst) $("veil").hidden = true;
+      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err));
+      return false;
+    });
+  }
   function extendOthers(ts) {
     return Promise.all(Object.keys(SER).map(function (k) {
       return extendSeries(SER[k], ts).catch(function () { return false; });
@@ -663,6 +684,9 @@
 
     var syms = (session.symbols || []).slice();
     if (syms.indexOf(chartSym) === -1) syms.push(chartSym);
+    // A 0.4.0/0.5.0 session's indices belong to its saved symbol: that series must be loaded.
+    var legacySym = !restart && session.clockTs == null && session.symbol && D.instrument(session.symbol) ? session.symbol : null;
+    if (legacySym && syms.indexOf(legacySym) === -1) syms.push(legacySym);
     var until = restart ? null : session.clockTs;
     var results = await Promise.all(syms.map(function (sym) {
       return loadSeries(sym, dateStr, until).then(function (ser) { return { ser: ser }; },
@@ -709,26 +733,28 @@
       var want = given ? at : 60;
       // A share link's at= can sit past the initial window: load the months it needs first.
       while (want > S.bars.length - 1) {
-        if (!(await extendSeries(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
+        if (!(await safeExtend(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
         if (my !== epoch) return false;
       }
       session.clockTs = S.bars[Math.min(want, S.bars.length - 1)].time;
       await extendOthers(session.clockTs);
     } else {
       if (session.clockTs == null) {
-        // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into
-        // this symbol's series. Load the months they reach, then convert them once.
+        // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the
+        // series of the symbol it was saved on (session.symbol, not necessarily the one
+        // charted now). Load the months they reach, then convert them once.
+        var legacy = SER[legacySym] || SER[chartSym], lb = legacy.bars;
         var need = session.cursor || 0;
         session.book.orders.forEach(function (o) {
           if (o.placedIdx != null) need = Math.max(need, o.placedIdx);
           (o.actions || []).forEach(function (a) { if (a.idx != null) need = Math.max(need, a.idx); });
         });
-        while (need > S.bars.length - 1) {
-          if (!(await extendSeries(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
+        while (need > lb.length - 1) {
+          if (!(await safeExtend(legacy, lb[lb.length - 1].time))) break;
           if (my !== epoch) return false;
         }
-        O.migrate(session.book, S.bars);
-        session.clockTs = S.bars[Math.min(session.cursor != null ? session.cursor : 60, S.bars.length - 1)].time;
+        O.migrate(session.book, lb);
+        session.clockTs = lb[Math.min(session.cursor != null ? session.cursor : 60, lb.length - 1)].time;
         delete session.cursor;
         await extendOthers(session.clockTs);
       }
@@ -736,7 +762,7 @@
         // Time is forward-only: never rewind past an order the book already placed or
         // closed (a lower ?at= is ignored), and not at all while one is live.
         while (at > S.bars.length - 1) {
-          if (!(await extendSeries(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
+          if (!(await safeExtend(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
           if (my !== epoch) return false;
         }
         var target = S.bars[Math.min(at, S.bars.length - 1)].time;
@@ -785,6 +811,7 @@
       var bad = validSymbol(sym, S.start);
       if (bad) { toast(bad); restoreInputs(); return; }
       var my = epoch;
+      stopAuto();   // the clock must not run on while the new symbol loads
       $("veil").hidden = false;
       $("veil").textContent = "loading " + sym + "…";
       var ser;
@@ -1000,7 +1027,7 @@
       if (r.exitIdx >= 0) {
         var exitTs = ser.bars[r.exitIdx].time;
         if (exitTs <= session.clockTs) return;
-        await extendSeries(SER[S.inst.symbol], exitTs);
+        await safeExtend(SER[S.inst.symbol], exitTs);
         if (S.bars !== bars || my !== epoch) return;
         var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, exitTs, id);
         if (ev > 0 && ev < exitTs) {
@@ -1010,7 +1037,7 @@
         }
         return advanceTo(O.idxAt(S.bars, exitTs - 1) + 1, id);
       }
-      var more = await extendSeries(ser, ser.bars[ser.bars.length - 1].time);
+      var more = await safeExtend(ser, ser.bars[ser.bars.length - 1].time);
       if (S.bars !== bars || my !== epoch) return;
       if (!more) break;
     }
