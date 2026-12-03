@@ -71,7 +71,8 @@
           <li>Pick an <strong>instrument</strong> in the header and it is charted at once, without
               restarting anything. To start at another date, set the <strong>start date</strong> and
               press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
-              to be dropped somewhere arbitrary in the nearly seven years of history.</li>
+              to be dropped somewhere arbitrary in the nearly seven years of history. A session with
+              <a href="#prop">prop rules</a> keeps its date once it has taken its first step.</li>
           <li>You start sixty bars into the session, with roughly two months of prior price action
               available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
@@ -381,14 +382,17 @@
         trade with placed, fill and exit timestamps in UTC, the order type, prices, the exit reason,
         the R multiple and the cash result, size, costs, MFE/MAE, the number of exit legs, and the
         <code>tags</code> and <code>notes</code> you wrote on the entry, ready for a spreadsheet or a
-        notebook. Tags and notes are text you typed, so a value that starts with <code>=</code>,
-        <code>+</code>, <code>-</code> or <code>@</code>, which a spreadsheet would run as a formula,
-        is written with a leading apostrophe. Trades are booked automatically when they close.</p>
+        notebook. Every text column is quoted, and a value that starts with <code>=</code>,
+        <code>+</code>, <code>-</code>, <code>@</code>, a tab or a carriage return, which a spreadsheet
+        might run as a formula, is written with a leading apostrophe. A number a row does not have, such
+        as the cash result of a trade from before 0.4.0, is an empty cell. Trades are booked
+        automatically when they close.</p>
         <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date and
         bar index — so you can send someone the exact bar you are looking at. Links carry chart
         position only. They never contain your trades. Opening a link never moves a session's clock
-        back past one of its orders, or at all while an order is open, and in a session with
-        <a href="#prop">prop rules</a> never moves it back.</p>
+        back past one of its orders, or at all while an order is open. In a session with
+        <a href="#prop">prop rules</a> a link never moves the clock at all, and once the session has
+        started a link to another date reopens it where it was.</p>
         
         <h2 id="sessions">Sessions</h2>
         <p>Your work is kept in named <strong>sessions</strong>. A session holds its name, its
@@ -412,10 +416,15 @@
         prop state and preferences. It does <strong>not</strong> hold chart snapshots, which live in a
         separate browser store, and it does not hold the checklist's rules, only which checklist the
         session used. On another machine the checklist does not appear until you write it again, and
-        the ticks recorded on each trade stay in the file. Import checks the file's structure and every
-        journal row before it stores anything; a file that fails is refused with “That is not a
-        session file.” and nothing is written. An imported session whose id is already here is stored
+        the ticks recorded on each trade stay in the file. Import checks the file's structure, every
+        order, drawing and journal row, and any prop limits before it stores anything; a file that
+        fails is refused with “That is not a session file.” and nothing is written. An imported session whose id is already here is stored
         as a new session with “(imported)” added to its name.</p>
+        <p><strong>Several tabs.</strong> If the open session is renamed, given another checklist or
+        deleted on the Sessions page in another tab (or in this tab before you came back to the
+        workspace), the workspace stops writing it: it shows “This session was changed or deleted in
+        another tab. Reload to continue.”, stops automatic playback and switches off stepping and
+        ordering until you reload, so it never undoes that change or brings a deleted session back.</p>
         <p><strong>Storage.</strong> The Sessions page shows how much browser storage the app's own
         keys use and warns above 4&nbsp;MB, counted as two bytes per character. A browser limits what
         a site may keep, and the limit varies. If a save fails the app says so. Nothing is shrunk or
@@ -446,12 +455,16 @@
               <code>P</code>. Switching symbol stops automatic playback.</li>
           <li><strong>Load and Random</strong> start the replay over at a new date for
               <strong>every</strong> symbol. They drop the order book (closed trades stay in the
-              journal) and are refused while any order is open or pending. A symbol with no data for
+              journal) and are refused while any order is open or pending, and in a
+              <a href="#prop">prop session</a> once it has taken its first step. A symbol with no data for
               that date is dropped from the session with a message; if it is the one on the chart the
               load is refused.</li>
           <li><strong>Bars still loading.</strong> The other symbols are loaded in the background as the
               clock advances. An action on an order whose symbol has not yet caught up is refused with
-              a message, and the missing months are fetched.</li>
+              a message, and the missing months are fetched. In a session with
+              <a href="#prop">prop rules</a> the clock does not step either while a symbol with an open
+              or pending order is behind it, so the floors are checked on every bar of every
+              position.</li>
           <li><strong>Costs.</strong> The Account box shows the preset of the symbol on the chart, and
               changing it sets that symbol's preset for new orders. The preset chosen when the session
               was created applies to the others. Each order keeps the preset it was priced under, so
@@ -493,8 +506,12 @@
               <strong>ends rule checking</strong>: a pass ends the challenge, so later losses are not
               tested against the floors and the daily floor shown stops updating. You can keep
               trading.</li>
-          <li><strong>No rewinding.</strong> Step back is off in a session with prop rules, a share
-              link never moves its clock back, and the starting balance is locked once it has started.</li>
+          <li><strong>No rewinding or restarting.</strong> Step back is off in a session with prop
+              rules, and a share link's bar is ignored: the clock only moves by stepping, which checks
+              every bar. Once the session has taken its first step it <strong>cannot be
+              restarted</strong>: Load, Random and a link to another date are refused with “A prop
+              session cannot be restarted — create a new session for another date.”, and the starting
+              balance is locked. Before the first step you can still pick its date.</li>
         </ul>
         <p>The rules are a port of the research backtester's FTMO guard, checked against it with
         fixtures: the hard floors and the target, without the guard's soft breaker or its position
@@ -597,9 +614,13 @@
           <li><strong>Manual edits are not replayed.</strong> Stops and targets you dragged, partial and
               manual closes and the BE button are ignored, so a trade you managed by hand is compared
               against its unmanaged self.</li>
+          <li><strong>No look-ahead.</strong> The re-run never goes past the session's clock: a trade
+              is re-priced only on bars its session has already revealed, so a session still in progress
+              cannot show whether a further target is reached later. A session saved by 0.5.0 and not
+              opened since stops at its last logged exit.</li>
           <li><strong>Not every trade counts.</strong> The result line states how many were skipped (no
               order data, such as trades from before this feature, or a placement bar that is not in
-              the loaded bars), how many were still open at the end
+              the loaded bars), how many were still open at the session's clock or at the end
               of the bars loaded for the re-run (the months from placement to the original exit, plus
               two for the target simulator), which is reported rather than guessed, and how many <strong>never filled with
               these levels</strong>: a resting order the engine cancelled, or that never reached its
