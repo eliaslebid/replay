@@ -37,7 +37,7 @@
   <div class="bar-group right">
     <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
     <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
-    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order">◀</button>
+    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
     <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
     <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
     <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
@@ -185,7 +185,7 @@
         <div class="field"><label for="cStop">Stop slip</label><input id="cStop" inputmode="decimal" /></div>
         <div class="field"><label for="cComm">$/lot/side</label><input id="cComm" inputmode="decimal" /></div>
       </div>
-      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists.</p>
+      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists, and not once a prop session has started.</p>
     </section>
 
     <section class="box">
@@ -223,7 +223,7 @@
   <h2>Keyboard shortcuts</h2>
   <table>
     <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat)</td></tr>
+    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat; off with prop rules)</td></tr>
     <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
     <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
     <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>

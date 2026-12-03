@@ -38,6 +38,31 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.6.0 — 4 December 2026</h2>
+        <p>Sessions, several symbols on one clock, prop rules, and an analytics page that re-runs the fill engine.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Named sessions</strong> with their own balance, instruments, orders, journal, drawings and cost preset, on a new Sessions page: create, open, rename, duplicate, export, import and delete. Export and import, as a JSON file, is the only way to move a session. Snapshots are not in the file. The page shows the storage used and warns above 4&nbsp;MB. Earlier work is in a session called Default.</li>
+          <li><strong>Several symbols per session</strong> on one clock, with a watchlist. Each order is resolved on its own symbol's bars, and the cost preset can differ per symbol. An action on a symbol whose bars are still loading is refused with a message.</li>
+          <li><strong>Prop-firm rules</strong> for a session: a daily loss floor that resets at 00:00 Prague, a static max-loss floor and a profit target, tested on the worst price inside each bar. A failed session cannot place orders but can still close them; passing shows a banner only. Step back is off in such a session, and a share link never moves its clock back.</li>
+          <li><strong>An Analytics page</strong> over every journal in the browser: filters, equity as two separate charts (account balance in $ and cumulative R), breakdowns by killzone, weekday, hour, side, model and tag, months, an FX-day calendar, MFE and MAE, drawdown, a Monte Carlo band and a minimum-track-record-length estimate.</li>
+          <li><strong>What-if simulators</strong> that re-price closed trades with a tighter stop or a single target, by the same fill engine on the same bars. A re-priced order that never fills with the new levels is counted separately, as &ldquo;never filled with these levels&rdquo;, and kept out of the totals.</li>
+          <li><strong>Strategies and a ticket checklist.</strong> Rules marked required must be ticked before an order is placed, or the placement is confirmed with Place anyway; quick Buy and Sell refuse. The ticks are kept on each trade and reviewed rule by rule on the Analytics page.</li>
+          <li><strong>Journal entries</strong>: notes (up to 4,000 characters), tags and an automatic chart snapshot, kept in this browser. CSV gains <code>tags</code> and <code>notes</code>; text starting with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> is written with a leading apostrophe.</li>
+          <li>A <strong>Send to Notion</strong> button on a journal entry, only when the research API serves the app on this machine at <code>/replay/</code>. It never appears on the public site.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong><code>Space</code> now switches symbol</strong> (<code>⇧</code> + <code>Space</code> goes back). Automatic playback is <code>P</code>.</li>
+          <li><strong>Choosing another symbol no longer restarts the session.</strong> The clock, the orders and the other symbols stay as they were. Load and Random restart every symbol at the new date, and are still refused while orders are live.</li>
+          <li>Orders and the clock are stored as times, not bar numbers. A session saved by 0.4.0 or 0.5.0 is converted once, on the symbol it was saved on, when it is opened. If the bars it needs fail to load, the open is abandoned and the stored session is left untouched.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li><strong>One Enter on the focused Place order button placed two orders.</strong> Enter on a focused button or link now only activates that control, and no longer also fires the Place hotkey.</li>
+          <li>The loading screen stayed up over the chart after a failed load, blocking drawing, undo and the other controls until the next successful load.</li>
+        </ul>
+        
         <h2>0.5.0 — 3 December 2026</h2>
         <p>A fuller charting workspace: drawings that persist, more tools and timeframes, and data up to the previous day.</p>
         <h3>Changed</h3>

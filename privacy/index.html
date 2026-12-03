@@ -38,7 +38,7 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
-        <p class="fine">Last updated 1 December 2026.</p>
+        <p class="fine">Last updated 4 December 2026.</p>
         
         <p>The short version: this site does not collect anything about you, because it has no
         server to collect it with.</p>
@@ -54,21 +54,25 @@
         </ul>
         
         <h2>What is stored on your device</h2>
-        <p>The replay workspace uses your browser's <strong>local storage</strong> — not cookies —
-        for your practice session and a short list of preferences:</p>
+        <p>The replay workspace uses your browser's <strong>local storage</strong> and
+        <strong>IndexedDB</strong> — not cookies — for your practice sessions and a short list of
+        preferences:</p>
         <table>
           <thead><tr><th>Key</th><th>Contents</th></tr></thead>
           <tbody>
             <tr><td><code>smcreplay.sessions.v1</code></td><td>The index of your saved sessions</td></tr>
-            <tr><td><code>smcreplay.s.&lt;id&gt;</code></td><td>The session record: your orders and logged practice trades, the instrument, timeframe, date and bar you were last on, your drawings, and your chart preferences</td></tr>
+            <tr><td><code>smcreplay.s.&lt;id&gt;</code></td><td>The session record: your orders and logged practice trades with any notes and tags you wrote, the instruments, timeframe, date and clock you were last on, your drawings, any prop-firm limits, and your chart preferences</td></tr>
+            <tr><td><code>smcreplay.strategies.v1</code></td><td>Your checklists: names and rules</td></tr>
             <tr><td><code>smcreplay.favtools</code></td><td>Your favourite drawing tools</td></tr>
+            <tr><td>IndexedDB <code>smcreplay-shots</code></td><td>Chart snapshots of your closed trades, one picture each</td></tr>
             <tr><td><code>smcreplay.journal.v1</code>, <code>smcreplay.session.v1</code></td><td>Records from older versions, read once and kept as a backup</td></tr>
           </tbody>
         </table>
         <p>This data never leaves your machine. It is not transmitted anywhere, because there is
-        nowhere for it to be transmitted to. You can delete it at any time with the
-        <strong>Reset</strong> button in the journal panel, or by clearing site data in your
-        browser.</p>
+        nowhere for it to be transmitted to. You can delete a session, with its snapshots, on the
+        Sessions page, clear a journal and its snapshots with the <strong>Reset</strong> button in the
+        journal panel, or clear site data in your browser. An exported session file is a download you
+        keep; nothing uploads it.</p>
         
         <h2>Hosting</h2>
         <p>The site is served as static files by GitHub Pages. Like any web host, GitHub processes

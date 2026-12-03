@@ -47,6 +47,11 @@ Release checklist: before pushing, run `npm test` and `npx playwright test` here
 research repo (docs and changelog), then after the deploy open `/app/` and confirm every
 script loads with no console errors.
 
+Size of the repo as of 0.6.0 (4 December 2026, `phase3` branch, measured before the
+release commit): `du -sh .git` is **48M** (1,720 loose objects, not yet packed) and
+`du -sh data` is **67M** (65.5 MiB of file contents in 499 files; the six-instrument,
+3,076,604-bar set with volume). Measure both again after the first deploy.
+
 ## 3. Before you reply to TradingView
 
 The rejection said the site was "not developed enough" and asked for something
