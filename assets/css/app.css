@@ -102,9 +102,12 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 /* --- layout --------------------------------------------------------------- */
 .appmain {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  /* The row must be allowed to shrink below its content, or the rail's height pushes
+     the quick bar and the bottom of the side panel under the window. */
+  grid-template-rows: minmax(0, 1fr);
   height: calc(100vh - var(--bar-h)); height: calc(100dvh - var(--bar-h));
 }
-.chartwrap { position: relative; border-right: 1px solid var(--line); min-width: 0; }
+.chartwrap { position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0; }
 #chart { position: absolute; inset: 0 0 0 var(--rail-w); }
 
 .rail {
