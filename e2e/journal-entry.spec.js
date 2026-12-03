@@ -84,7 +84,7 @@ test("notes with markup stay text; Enter on a focused row opens it without placi
   await expect(page.locator("#tradeDlg")).toBeVisible();
   expect(await R(page, () => window.__replay.session.book.orders.length)).toBe(orders);
   await page.fill("#tdNotes", evil + ', and a "quote"\nsecond line');
-  await page.fill("#tdTags", 'x;y, say "hi", ' + "<b>t</b>");
+  await page.fill("#tdTags", 'x;y, say "hi", ' + "<b>t</b>, @at");
   await page.locator("#tdTags").blur();
   await page.click("#tdClose");
   await expect(page.locator("#tradelog img")).toHaveCount(0);
@@ -102,7 +102,7 @@ test("notes with markup stay text; Enter on a focused row opens it without placi
   await expect(page.locator("#tdShot")).toBeHidden();
   await page.click("#tdClose");
   expect(csv.split("\n")[0]).toMatch(/,tags,notes$/);
-  expect(csv).toContain('"x;y;say ""hi"";<b>t</b>"');
+  expect(csv).toContain('"x;y;say ""hi"";<b>t</b>;@at"');
   expect(csv).toContain('"""><img src=x onerror=""window.__xss=1"">, and a ""quote""\nsecond line"');
   expect(errors).toEqual([]);
 });
@@ -136,4 +136,22 @@ test("deleting a session removes its snapshots", async ({ page }) => {
   await page.locator("article.sess[data-id='" + id + "'] [data-act=delete]").click();
   await expect(page.locator("article.sess[data-id='" + id + "']")).toHaveCount(0);
   await expect.poll(() => R(page, (s) => ReplayShots.count(s), id)).toBe(0);
+});
+
+test("formula-looking notes and tags are written to the CSV with a leading quote; Esc in the tags field keeps the edit", async ({ page }) => {
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=60");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await oneTrade(page);
+  await page.locator("#tradelog tr.jrow").first().click();
+  await expect(page.locator("#tdNotes")).toHaveAttribute("maxlength", "4000");
+  await page.fill("#tdNotes", "=1+1");
+  await page.locator("#tdTags").fill("-up, ok");
+  await page.keyboard.press("Escape");   // closes the dialog without a change event
+  await expect(page.locator("#tradeDlg")).toBeHidden();
+  expect(await R(page, () => window.__replay.session.journal[0].tags)).toEqual(["-up", "ok"]);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
+  const csv = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(csv).toContain(`,"'-up;ok","'=1+1"`);
 });

@@ -210,3 +210,26 @@ test("byRule compares ticked against unticked for one strategy", () => {
   near(out[1].unticked.expectancyR, 0);
   assert.deepEqual(S.byRule([], strat)[0].ticked, { n: 0, winRate: 0, expectancyR: 0 });
 });
+
+test("grouping and the preset list treat user text as plain names, never as object members", () => {
+  const names = ["constructor", "toString", "__proto__", "hasOwnProperty"];
+  const row = (extra) => Object.assign({ r: 1, cash: 100, exitTime: ts("2025-03-03T09:00:00Z"), symbol: "EURUSD", dir: "long", costs: "research" }, extra);
+  for (const name of names) {
+    const rows = [row({ tags: [name], model: name, symbol: name }), row({ tags: [name, "x"], model: name, symbol: name }), row({ tags: [], model: null })];
+    for (const [fn, want] of [[S.keys.tag, 2], [S.keys.model, 2], [S.keys.symbol, 2]]) {
+      const g = S.byKey(rows, fn).filter((x) => x.key === name);
+      assert.equal(g.length, 1, name);
+      assert.equal(g[0].n, want, name);
+    }
+    const s = S.summary([row({ costs: name }), row({ costs: "research" })]);
+    assert.deepEqual(s.presets, [name, "research"].sort(), name);
+    assert.equal(s.mixedPresets, true);
+  }
+});
+
+test("collect does not let an imported row's own __proto__ replace the copy's prototype", () => {
+  const imported = JSON.parse('{"r": 1, "exitTime": 5, "__proto__": {"r": 99, "injected": true}}');
+  const out = S.collect([{ id: "a", name: "A", journal: [imported] }])[0];
+  assert.equal(out.r, 1);
+  assert.equal(out.injected, undefined);
+});

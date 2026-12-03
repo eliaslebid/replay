@@ -53,7 +53,7 @@
     sessions.forEach(function (s) {
       (s.journal || []).forEach(function (t, i) {
         var c = {};
-        Object.keys(t).forEach(function (k) { c[k] = t[k]; });
+        Object.keys(t).forEach(function (k) { if (k !== "__proto__") c[k] = t[k]; });   // an imported row must not swap the copy's prototype
         c.sessionId = s.id; c.sessionName = s.name; c.index = i;
         out.push(c);
       });
@@ -68,7 +68,7 @@
     if (!n) return null;
     var s = { n: n, wins: 0, losses: 0, breakevens: 0, totalR: 0, netCash: 0, maxR: -Infinity, minR: Infinity,
       maxWinStreak: 0, maxLossStreak: 0, maxDDR: 0, ambiguous: 0 };
-    var gw = 0, gl = 0, winR = 0, lossR = 0, cashN = 0, ws = 0, ls = 0, dur = 0, durN = 0, peak = 0, presets = {};
+    var gw = 0, gl = 0, winR = 0, lossR = 0, cashN = 0, ws = 0, ls = 0, dur = 0, durN = 0, peak = 0, presets = Object.create(null);
     rows.forEach(function (t) {
       var r = t.r;
       s.totalR += r;
@@ -101,7 +101,7 @@
   }
 
   function byKey(rows, keyFn, opts) {
-    var groups = {}, order = [];
+    var groups = Object.create(null), order = [];   // keys are user text: "constructor" and "__proto__" are ordinary names
     rows.forEach(function (t) {
       var k = keyFn(t);
       (Array.isArray(k) ? k : [k]).forEach(function (one) {

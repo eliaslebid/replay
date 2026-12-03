@@ -180,7 +180,7 @@
   /* Drop what can be rebuilt or is empty. Never touches orders, journal rows or drawings in use. */
   function compact(s) {
     Object.keys(s.drawings || {}).forEach(function (k) { if (!s.drawings[k] || !s.drawings[k].length) delete s.drawings[k]; });
-    var live = {};
+    var live = Object.create(null);
     s.book.orders.forEach(function (o) { live[o.id] = true; });
     Object.keys(s.booked || {}).forEach(function (k) { if (!live[k]) delete s.booked[k]; });
     return s;

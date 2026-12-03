@@ -75,12 +75,14 @@ test("no trades shows the empty state, and the app links here", async ({ page })
 });
 
 test("markup in a session name, symbol, tag or model is shown as text, never run", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
   const evil = '"><img src=x onerror="window.__xss=1">';
   await page.addInitScript((evil) => {
     const row = { id: 1, key: "1@1741000000", symbol: evil, dir: "long", type: "market", placedTime: 1740990000, fillTime: 1740990000,
       exitTime: 1741000000, entry: 1.05, sl: 1.049, targets: [], lots: 1, r: 1, cash: 100, reason: "target", legs: [], mfeR: 1, maeR: -0.2,
       ambiguousBars: 0, costs: "research", tags: [evil], model: evil, session: null, digits: 5, actions: 0 };
-    const proto = Object.assign({}, row, { id: 2, key: "2@1741003600", exitTime: 1741003600, r: -1, cash: -100, tags: ["constructor"] });
+    const proto = Object.assign({}, row, { id: 2, key: "2@1741003600", exitTime: 1741003600, r: -1, cash: -100, tags: ["constructor"], model: "toString" });
     const s = { v: 2, id: "evil", name: evil, startBalance: 10000, symbols: [evil], symbol: evil, tf: "5m", start: "2025-03-03",
       clockTs: null, book: { orders: [], seq: 1 }, journal: [row, proto], booked: {}, drawings: {},
       prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
@@ -98,4 +100,10 @@ test("markup in a session name, symbol, tag or model is shown as text, never run
   await expect(page.locator('#fTag option[value="constructor"]')).toHaveCount(1);
   await page.selectOption("#fTag", "constructor");
   await expect(page.locator("#count")).toHaveText("1 trade");
+  // render() ran to its end: the by-tag block lists the name, and the last section has its text.
+  await expect(page.locator("#byTag")).toContainText("constructor");
+  await expect(page.locator("#minTrl")).not.toHaveText("");
+  await page.selectOption("#fTag", "");
+  await expect(page.locator("#byModel")).toContainText("toString");
+  expect(errors).toEqual([]);
 });

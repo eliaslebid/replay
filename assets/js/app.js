@@ -75,9 +75,9 @@
   /* Every session symbol's bars: { inst, context, bars }. `bars` runs from the session
      start and is append-only, so the indices orders.js derives stay valid. S.inst,
      S.context and S.bars alias the charted symbol's entry. */
-  var SER = {};
+  var SER = Object.create(null);
   var epoch = 0;     // bumped whenever the session's series are replaced; stale awaits bail on it
-  function barsMap() { var m = {}; Object.keys(SER).forEach(function (k) { m[k] = SER[k].bars; }); return m; }
+  function barsMap() { var m = Object.create(null); Object.keys(SER).forEach(function (k) { m[k] = SER[k].bars; }); return m; }
   var PR = window.ReplayProp;
   function state() { return O.stateAt(session.book, barsMap(), session.clockTs); }
   /* The cost preset new orders on the charted symbol snapshot. */
@@ -495,10 +495,10 @@
       session.booked[x.order.id] = true;
       var row = O.journalRow(x.order, x.res, x.bars);
       session.journal.push(row);
-      snapshot(row);
       if (x.order.symbol === S.inst.symbol) {
         mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
       }
+      snapshot(row);   // after the exit label is drawn, so the picture carries it
       stopAuto();
     });
   }
@@ -931,7 +931,7 @@
   /* The rows are rebuilt only when the symbols, the charted one or the order counts
      change; each bar only rewrites the prices, so a click never lands on a replaced row. */
   function renderWatch() {
-    var count = {};
+    var count = Object.create(null);
     if (lastState) {
       lastState.open.forEach(function (x) { var c = count[x.order.symbol] = count[x.order.symbol] || { o: 0, p: 0 }; c.o += 1; });
       lastState.pending.forEach(function (x) { var c = count[x.order.symbol] = count[x.order.symbol] || { o: 0, p: 0 }; c.p += 1; });
@@ -1218,20 +1218,30 @@
     var cell = $("tradelog").querySelector("tr[data-i='" + shotFor + "'] td");
     if (cell) cell.textContent = (shotFor + 1) + (t.notes ? " ✎" : "");
   });
-  $("tdTags").addEventListener("change", function () {
+  /* Commit the tags field to the row on screen. Runs on change and again on close, so Esc
+     in the field keeps what was typed. */
+  function commitTags() {
     var t = session.journal[shotFor];
     if (!t) return;
-    t.tags = this.value.split(",").map(function (x) { return x.trim().slice(0, 24); })
+    var tags = $("tdTags").value.split(",").map(function (x) { return x.trim().slice(0, 24); })
       .filter(function (x, k, all) { return x && all.indexOf(x) === k; }).slice(0, 12);
-    this.value = t.tags.join(", ");
+    $("tdTags").value = tags.join(", ");
+    if (JSON.stringify(tags) === JSON.stringify(t.tags || [])) return;
+    t.tags = tags;
     save();
     renderJournal();
-  });
+  }
+  $("tdTags").addEventListener("change", commitTags);
   $("tdPrev").onclick = function () { openTrade(shotFor - 1); };
   $("tdNext").onclick = function () { openTrade(shotFor + 1); };
-  $("tradeDlg").addEventListener("close", function () { shotFor = -1; revokeShot(); });
+  $("tradeDlg").addEventListener("close", function () { commitTags(); shotFor = -1; revokeShot(); });
 
-  function csvText(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+  /* A quoted CSV text cell. A value a spreadsheet would read as a formula gets a leading '. */
+  function csvText(v) {
+    v = String(v);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
+  }
 
   function exportCsv() {
     var rows = session.journal;
