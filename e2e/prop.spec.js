@@ -101,3 +101,13 @@ test("step back is off in a prop session even when flat after a closed trade", a
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
   await expect(page.locator("#toast")).toContainText("Step back is off in a session with prop rules.");
 });
+
+test("a link's ?at= never rewinds a resumed prop session", async ({ page }) => {
+  await propSession(page, 5);
+  await page.click("#next10");
+  const clock = await R(page, () => window.__replay.session.clockTs);
+  expect(await R(page, () => window.__replay.state().open.length)).toBe(0);   // flat: only the prop floor can hold it
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=10");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
+});

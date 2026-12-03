@@ -829,6 +829,8 @@
         var target = S.bars[Math.min(at, S.bars.length - 1)].time;
         var now = state();
         var floor = now.open.length || now.pending.length ? Math.max(now.floorTs, session.clockTs) : now.floorTs;
+        // The prop guard cannot follow a rewind, so with prop rules the saved clock is a floor even when flat.
+        if (session.prop) floor = Math.max(floor, session.clockTs);
         session.clockTs = Math.max(target, floor);
         await extendOthers(session.clockTs);
       }
@@ -1122,33 +1124,6 @@
   }
 
   /* --- journal ---------------------------------------------------------------- */
-  function statsFor(rows) {
-    var rs = rows.map(function (t) { return t.r; });
-    var n = rs.length;
-    if (!n) return null;
-    var wins = rs.filter(function (r) { return r > 0; });
-    var losses = rs.filter(function (r) { return r <= 0; });
-    var total = rs.reduce(function (a, b) { return a + b; }, 0);
-    var grossWin = wins.reduce(function (a, b) { return a + b; }, 0);
-    var grossLoss = Math.abs(losses.reduce(function (a, b) { return a + b; }, 0));
-    var peak = 0, equity = 0, dd = 0;
-    for (var i = 0; i < n; i++) {
-      equity += rs[i];
-      if (equity > peak) peak = equity;
-      if (peak - equity > dd) dd = peak - equity;
-    }
-    return {
-      n: n,
-      winRate: (wins.length / n) * 100,
-      total: total,
-      expectancy: total / n,
-      avgWin: wins.length ? grossWin / wins.length : 0,
-      avgLoss: losses.length ? grossLoss / losses.length : 0,
-      profitFactor: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0),
-      maxDD: dd,
-    };
-  }
-
   function statCell(label, value, cls) {
     return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</dd></div>";
   }
@@ -1164,23 +1139,19 @@
         "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
         "</td><td>" + esc(t.reason) + "</td></tr>";
     }).join("");
-    var presets = {};
-    session.journal.forEach(function (r) { presets[r.legacy ? "research-v1" : (r.costs || "research")] = true; });
-    $("mixedWarn").hidden = Object.keys(presets).length <= 1;
+    var s = window.ReplayStats.summary(session.journal, { beThreshold: 0 });
+    $("mixedWarn").hidden = !(s && s.mixedPresets);
     $("logempty").hidden = session.journal.length > 0;
-
-    var s = statsFor(session.journal);
     if (!s) { $("stats").innerHTML = ""; return; }
-    var net = session.journal.filter(function (r) { return !r.legacy; })
-      .reduce(function (a, r) { return a + (r.cash || 0); }, 0);
+    var net = s.netCash;
     var pf = s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2);
     $("stats").innerHTML =
       statCell("Trades", s.n) +
       statCell("Win rate", s.winRate.toFixed(0) + "%") +
-      statCell("Total R", (s.total >= 0 ? "+" : "") + s.total.toFixed(1), s.total >= 0 ? "pos" : "neg") +
-      statCell("Expectancy", (s.expectancy >= 0 ? "+" : "") + s.expectancy.toFixed(2) + "R", s.expectancy >= 0 ? "pos" : "neg") +
+      statCell("Total R", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1), s.totalR >= 0 ? "pos" : "neg") +
+      statCell("Expectancy", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
       statCell("Profit factor", pf) +
-      statCell("Max DD", "−" + s.maxDD.toFixed(1) + "R") +
+      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R") +
       statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
   }
 

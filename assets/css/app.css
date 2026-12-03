@@ -403,3 +403,38 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .badge.failed { color: var(--down); border-color: var(--down); }
 .badge.passed { color: var(--up); border-color: var(--up); }
 @media (max-width: 560px) { .propfields { grid-template-columns: 1fr; } }
+
+/* --- analytics page --------------------------------------------------------- */
+.pagemain [hidden] { display: none; }
+.pagemain .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pagemain .box > h2 { justify-content: space-between; }
+.pagemain .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.pagemain .cols .box { margin-top: 14px; min-width: 0; overflow-x: auto; }
+.pagemain .statgrid { grid-template-columns: repeat(4, 1fr); }
+.pagemain figure { margin: 0 0 14px; }
+.pagemain figure:last-child { margin-bottom: 0; }
+.pagemain figcaption { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 0 0 4px; }
+.pagemain .box table { margin-top: 8px; }
+.svgc { width: 100%; height: auto; display: block; }
+.svgc .ln { fill: none; stroke: var(--amber); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.svgc .bar { fill: var(--text-3); }
+.svgc .bar.pos { fill: var(--up); }
+.svgc .bar.neg { fill: var(--down); }
+.svgc .ax, .svgc .none { font-family: var(--mono); font-size: 10px; fill: var(--text-3); }
+.svgc .zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.day {
+  display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--ink-2); font-family: var(--mono); font-size: .68rem; color: var(--text-3);
+}
+.day b { font-weight: 400; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.day.pos { border-color: var(--up); }
+.day.neg { border-color: var(--down); }
+.day.pos b { color: var(--up); }
+.day.neg b { color: var(--down); }
+#noTrades { margin-top: 18px; }
+@media (max-width: 760px) {
+  .pagemain .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pagemain .cols { grid-template-columns: minmax(0, 1fr); }
+  .pagemain .statgrid { grid-template-columns: repeat(2, 1fr); }
+}

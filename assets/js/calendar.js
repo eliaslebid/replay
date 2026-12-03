@@ -50,7 +50,7 @@
     return key;
   }
 
-  var api = { etMinutes: etMinutes, fxDayKey: fxDayKey, nextJump: nextJump, pragueDayKey: pragueDayKey };
+  var api = { etMinutes: etMinutes, etParts: parts, fxDayKey: fxDayKey, nextJump: nextJump, pragueDayKey: pragueDayKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayCalendar = api;
 })(this);
