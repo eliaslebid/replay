@@ -35,6 +35,7 @@ test("filters change the counts and the honesty row tells the truth", async ({ p
   await expect(page.locator("#mc polygon.band")).toHaveCount(1);
   await expect(page.locator("#mcText")).toContainText("1,000 reshuffles of these 12 trades");
   const mcText = await page.locator("#mcText").textContent();
+  expect(mcText).toMatch(/half above [+−]\d/);                       // R values are signed like the rest of the page
   await page.locator("#mcSeed").fill("2");
   await expect(page.locator("#mcText")).not.toHaveText(mcText);
   await page.locator("#mcSeed").fill("1");

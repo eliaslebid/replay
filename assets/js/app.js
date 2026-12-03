@@ -1336,6 +1336,7 @@
     if (restart && session.start && session.book.orders.length && D.instrument(session.symbol)) {
       show(session.symbol, session.start);
       await openSession(session.start, session.symbol, null, false);
+      ticket.drawChecklist();
       var live = state();
       if (live.open.length || live.pending.length) {
         toast("You have open orders in " + session.symbol + " " + session.start +
@@ -1345,6 +1346,7 @@
     }
     show(symbol, from);
     await openSession(from, symbol, at, restart);
+    ticket.drawChecklist();
   }
 
   function defaultDate(inst) {
@@ -1363,6 +1365,7 @@
     },
     place: place,
     drawDraft: drawDraft,
+    strategy: function () { return session.strategyId ? Se.strategy(storage, session.strategyId) : null; },
   });
   /* One balance for the header and for risk-of-current sizing. */
   function balanceOf(st) { return window.ReplayAccount.balance(session.startBalance, session.journal, st ? st.open : []); }

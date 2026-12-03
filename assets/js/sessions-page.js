@@ -11,6 +11,7 @@
   })();
   var manifest = null;
   var renaming = null;
+  var editing = null;       // {id, rules} while a saved strategy is loaded into the form
 
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -83,7 +84,8 @@
       if (!(target >= 0)) return { error: "The profit target must be 0 or more." };
       prop = { dailyLossPct: daily / 100, maxLossPct: max / 100, targetPct: target / 100 };
     }
-    return { opts: { name: name, startBalance: balance, symbols: symbols, start: date, costs: $("newCosts").value, prop: prop } };
+    return { opts: { name: name, startBalance: balance, symbols: symbols, start: date, costs: $("newCosts").value, prop: prop,
+      strategyId: $("newStrategy").value || null } };
   }
   function create() {
     var r = readForm();
@@ -102,11 +104,15 @@
     meta.push(r.trades + (r.trades === 1 ? " trade" : " trades"));
     meta.push('<span class="' + (r.net < 0 ? "neg" : r.net > 0 ? "pos" : "") + '">' + money(r.net) + "</span>");
     meta.push("from " + plain(r.startBalance));
+    var strategyOpts = '<option value="">No checklist</option>' + Se.strategies(storage).map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === r.strategyId ? " selected" : "") + ">" + esc(x.name) + "</option>";
+    }).join("");
     var badge = r.status ? ' <span class="badge ' + esc(r.status) + '">' + esc(r.status) + "</span>" : "";
     var cur = r.current ? ' <span class="tag lo">current</span>' : "";
     return '<article class="sess" data-id="' + esc(r.id) + '"' + (r.current ? ' aria-current="true"' : "") + ">" +
       '<div class="sesshead"><span class="sname">' + esc(r.name) + "</span>" + cur + badge + "</div>" +
       '<p class="smeta">' + meta.join(" · ") + "</p>" +
+      '<label class="sstrat">Checklist <select data-act="strategy" aria-label="Checklist for ' + esc(r.name) + '">' + strategyOpts + "</select></label>" +
       '<div class="sessact">' +
       '<button data-act="open" class="btn-amber">Open</button>' +
       '<button data-act="rename" class="btn-ghost">Rename</button>' +
@@ -121,6 +127,69 @@
     var q = Se.quota(storage);
     $("quota").textContent = (q / (1024 * 1024)).toFixed(1) + " MB of browser storage used";
     $("quotaWarn").hidden = !Se.overQuota(storage);
+  }
+
+  /* --- strategies ------------------------------------------------------------ */
+  function renderStrategies() {
+    var list = Se.strategies(storage);
+    $("stratList").innerHTML = list.length ? list.map(function (s) {
+      return '<article class="strat" data-id="' + esc(s.id) + '"><div class="sesshead"><span class="stname">' + esc(s.name) + "</span></div>" +
+        "<ul>" + s.rules.map(function (r) {
+          return "<li>" + esc(r.text) + (r.required ? ' <span class="req">required</span>' : "") + "</li>";
+        }).join("") + "</ul>" +
+        '<div class="sessact"><button data-act="edit" class="btn-ghost" type="button">Edit</button>' +
+        '<button data-act="delete" class="btn-ghost" type="button">Delete</button></div></article>';
+    }).join("") : '<p class="empty">No strategies yet. Add one below.</p>';
+    var pick = $("newStrategy"), keep = pick.value;
+    pick.innerHTML = '<option value="">No checklist</option>' + list.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>";
+    }).join("");
+    pick.value = list.some(function (s) { return s.id === keep; }) ? keep : "";
+  }
+  function clearStrategyForm() {
+    editing = null;
+    $("stratName").value = "";
+    $("stratRules").value = "";
+    $("stratError").textContent = "";
+    $("stratSave").textContent = "Save strategy";
+  }
+  function saveStrategy() {
+    try {
+      Se.saveStrategy(storage, { id: editing ? editing.id : undefined, name: $("stratName").value,
+        rules: Se.parseRules($("stratRules").value, editing ? editing.rules : null) });
+    } catch (e) {
+      $("stratError").textContent = e.message;
+      return;
+    }
+    clearStrategyForm();
+    renderStrategies();
+    render();
+  }
+  function onStrategyAction(ev) {
+    var btn = ev.target.closest("button[data-act]");
+    var art = btn && btn.closest("article.strat");
+    var s = art && Se.strategy(storage, art.getAttribute("data-id"));
+    if (!s) return;
+    if (btn.getAttribute("data-act") === "edit") {
+      editing = { id: s.id, rules: s.rules };
+      $("stratName").value = s.name;
+      $("stratRules").value = Se.rulesText(s);
+      $("stratError").textContent = "";
+      $("stratSave").textContent = "Update strategy";
+      $("stratName").focus();
+    } else if (confirm("Delete the strategy “" + s.name + "”? Sessions that use it lose their checklist; trades already taken keep their ticks.")) {
+      Se.removeStrategy(storage, s.id);
+      Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
+      if (editing && editing.id === s.id) clearStrategyForm();
+      renderStrategies();
+      render();
+    }
+  }
+  function setStrategy(id, strategyId) {
+    var s = Se.get(storage, id);
+    if (!s) return;
+    s.strategyId = strategyId || null;
+    St.save(storage, s, true);
   }
 
   function slug(name) {
@@ -201,7 +270,16 @@
   async function boot() {
     applyTheme();
     render();
+    renderStrategies();
     $("sessList").addEventListener("click", onAction);
+    $("sessList").addEventListener("change", function (ev) {
+      var sel = ev.target.closest("select[data-act=strategy]");
+      var art = sel && sel.closest("article.sess");
+      if (art) setStrategy(art.getAttribute("data-id"), sel.value);
+    });
+    $("stratList").addEventListener("click", onStrategyAction);
+    $("stratSave").onclick = saveStrategy;
+    $("stratCancel").onclick = clearStrategyForm;
     $("createBtn").onclick = create;
     $("newProp").onchange = syncProp;
     $("newSymbols").addEventListener("change", syncDateRange);

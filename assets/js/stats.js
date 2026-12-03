@@ -276,9 +276,23 @@
       probLoss: finals.filter(function (v) { return v < 0; }).length / paths };
   }
 
+  /* Per rule of one strategy: the trades taken with it ticked against those without. */
+  function byRule(rows, strategy) {
+    var mine = rows.filter(function (t) { return t.strategyId === strategy.id && t.checks; });
+    function cell(list) {
+      var s = summary(list);
+      return s ? { n: s.n, winRate: s.winRate, expectancyR: s.expectancyR } : { n: 0, winRate: 0, expectancyR: 0 };
+    }
+    return strategy.rules.map(function (rule) {
+      return { id: rule.id, text: rule.text, required: !!rule.required,
+        ticked: cell(mine.filter(function (t) { return !!t.checks[rule.id]; })),
+        unticked: cell(mine.filter(function (t) { return !t.checks[rule.id]; })) };
+    });
+  }
+
   var api = { keys: keys, filter: filter, collect: collect, summary: summary, byKey: byKey, equity: equity,
     drawdown: drawdown, calendar: calendar, histogram: histogram, leftOnTable: leftOnTable,
-    moments: moments, normalPpf: normalPpf, minTRL: minTRL, rng: rng, monteCarlo: monteCarlo, NONE: NONE };
+    moments: moments, normalPpf: normalPpf, minTRL: minTRL, rng: rng, monteCarlo: monteCarlo, byRule: byRule, NONE: NONE };
   if (node) module.exports = api;
   else root.ReplayStats = api;
 })(this);

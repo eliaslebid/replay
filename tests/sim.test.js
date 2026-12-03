@@ -85,3 +85,33 @@ test("run tallies base against simulated R", async () => {
   assert.equal(far.n, 0);
   assert.deepEqual(asked[asked.length - 1], ["X", ["2025-03", "2025-04", "2025-05"]]);   // an RR run looks two months further
 });
+
+// A long buy-stop at 1.1010 with the stop at 1.0970. Slot 2 closes at 1.0975: above that stop, below a halved one (1.0990),
+// so the tighter variant is cancelled as invalidated before the order fills. The original fills on slot 3 and wins on slot 4.
+const STOP_BARS = [bar(0, 1.1, 1.1, 1.1, 1.1), bar(1, 1.1, 1.1005, 1.0995, 1.1), bar(2, 1.1, 1.1, 1.0975, 1.0975),
+  bar(3, 1.0975, 1.1015, 1.0975, 1.101), bar(4, 1.101, 1.1055, 1.1008, 1.105)];
+function stopRow() {
+  const b = O.create();
+  O.add(b, { symbol: "X", dir: "long", type: "stop", entry: 1.101, placedTs: at(1), sl: 1.097, lots: 1, pip: 0.0001, pipValue: 10,
+    costs: C.snapshot("off"), targets: [{ price: 1.105, pct: 1 }] });
+  const x = O.stateAt(b, { X: STOP_BARS }, at(4)).closed[0];
+  return O.journalRow(x.order, x.res, x.bars);
+}
+
+test("a variant the engine cancels is counted apart, never as open or in the totals", async () => {
+  const row = stopRow();
+  near(row.r, 1);
+  const got = Sim.reprice(row, STOP_BARS, { stopScale: 0.5 });
+  assert.equal(got.status, "cancelled");
+  const out = await Sim.run([row, Object.assign({}, row, { key: "k2" })], () => Promise.resolve(STOP_BARS), { stopScale: 0.5 });
+  assert.equal(out.cancelled, 2);
+  assert.equal(out.unresolved, 0);
+  assert.equal(out.n, 0);
+  near(out.baseR, 0);
+  near(out.simR, 0);
+  assert.deepEqual(out.rows.map((x) => x.status), ["cancelled", "cancelled"]);
+  const same = await Sim.run([row], () => Promise.resolve(STOP_BARS), { stopScale: 1 });   // as placed it fills and wins
+  assert.equal(same.n, 1);
+  assert.equal(same.cancelled, 0);
+  near(same.simR, 1);
+});

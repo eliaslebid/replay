@@ -199,3 +199,51 @@ test("list skips an unreadable stored session and still lists the good ones", ()
   Se.remove(st, bad.id);                 // and it can still be deleted
   assert.equal(st.getItem(St.PREFIX + bad.id), null);
 });
+
+test("strategies: save, edit keeping rule ids, remove", () => {
+  const st = mem();
+  assert.deepEqual(Se.strategies(st), []);
+  const a = Se.saveStrategy(st, { name: " London sweep ", rules: Se.parseRules("* Sweep of the Asia low\nFVG entry\n\n  \n*  HTF bias agrees") });
+  assert.equal(a.name, "London sweep");
+  assert.deepEqual(a.rules.map((r) => [r.text, r.required]), [["Sweep of the Asia low", true], ["FVG entry", false], ["HTF bias agrees", true]]);
+  assert.equal(new Set(a.rules.map((r) => r.id)).size, 3);
+  assert.equal(Se.rulesText(a), "* Sweep of the Asia low\nFVG entry\n* HTF bias agrees");
+
+  const edited = Se.saveStrategy(st, { id: a.id, name: "London sweep", rules: Se.parseRules("FVG entry\n* Sweep of the Asia low\n* News checked", a.rules) });
+  assert.equal(edited.id, a.id);
+  assert.equal(edited.rules[0].id, a.rules[1].id);           // same text, same id, new position
+  assert.equal(edited.rules[1].id, a.rules[0].id);
+  assert.equal(a.rules.map((r) => r.id).indexOf(edited.rules[2].id), -1);   // a new rule gets a new id
+  assert.equal(Se.strategies(st).length, 1);
+  assert.deepEqual(Se.strategy(st, a.id), edited);
+
+  assert.throws(() => Se.saveStrategy(st, { name: "", rules: a.rules }), /name/i);
+  assert.throws(() => Se.saveStrategy(st, { name: "x", rules: [] }), /rule/i);
+  Se.removeStrategy(st, a.id);
+  assert.equal(Se.strategy(st, a.id), null);
+});
+
+test("parseRules gives two identical lines two ids", () => {
+  const prev = [{ id: "r1", text: "Sweep", required: false }];
+  const out = Se.parseRules("Sweep\nSweep", prev);
+  assert.equal(out[0].id, "r1");
+  assert.notEqual(out[1].id, "r1");
+  assert.notEqual(out[1].id, out[0].id);
+});
+
+test("import rejects a journal row whose checklist has the wrong shape", () => {
+  const good = St.fresh("EURUSD", "x3", "Good");
+  const row = { r: 1, exitTime: 1741000000, checks: { a: true }, strategyId: "st1" };
+  const bad = [Object.assign({}, row, { checks: "a" }), Object.assign({}, row, { checks: [true] }), Object.assign({}, row, { checks: 1 }),
+    Object.assign({}, row, { strategyId: 5 }), Object.assign({}, row, { strategyId: {} }), Object.assign({}, row, { strategyId: ["st1"] })];
+  for (const b of bad) {
+    const st = mem();
+    const text = JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [row, b] }) });
+    assert.throws(() => Se.importJson(st, text), /session file/i, JSON.stringify(b));
+    assert.equal(st._m.size, 0);
+  }
+  const st = mem();                       // null, or absent, is fine
+  const nulls = Object.assign({}, row, { checks: null, strategyId: null });
+  const bare = { r: 1, exitTime: 1741000000 };
+  assert.equal(Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [row, nulls, bare] }) })).journal.length, 3);
+});

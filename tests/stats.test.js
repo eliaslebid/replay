@@ -193,3 +193,20 @@ test("the generator is pinned", () => {
   assert.deepEqual(first, PINNED_RNG);
   assert.deepEqual(S.monteCarlo(ROWS.map((t) => t.r), 1000, 1).final, PINNED_FINAL);
 });
+
+test("byRule compares ticked against unticked for one strategy", () => {
+  const strat = { id: "s1", rules: [{ id: "a", text: "Sweep", required: true }, { id: "b", text: "FVG", required: false }] };
+  const rows = [
+    { r: 2, strategyId: "s1", checks: { a: true, b: true } }, { r: 1, strategyId: "s1", checks: { a: true, b: false } },
+    { r: -1, strategyId: "s1", checks: { a: false, b: true } }, { r: -1, strategyId: "s1", checks: { a: true } },
+    { r: 5, strategyId: "other", checks: { a: true } }, { r: 5, strategyId: "s1", checks: null },
+  ];
+  const out = S.byRule(rows, strat);
+  assert.deepEqual(out.map((x) => [x.id, x.text, x.required, x.ticked.n, x.unticked.n]), [["a", "Sweep", true, 3, 1], ["b", "FVG", false, 2, 2]]);
+  near(out[0].ticked.expectancyR, 2 / 3);
+  near(out[0].ticked.winRate, (2 / 3) * 100);
+  near(out[0].unticked.expectancyR, -1);
+  near(out[1].ticked.expectancyR, 0.5);
+  near(out[1].unticked.expectancyR, 0);
+  assert.deepEqual(S.byRule([], strat)[0].ticked, { n: 0, winRate: 0, expectancyR: 0 });
+});

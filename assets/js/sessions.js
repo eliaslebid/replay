@@ -98,6 +98,8 @@
   function wellRow(t) {
     if (!isObj(t) || !finite(t.r) || !finite(t.exitTime)) return false;
     if (t.tags !== undefined && t.tags !== null && !Array.isArray(t.tags)) return false;
+    if (t.checks !== undefined && t.checks !== null && !isObj(t.checks)) return false;
+    if (t.strategyId !== undefined && t.strategyId !== null && typeof t.strategyId !== "string") return false;
     return OPTIONAL_NUMBERS.every(function (k) { return t[k] === undefined || t[k] === null || finite(t[k]); });
   }
   function wellFormed(s) {
@@ -123,6 +125,47 @@
     return s;
   }
 
+  /* --- strategies: a named checklist of rules, shared by the sessions that pick it --------- */
+  var STRATS = "smcreplay.strategies.v1";
+  function strategies(st) { var l = St.read(st, STRATS); return Array.isArray(l) ? l : []; }
+  function strategy(st, id) {
+    return strategies(st).filter(function (s) { return s.id === id; })[0] || null;
+  }
+  /* One rule per line; a leading "*" marks it required. A line whose text matches a rule
+     in `previous` keeps that rule's id. */
+  function parseRules(text, previous) {
+    var old = {}, used = {};
+    (previous || []).forEach(function (r) { old[r.text] = r.id; used[r.id] = true; });
+    var n = 0;
+    function fresh() { do { n += 1; } while (used["r" + n]); used["r" + n] = true; return "r" + n; }
+    return String(text || "").split("\n").map(function (line) {
+      var t = line.trim(), required = t.charAt(0) === "*";
+      if (required) t = t.slice(1).trim();
+      return t ? { text: t.slice(0, 120), required: required } : null;
+    }).filter(Boolean).map(function (r) {
+      var keep = old[r.text];
+      if (keep) delete old[r.text];           // two identical lines must not share an id
+      return { id: keep || fresh(), text: r.text, required: r.required };
+    });
+  }
+  function rulesText(s) {
+    return ((s && s.rules) || []).map(function (r) { return (r.required ? "* " : "") + r.text; }).join("\n");
+  }
+  function saveStrategy(st, s) {
+    var name = String((s && s.name) || "").trim();
+    if (!name) throw new Error("A strategy needs a name.");
+    var rules = ((s && s.rules) || []).filter(function (r) { return r && r.text; });
+    if (!rules.length) throw new Error("A strategy needs at least one rule.");
+    var out = { id: s.id || "st" + newId(), name: name.slice(0, 60), rules: rules };
+    var list = strategies(st).filter(function (x) { return x.id !== out.id; });
+    list.push(out);
+    St.write(st, STRATS, list);
+    return out;
+  }
+  function removeStrategy(st, id) {
+    St.write(st, STRATS, strategies(st).filter(function (s) { return s.id !== id; }));
+  }
+
   /* Bytes held by the app's own keys (UTF-16: two bytes per code unit). */
   function quota(st) {
     var keys = [St.INDEX].concat(OTHER_KEYS, index(st).ids.map(function (id) { return St.PREFIX + id; }));
@@ -144,7 +187,8 @@
 
   var api = { list: list, get: get, create: create, duplicate: duplicate, rename: rename, remove: remove,
     setCurrent: setCurrent, exportJson: exportJson, importJson: importJson, quota: quota, overQuota: overQuota,
-    compact: compact, QUOTA_WARN: QUOTA_WARN, newId: newId };
+    compact: compact, QUOTA_WARN: QUOTA_WARN, newId: newId, strategies: strategies, strategy: strategy,
+    saveStrategy: saveStrategy, removeStrategy: removeStrategy, parseRules: parseRules, rulesText: rulesText };
   if (node) module.exports = api;
   else root.ReplaySessions = api;
 })(this);

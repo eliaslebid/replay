@@ -171,7 +171,7 @@
   }
 
   /* --- Monte Carlo --------------------------------------------------------- */
-  function fmtR1(v) { return (v < 0 ? MINUS : "") + Math.abs(v).toFixed(1) + "R"; }
+  function fmtR1(v) { return sign(v) + Math.abs(v).toFixed(1) + "R"; }
   function renderMonteCarlo() {
     var n = view.length;
     if (n < 5) {
@@ -189,10 +189,49 @@
       "% of paths end at a loss. Median worst drawdown " + mc.maxDD.p50.toFixed(1) + "R.";
   }
 
+  /* --- checklist review ---------------------------------------------------- */
+  /* The strategies that appear in the filtered rows. One deleted since is listed by its id, with
+     the rules found in the rows' own ticks shown by id. */
+  function reviewStrategies() {
+    var saved = {}, found = {}, order = [];
+    Se.strategies(storage).forEach(function (x) { saved[x.id] = x; });
+    view.forEach(function (t) {
+      if (typeof t.strategyId !== "string" || !t.strategyId) return;
+      if (!found[t.strategyId]) { found[t.strategyId] = {}; order.push(t.strategyId); }
+      Object.keys(t.checks || {}).forEach(function (k) { found[t.strategyId][k] = true; });
+    });
+    return order.map(function (id) {
+      if (saved[id]) return saved[id];
+      return { id: id, name: id + " (deleted)", rules: Object.keys(found[id]).sort().map(function (k) { return { id: k, text: k, required: false }; }) };
+    }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+  }
+  function reviewCell(c) {
+    if (!c.n) return "0";
+    return c.n + " · " + c.winRate.toFixed(0) + "% · <span class=\"" + cls(c.expectancyR) + "\">" + fmtR(c.expectancyR) + "R</span>";
+  }
+  function renderReview() {
+    var list = reviewStrategies();
+    $("reviewSection").hidden = !list.length;
+    if (!list.length) return;
+    var sel = $("fStrategy"), keep = sel.value;
+    sel.innerHTML = list.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + "</option>"; }).join("");
+    sel.value = list.some(function (x) { return x.id === keep; }) ? keep : list[0].id;
+    var strat = list.filter(function (x) { return x.id === sel.value; })[0];
+    $("review").innerHTML = '<table><thead><tr><th class="l">Rule</th><th>Required</th><th>Ticked: n / win % / exp R</th>' +
+      "<th>Not ticked: n / win % / exp R</th></tr></thead><tbody>" +
+      S.byRule(view, strat).map(function (x) {
+        return '<tr><td class="l">' + esc(x.text) + "</td><td>" + (x.required ? "yes" : "no") + "</td><td>" + reviewCell(x.ticked) +
+          "</td><td>" + reviewCell(x.unticked) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  }
+
   /* --- simulators ----------------------------------------------------------- */
   var initPromise = null;
   function loadBars(symbol, months) {
-    initPromise = initPromise || D.init();
+    if (!initPromise) {
+      initPromise = D.init();
+      initPromise.catch(function () { initPromise = null; });     // a failed load must not be cached: the next run retries
+    }
     return initPromise.then(function () {
       var inst = D.instrument(symbol), have = inst ? inst.months : [];
       return Promise.all(months.filter(function (m) { return have.indexOf(m) !== -1; }).map(function (m) { return D.loadChunk(symbol, m); }));
@@ -200,9 +239,11 @@
   }
   function signed(v) { return (v < 0 ? MINUS : "+") + Math.abs(v).toFixed(2) + "R"; }
   function simText(out, how) {
-    if (!out.n) return "No trades could be re-priced.";
+    var tail = out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the data, " +
+      out.cancelled + " never filled with these levels.";
+    if (!out.n) return "No trades could be re-priced. " + tail;
     return "Re-priced " + plural(out.n, "trade", "trades") + " with " + how + ": " + signed(out.simR) + " instead of " + signed(out.baseR) +
-      " (" + signed(out.simR - out.baseR) + "). " + out.skipped + " skipped (no order data), " + out.unresolved + " still open at the end of the data.";
+      " (" + signed(out.simR - out.baseR) + "). " + tail;
   }
   /* A filter change clears both outputs and orphans any run still in flight. */
   function clearSim() {
@@ -269,6 +310,7 @@
     renderExcursion();
     renderDrawdown(S.equity(view, base), s, base);
     renderMonteCarlo();
+    renderReview();
     renderHonesty(s);
   }
 
@@ -279,6 +321,7 @@
     rows = S.collect(sessions);
     fillFilters();
     Object.keys(FILTERS).forEach(function (id) { $(id).addEventListener("change", render); });
+    $("fStrategy").addEventListener("change", renderReview);
     $("mcSeed").addEventListener("input", function () { if (view.length) renderMonteCarlo(); });
     wireSim("simStop", function (v) { return { stopScale: v / 100 }; }, function (v) { return "the stop at " + v + "% of its distance"; });
     wireSim("simRR", function (v) { return { rr: v }; }, function (v) { return "a single target at " + v.toFixed(1) + "R"; });

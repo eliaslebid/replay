@@ -45,7 +45,7 @@
   }
   /* A further target can outlive the original exit, so an RR run loads two more months. */
   function run(rows, loadBars, change) {
-    var out = { n: 0, skipped: 0, unresolved: 0, baseR: 0, simR: 0, rows: [] };
+    var out = { n: 0, skipped: 0, unresolved: 0, cancelled: 0, baseR: 0, simR: 0, rows: [] };
     var extra = change && change.rr != null ? 2 : 0;
     return rows.reduce(function (chain, row) {
       return chain.then(function () {
@@ -53,7 +53,12 @@
         return loadBars(row.symbol, months(row, extra)).then(function (bars) {
           var res = reprice(row, bars, change);
           if (!res) { out.skipped += 1; return; }
-          if (res.status !== "closed") { out.unresolved += 1; out.rows.push({ key: row.key, r0: row.r, r1: null, status: res.status }); return; }
+          if (res.status !== "closed") {
+            // A resting order the engine cancelled, or one that never reached its entry, never filled with these levels.
+            if (res.status === "cancelled" || res.status === "pending") out.cancelled += 1; else out.unresolved += 1;
+            out.rows.push({ key: row.key, r0: row.r, r1: null, status: res.status });
+            return;
+          }
           out.n += 1; out.baseR += row.r; out.simR += res.r;
           out.rows.push({ key: row.key, r0: row.r, r1: res.r, status: res.status });
         });

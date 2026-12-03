@@ -64,3 +64,20 @@ test("lots-mode size floors to 0.01 and rejects below it", () => {
   assert.equal(T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0.019 }), ctx).lots, 0.01);
   assert.equal(T.buildOrder(draft({ sizeMode: "lots", sizeValue: 0.5 }), ctx).lots, 0.5);
 });
+
+test("gate lists the required rules left unticked", () => {
+  const s = { id: "s1", rules: [{ id: "a", text: "Sweep", required: true }, { id: "b", text: "FVG", required: false }, { id: "c", text: "Bias", required: true }] };
+  assert.deepEqual(T.gate(s, { a: true, b: false, c: false }), { ok: false, missing: ["Bias"] });
+  assert.deepEqual(T.gate(s, { a: true, c: true }), { ok: true, missing: [] });
+  assert.deepEqual(T.gate(s, null), { ok: false, missing: ["Sweep", "Bias"] });
+  assert.deepEqual(T.gate(null, null), { ok: true, missing: [] });
+});
+
+test("the built order carries the checklist", () => {
+  const withChecks = T.buildOrder(draft({ checks: { a: true, b: false }, strategyId: "s1" }), ctx);
+  assert.deepEqual(withChecks.checks, { a: true, b: false });
+  assert.equal(withChecks.strategyId, "s1");
+  const plain = T.buildOrder(draft(), ctx);
+  assert.equal(plain.checks, null);
+  assert.equal(plain.strategyId, null);
+});

@@ -27,6 +27,7 @@
       <div class="field"><label for="newBalance">Starting balance $</label><input id="newBalance" inputmode="decimal" value="100000" /></div>
       <div class="field"><label for="newStart">Start date</label><input id="newStart" type="date" /></div>
       <div class="field"><label for="newCosts">Costs</label><select id="newCosts"></select></div>
+      <div class="field"><label for="newStrategy">Checklist</label><select id="newStrategy"><option value="">No checklist</option></select></div>
     </div>
     <fieldset class="symset">
       <legend>Instruments</legend>
@@ -45,6 +46,22 @@
   <section aria-labelledby="listHead">
     <h2 id="listHead" class="sectionhead">Your sessions</h2>
     <div id="sessList" class="sesslist"></div>
+  </section>
+
+  <section class="box" aria-labelledby="stratHead">
+    <h2 id="stratHead">Strategies</h2>
+    <p class="hint">A strategy is a checklist the order ticket shows while a session uses it. Required rules must be ticked before an order is placed, or the placement is confirmed with Place anyway. What was ticked is saved on each trade and reviewed in Analytics.</p>
+    <div id="stratList" class="stratlist"></div>
+    <div class="fields">
+      <div class="field"><label for="stratName">Strategy name</label><input id="stratName" type="text" maxlength="60" autocomplete="off" placeholder="London sweep" /></div>
+    </div>
+    <div class="field"><label for="stratRules">Rules</label>
+      <textarea id="stratRules" rows="5" placeholder="One rule per line. Start a line with * to make it required."></textarea></div>
+    <p class="error" id="stratError" role="alert"></p>
+    <div class="actions">
+      <button id="stratSave" class="btn-amber" type="button">Save strategy</button>
+      <button id="stratCancel" class="btn-ghost" type="button">Cancel</button>
+    </div>
   </section>
 
   <section class="box" aria-labelledby="ioHead">

@@ -76,6 +76,16 @@
       <p class="hint">Each path draws the same number of trades, with replacement, from the trades above. The band is the 5th to 95th percentile of cumulative R; the line is the median. The same seed gives the same band.</p>
     </section>
 
+    <div id="reviewSection">
+      <h2 class="sectionhead">Checklist review</h2>
+      <section class="box" aria-labelledby="reviewHead">
+        <h2 id="reviewHead"><span>Rule by rule</span>
+          <span class="inline"><label for="fStrategy">Strategy</label><select id="fStrategy"></select></span></h2>
+        <div id="review"></div>
+        <p id="reviewNote" class="hint">Rows are the trades taken under this checklist; a rule with few trades on either side says little.</p>
+      </section>
+    </div>
+
     <h2 class="sectionhead">Simulators</h2>
     <section class="box" aria-labelledby="simHead">
       <h2 id="simHead">What if</h2>
