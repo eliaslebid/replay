@@ -490,9 +490,10 @@
     });
   }
 
-  /* One clock step of the prop rules; `prevTs` is the clock before the step. */
+  /* One clock step of the prop rules; `prevTs` is the clock before the step. True when
+     this step latched a status (a session that already had one stays false). */
   function propStep(prevTs) {
-    if (!session.prop || session.status) return;
+    if (!session.prop || session.status) return false;
     if (!session.propState) {
       session.propState = PR.create({ initial: session.startBalance, dailyLossPct: session.prop.dailyLossPct,
         maxLossPct: session.prop.maxLossPct, targetPct: session.prop.targetPct });
@@ -502,10 +503,11 @@
     var bal = balanceOf(st), eq = bal + st.floating;
     var out = PR.onBar(session.propState, { ts: session.clockTs, balance: bal, equity: eq,
       equityLow: Math.min(eq, bal + O.floatingLow(st, prevTs)) });
-    if (!out.status) return;
+    if (!out.status) return false;
     session.status = PR.failed(out.status) ? "failed" : "passed";
     session.statusReason = PR.reason(out.status);
     stopAuto();
+    return true;
   }
   function renderProp() {
     var on = !!session.prop, ps = session.propState, failed = session.status === "failed";
@@ -544,7 +546,8 @@
     save();
     renderWatch();
     $("prev1").disabled = !canBack();
-    $("prev1").title = canBack() ? "Step back (⇧←)" : "Step back is only available while flat, and never before your last order";
+    $("prev1").title = canBack() ? "Step back (⇧←)" : session.prop ? "Step back is off in a session with prop rules" :
+      "Step back is only available while flat, and never before your last order";
   }
 
   function renderAccount(st) {
@@ -991,8 +994,7 @@
         chart.updateData(kbar(shown));
         if (shadingOn()) zoneAdd(folded.bar);
       }
-      propStep(prevTs);
-      if (session.status) break;
+      if (propStep(prevTs)) break;
     }
     syncShown();
     refresh();
@@ -1019,13 +1021,16 @@
     next(n > 0 ? n : Math.max(1, S.bars.length - 1 - S.cursor));   // no next candle: run to the end of the data
   }
 
+  /* The prop guard cannot be rewound honestly (an earlier day's daily anchor is gone), so a
+     session with prop rules never steps back. */
   function canBack() {
+    if (session.prop) return false;
     var n = backBars();
     return !!lastState && n > 0 && S.cursor - n >= 0 && O.canStepBack(lastState, S.bars[S.cursor - n].time);
   }
   function stepBack() {
     if (!canBack()) {
-      toast(lastState && (lastState.open.length || lastState.pending.length)
+      toast(session.prop ? "Step back is off in a session with prop rules." : lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
         : backBars() > 0 ? "You can't rewind past your last order \u2014 those bars are already traded."
         : "There is no earlier candle in this session.");

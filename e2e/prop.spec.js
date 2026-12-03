@@ -67,3 +67,37 @@ test("a session inside its limits stays open; a breach inside a +10 step is not 
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 300);
   expect(await R(page, () => window.__replay.session.propState.statusTs)).toBe(before + 300);
 });
+
+test("a latched session still steps by the full amount", async ({ page }) => {
+  await propSession(page, 0.5);
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 50 });
+  });
+  await page.click("#next1");
+  await expect(page.locator("#propBanner")).toHaveText("Failed — daily loss");
+  await R(page, () => window.__replay.act(window.__replay.session.book.orders[0].id, "close", "all"));
+  const before = await R(page, () => window.__replay.session.clockTs);
+  await page.click("#next10");
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 3000);   // ten M5 bars, not one
+  expect(await R(page, () => window.__replay.session.status)).toBe("failed");
+});
+
+test("step back is off in a prop session even when flat after a closed trade", async ({ page }) => {
+  await propSession(page, 5);
+  const id = await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 1 });
+  });
+  await page.click("#next1");
+  await R(page, (i) => window.__replay.act(i, "close", "all"), id);
+  await page.click("#next10");
+  expect(await R(page, () => window.__replay.state().open.length)).toBe(0);
+  // Flat and past the last close: without prop rules this would step back.
+  await expect(page.locator("#prev1")).toBeDisabled();
+  await expect(page.locator("#prev1")).toHaveAttribute("title", "Step back is off in a session with prop rules");
+  const clock = await R(page, () => window.__replay.session.clockTs);
+  await page.keyboard.press("Shift+ArrowLeft");
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
+  await expect(page.locator("#toast")).toContainText("Step back is off in a session with prop rules.");
+});
