@@ -247,3 +247,13 @@ test("import rejects a journal row whose checklist has the wrong shape", () => {
   const bare = { r: 1, exitTime: 1741000000 };
   assert.equal(Se.importJson(st, JSON.stringify({ format: "smcreplay.session", version: 1, session: Object.assign({}, good, { journal: [row, nulls, bare] }) })).journal.length, 3);
 });
+
+test("parseRules copes with rule texts that are property names", () => {
+  const prev = [{ id: "r9", text: "valueOf", required: false }];
+  const out = Se.parseRules("constructor\ntoString\nvalueOf\n__proto__", prev);
+  assert.equal(out.length, 4);
+  out.forEach((r) => assert.equal(typeof r.id, "string"));
+  assert.equal(new Set(out.map((r) => r.id)).size, 4);
+  assert.equal(out[2].id, "r9");
+  assert.deepEqual(out.map((r) => r.text), ["constructor", "toString", "valueOf", "__proto__"]);
+});

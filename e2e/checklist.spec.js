@@ -130,3 +130,74 @@ test("strategy names and rule texts from storage are escaped on the review and t
   expect(await page.evaluate(() => [window.__pwn, document.querySelectorAll("#review b, #review img").length])).toEqual([undefined, 0]);
   expect(errors).toEqual([]);
 });
+
+async function openChecked(page) {
+  await page.goto("/app/sessions/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.fill("#stratName", "London sweep");
+  await page.fill("#stratRules", "* Sweep of the Asia low\nFVG entry");
+  await page.click("#stratSave");
+  await expect(page.locator("#newSymbols input[name=sym]").first()).toBeChecked();
+  await page.fill("#newName", "Checked");
+  await page.fill("#newStart", "2025-03-03");
+  await page.selectOption("#newStrategy", { label: "London sweep" });
+  await page.click("#createBtn");
+  await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Checked" }) }).locator("[data-act=open]").click();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+}
+const orderCount = (page) => R(page, () => window.__replay.session.book.orders.length);
+
+test("Enter on the focused Place button goes through the gate once", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await openChecked(page);
+  await page.focus("#enter");
+  await page.keyboard.press("Enter");                        // one keypress: arms, does not place
+  await expect(page.locator("#enter")).toHaveText("Place anyway (1 required unticked)");
+  expect(await orderCount(page)).toBe(0);
+  await page.keyboard.press("Enter");                        // the second one confirms
+  expect(await orderCount(page)).toBe(1);
+  await expect(page.locator("#enter")).toHaveText("Place order");   // placed and disarmed, not re-armed
+  // The hotkey with focus on the page still goes through the same gate.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#enter")).toHaveText("Place anyway (1 required unticked)");
+  expect(await orderCount(page)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("Enter places exactly one order, with or without focus on the button, and never from another button", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=60");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.focus("#enter");
+  await page.keyboard.press("Enter");
+  expect(await orderCount(page)).toBe(1);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Enter");                        // the hotkey from the page
+  expect(await orderCount(page)).toBe(2);
+  await page.focus("#next10");
+  await page.keyboard.press("Enter");                        // another button: its own action only
+  expect(await orderCount(page)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test("a resting order keeps its ticks when its entry is dragged", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await openChecked(page);
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  const sid = await R(page, () => window.__replay.session.strategyId);
+  const id = await R(page, ([p, s]) => window.__replay.place({ dir: "long", type: "limit", entry: p - 0.002, sl: p - 0.004,
+    targets: [{ price: p + 0.002, pct: 1 }], lots: 1, checks: { r1: true, r2: false }, strategyId: s }), [px, sid]);
+  await R(page, ([i, v]) => window.__replay.onLineDrag(i, "entry", v), [id, px - 0.0015]);
+  const orders = await R(page, () => window.__replay.session.book.orders);
+  expect(orders.length).toBe(2);
+  expect(orders[1].entry).toBeCloseTo(px - 0.0015, 9);
+  expect(orders[1].checks).toEqual({ r1: true, r2: false });
+  expect(orders[1].strategyId).toBe(sid);
+  expect(errors).toEqual([]);
+});

@@ -134,7 +134,7 @@
   /* One rule per line; a leading "*" marks it required. A line whose text matches a rule
      in `previous` keeps that rule's id. */
   function parseRules(text, previous) {
-    var old = {}, used = {};
+    var old = Object.create(null), used = Object.create(null);   // rule text is free-form: "constructor" must not hit a prototype
     (previous || []).forEach(function (r) { old[r.text] = r.id; used[r.id] = true; });
     var n = 0;
     function fresh() { do { n += 1; } while (used["r" + n]); used["r" + n] = true; return "r" + n; }

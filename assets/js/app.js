@@ -626,7 +626,7 @@
       O.act(session.book, id, curBar().time, "cancel", null);
       place({ dir: o.dir, type: F.orderType(o.dir, v, curBar().close, pip()) === "limit" ? "limit" : "stop",
         entry: v, sl: r.res.sl, targets: r.res.targets, lots: o.lots, be: o.be, costs: o.costs,
-        tags: o.tags, model: o.model, session: o.session });
+        tags: o.tags, model: o.model, session: o.session, checks: o.checks, strategyId: o.strategyId });
       return;
     }
     O.act(session.book, id, curBar().time, kind, value);
@@ -1776,7 +1776,12 @@
     else if (k === "r") { randomDate(); }
     else if (k === "j") { jump("session"); }
     else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
-    else if (k === "enter") { if (!$("enter").disabled) $("enter").onclick(); }
+    else if (k === "enter") {
+      // On a focused button or link Enter already activates it natively (the Place button included);
+      // acting here as well would fire its handler twice, or press a second button's action.
+      if (tag === "button" || tag === "a") return;
+      if (!$("enter").disabled) { e.preventDefault(); $("enter").onclick(); }
+    }
   });
 
   window.addEventListener("resize", function () { chart.resize(); });

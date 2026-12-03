@@ -193,11 +193,11 @@
   /* The strategies that appear in the filtered rows. One deleted since is listed by its id, with
      the rules found in the rows' own ticks shown by id. */
   function reviewStrategies() {
-    var saved = {}, found = {}, order = [];
+    var saved = Object.create(null), found = Object.create(null), order = [];
     Se.strategies(storage).forEach(function (x) { saved[x.id] = x; });
     view.forEach(function (t) {
       if (typeof t.strategyId !== "string" || !t.strategyId) return;
-      if (!found[t.strategyId]) { found[t.strategyId] = {}; order.push(t.strategyId); }
+      if (!found[t.strategyId]) { found[t.strategyId] = Object.create(null); order.push(t.strategyId); }
       Object.keys(t.checks || {}).forEach(function (k) { found[t.strategyId][k] = true; });
     });
     return order.map(function (id) {
