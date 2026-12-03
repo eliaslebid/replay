@@ -139,3 +139,17 @@ test("lagging: the last loaded bar is older than the clock; a market break is no
   assert.equal(O.lagging(short, O.idxAt(short, at(3)), at(3)), true);
   assert.equal(O.lagging(short, O.idxAt(short, at(1)), at(1)), false); // caught up with the clock
 });
+
+test("floatingLow marks open positions at their worst price since a time", () => {
+  const b = O.create();
+  O.add(b, mk({ symbol: "A", type: "market", entry: 1.1, placedTs: at(0), sl: 1.09, targets: [] }));
+  const s = O.stateAt(b, MAP, at(3));
+  // Bars 1..3 of A dip to 1.0995: 5 pips against, 1 lot, $10 a pip.
+  assert.ok(Math.abs(O.floatingLow(s, at(0)) - -50) < 1e-6);
+  // Nothing printed after slot 3 yet: fall back to the mark at the close (flat).
+  assert.ok(Math.abs(O.floatingLow(s, at(3)) - 0) < 1e-6);
+  // A short is marked at the highs.
+  const b2 = O.create();
+  O.add(b2, mk({ symbol: "A", dir: "short", type: "market", entry: 1.1, placedTs: at(0), sl: 1.11, targets: [] }));
+  assert.ok(Math.abs(O.floatingLow(O.stateAt(b2, MAP, at(4)), at(3)) - -250) < 1e-6);   // slot 4 high 1.1025
+});

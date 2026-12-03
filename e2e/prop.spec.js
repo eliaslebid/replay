@@ -1,0 +1,69 @@
+const { test, expect } = require("@playwright/test");
+const R = (page, fn, arg) => page.evaluate(fn, arg);
+
+async function propSession(page, daily) {
+  await page.goto("/app/sessions/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.fill("#newName", "Challenge");
+  await page.fill("#newStart", "2025-03-03");
+  await page.check("#newProp");
+  await page.fill("#propDaily", String(daily));
+  await page.fill("#propMax", "10");
+  await page.fill("#propTarget", "10");
+  await page.click("#createBtn");
+  await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Challenge" }) }).locator("[data-act=open]").click();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+}
+
+test("a daily-loss breach fails the session and locks ordering", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await propSession(page, 0.5);
+  await expect(page.locator("#propBox")).toBeVisible();
+  await expect(page.locator("#propDailyFloor")).toHaveText("$99,500");
+  await expect(page.locator("#propBanner")).toBeHidden();
+  // 50 lots: the spread and slippage alone put the position more than $500 under water.
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 50 });
+  });
+  await page.click("#next1");
+  await expect(page.locator("#propBanner")).toHaveText("Failed — daily loss");
+  await expect(page.locator("#enter")).toBeDisabled();
+  await expect(page.locator("#qBuy")).toBeDisabled();
+  expect(await R(page, () => window.__replay.session.status)).toBe("failed");
+  expect(await R(page, () => window.__replay.place({ dir: "long", type: "market", entry: 1, sl: 0.9, targets: [], lots: 1 }))).toBe(null);
+  // Closing is still allowed, and the failure survives a reload.
+  await R(page, () => window.__replay.act(window.__replay.session.book.orders[0].id, "close", "all"));
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#propBanner")).toHaveText("Failed — daily loss");
+  await expect(page.locator("#enter")).toBeDisabled();
+  await page.click("#sessLink");
+  await expect(page.locator("article.sess .badge.failed")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("a session inside its limits stays open; a breach inside a +10 step is not skipped", async ({ page }) => {
+  await propSession(page, 5);
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 1 });
+  });
+  await page.click("#next10");
+  await expect(page.locator("#propBanner")).toBeHidden();
+  await expect(page.locator("#enter")).toBeEnabled();
+  expect(await R(page, () => window.__replay.session.propState.lastTs)).toBe(await R(page, () => window.__replay.session.clockTs));
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "short", type: "market", entry: p, sl: p + 0.02, targets: [], lots: 300 });   // costs alone exceed 5%
+  });
+  const before = await R(page, () => window.__replay.session.clockTs);
+  await page.click("#next10");
+  await expect(page.locator("#propBanner")).toContainText("Failed");
+  // The clock stopped on the bar that breached, not ten bars on.
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 300);
+  expect(await R(page, () => window.__replay.session.propState.statusTs)).toBe(before + 300);
+});

@@ -134,6 +134,13 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   color: var(--text-3); margin: 0 0 10px; font-weight: 400;
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
 }
+.banner {
+  margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line);
+  font-family: var(--mono); font-size: .76rem; letter-spacing: .04em;
+}
+.banner[hidden] { display: none; }
+.banner.bad { color: var(--down); border-color: var(--down); }
+.banner.good { color: var(--up); border-color: var(--up); }
 .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { flex: 1; border: 0; border-radius: 0; background: transparent; font-weight: 500; }
 .seg button[aria-pressed="true"][data-dir="long"] { background: #16301f; color: var(--up); }

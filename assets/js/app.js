@@ -78,6 +78,7 @@
   var SER = {};
   var epoch = 0;     // bumped whenever the session's series are replaced; stale awaits bail on it
   function barsMap() { var m = {}; Object.keys(SER).forEach(function (k) { m[k] = SER[k].bars; }); return m; }
+  var PR = window.ReplayProp;
   function state() { return O.stateAt(session.book, barsMap(), session.clockTs); }
   /* The cost preset new orders on the charted symbol snapshot. */
   function costsName() {
@@ -426,6 +427,7 @@
   function place(o) {
     var b = curBar();
     if (!b) return null;
+    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off."); return null; }
     o.placedTs = b.time;
     o.symbol = S.inst.symbol;
     o.pip = pip();
@@ -474,12 +476,10 @@
     refresh();
   }
 
-  /* The single redraw entry point: recompute the book at the cursor, book any
-     newly closed order into the journal, then redraw lines, panel, account. */
-  function refresh() {
-    if (!S.inst || !curBar()) return;
-    lastState = state();
-    lastState.closed.forEach(function (x) {
+  /* Book every newly closed order into the journal (once). refresh() does this on every
+     redraw; a prop session also does it bar by bar, so the balance is current at each bar. */
+  function bookClosed(st) {
+    st.closed.forEach(function (x) {
       if (session.booked[x.order.id]) return;
       session.booked[x.order.id] = true;
       session.journal.push(O.journalRow(x.order, x.res, x.bars));
@@ -488,6 +488,47 @@
       }
       stopAuto();
     });
+  }
+
+  /* One clock step of the prop rules; `prevTs` is the clock before the step. */
+  function propStep(prevTs) {
+    if (!session.prop || session.status) return;
+    if (!session.propState) {
+      session.propState = PR.create({ initial: session.startBalance, dailyLossPct: session.prop.dailyLossPct,
+        maxLossPct: session.prop.maxLossPct, targetPct: session.prop.targetPct });
+    }
+    var st = state();
+    bookClosed(st);
+    var bal = balanceOf(st), eq = bal + st.floating;
+    var out = PR.onBar(session.propState, { ts: session.clockTs, balance: bal, equity: eq,
+      equityLow: Math.min(eq, bal + O.floatingLow(st, prevTs)) });
+    if (!out.status) return;
+    session.status = PR.failed(out.status) ? "failed" : "passed";
+    session.statusReason = PR.reason(out.status);
+    stopAuto();
+  }
+  function renderProp() {
+    var on = !!session.prop, ps = session.propState, failed = session.status === "failed";
+    $("propBox").hidden = !on;
+    $("propBanner").hidden = !session.status;
+    $("propBanner").className = "banner " + (failed ? "bad" : "good");
+    $("propBanner").textContent = !session.status ? "" :
+      PR.label(ps && ps.status) || (failed ? "Failed — " + session.statusReason : "Passed — profit target reached");
+    ["enter", "qBuy", "qSell"].forEach(function (id) { if (failed) $(id).disabled = true; });
+    if (!on) return;
+    var c0 = session.startBalance;
+    var money = function (v) { return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }); };
+    $("propDailyFloor").textContent = money(ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0);
+    $("propMaxFloor").textContent = money(c0 * (1 - session.prop.maxLossPct));
+    $("propTargetAt").textContent = session.prop.targetPct > 0 ? money(c0 * (1 + session.prop.targetPct)) : "none";
+  }
+
+  /* The single redraw entry point: recompute the book at the cursor, book any
+     newly closed order into the journal, then redraw lines, panel, account. */
+  function refresh() {
+    if (!S.inst || !curBar()) return;
+    lastState = state();
+    bookClosed(lastState);
     drawOrderLines(lastState);
     P.render($("positions"), lastState, {
       fmt: function (p, o) { return Number(p).toFixed(o && o.digits != null ? o.digits : digits()); }, iso: iso,
@@ -495,7 +536,8 @@
     });
     renderAccount(lastState);
     renderJournal();
-    $("startBal").disabled = session.book.orders.length > 0;
+    $("startBal").disabled = session.book.orders.length > 0 || !!(session.prop && session.propState);
+    renderProp();
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
     session.start = S.start;
@@ -712,6 +754,33 @@
     }
     if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message);
 
+    // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the series
+    // of the symbol it was saved on (session.symbol, not necessarily the one charted now).
+    // Load the months they reach before anything else changes; if they do not all load,
+    // converting would clamp the rest to the last loaded bar and save those wrong times
+    // for good, so the open is abandoned and the stored session stays as it was.
+    var legacy = null;
+    if (!restart && session.clockTs == null) {
+      legacy = loaded[legacySym] || loaded[chartSym];
+      var need = session.cursor || 0;
+      session.book.orders.forEach(function (o) {
+        if (o.placedIdx != null) need = Math.max(need, o.placedIdx);
+        (o.actions || []).forEach(function (a) { if (a.idx != null) need = Math.max(need, a.idx); });
+      });
+      while (need > legacy.bars.length - 1) {
+        if (!(await safeExtend(legacy, legacy.bars[legacy.bars.length - 1].time))) break;
+        if (my !== epoch) return false;
+      }
+      if (need > legacy.bars.length - 1) {
+        if (S.inst) $("veil").hidden = true;
+        else $("veil").textContent = "could not load bars";
+        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.");
+        restoreInputs();
+        if (S.inst) mountAll();
+        return false;
+      }
+    }
+
     SER = loaded;
     session.symbols = kept;
     S.inst = SER[chartSym].inst;
@@ -740,19 +809,8 @@
       await extendOthers(session.clockTs);
     } else {
       if (session.clockTs == null) {
-        // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the
-        // series of the symbol it was saved on (session.symbol, not necessarily the one
-        // charted now). Load the months they reach, then convert them once.
-        var legacy = SER[legacySym] || SER[chartSym], lb = legacy.bars;
-        var need = session.cursor || 0;
-        session.book.orders.forEach(function (o) {
-          if (o.placedIdx != null) need = Math.max(need, o.placedIdx);
-          (o.actions || []).forEach(function (a) { if (a.idx != null) need = Math.max(need, a.idx); });
-        });
-        while (need > lb.length - 1) {
-          if (!(await safeExtend(legacy, lb[lb.length - 1].time))) break;
-          if (my !== epoch) return false;
-        }
+        // Convert the indices once; their bars were loaded above.
+        var lb = legacy.bars;
         O.migrate(session.book, lb);
         session.clockTs = lb[Math.min(session.cursor != null ? session.cursor : 60, lb.length - 1)].time;
         delete session.cursor;
@@ -793,6 +851,7 @@
     render();   // mounts this symbol's drawings (applyCharted)
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
+    renderProp();
     $("veil").hidden = true;
 
     ticket.resetDefaults();
@@ -914,6 +973,7 @@
       if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
       S.cursor++;
       var b = curBar();
+      var prevTs = session.clockTs;
       if (b.time > session.clockTs) session.clockTs = b.time;
       var folded = foldInto(S.display, b);
       var shown = folded.bar;
@@ -931,6 +991,8 @@
         chart.updateData(kbar(shown));
         if (shadingOn()) zoneAdd(folded.bar);
       }
+      propStep(prevTs);
+      if (session.status) break;
     }
     syncShown();
     refresh();

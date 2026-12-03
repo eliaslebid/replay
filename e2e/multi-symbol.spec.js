@@ -185,3 +185,25 @@ test("a session saved by 0.5.0 is converted from bar indices to times", async ({
   expect(got.hasCursor).toBe(false);
   expect(got.open).toBe(1);
 });
+
+test("a 0.5.0 session whose bars fail to load is not converted, and stays stored as it was", async ({ page }) => {
+  await page.goto(URL0);
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  // The cursor sits months past the initially loaded window (start month + 2 after).
+  await seed050(page, [], { placed: 62, act: 65, cursor: 30000 });
+  const stored = await R(page, () => localStorage.getItem("smcreplay.s.default"));
+  let blocked = 0;
+  await page.route("**/data/EURUSD/2025-06.json", (route) => { blocked += 1; route.abort(); });
+  await page.goto("/app/");
+  await expect(page.locator("#toast")).toContainText("left unchanged");
+  await expect(page.locator("#veil")).toHaveText("could not load bars");
+  expect(blocked).toBeGreaterThan(0);   // the failure was the month's request, not the end of the data
+  const after = await R(page, () => JSON.parse(localStorage.getItem("smcreplay.s.default")));
+  const o = after.book.orders[0];
+  expect(o.placedIdx).toBe(62);
+  expect("placedTs" in o).toBe(false);
+  expect(o.actions[0]).toEqual({ idx: 65, kind: "sl", value: 1.01 });
+  expect(after.cursor).toBe(30000);
+  expect("clockTs" in after && after.clockTs != null).toBe(false);
+  expect(JSON.parse(stored).cursor).toBe(30000);
+});

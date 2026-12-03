@@ -124,6 +124,31 @@
     });
     return out;
   }
+  /* Floating P&L of the open positions at their worst prices since `sinceTs` (exclusive):
+     each one marked at the lowest low (long) or highest high (short) its own symbol printed,
+     net of exit costs. The worst prices need not have coincided; summing them is the
+     pessimistic reading a prop floor is checked against. A market fill starts counting on
+     the bar after it; a resting order's fill bar counts. */
+  function floatingLow(state, sinceTs) {
+    var sum = 0;
+    state.open.forEach(function (x) {
+      var o = x.order, r = x.res, m = model(o), side = o.dir === "long" ? 1 : -1;
+      var pipv = (o.pipValue || 10) / (o.pip || 0.0001);
+      function mark(b, level) {
+        var px = m.exitPrice(side, level, !!b.session, false);
+        return side * (px - r.fillPrice) * pipv * r.remainingLots - m.commission(r.remainingLots);
+      }
+      var first = Math.max(idxAt(x.bars, sinceTs) + 1, o.type === "market" ? r.fillIdx + 1 : r.fillIdx);
+      var worst = null;
+      for (var i = first; i <= x.cursor; i++) {
+        var v = mark(x.bars[i], side > 0 ? x.bars[i].low : x.bars[i].high);
+        if (worst === null || v < worst) worst = v;
+      }
+      if (worst === null) worst = mark(x.bars[x.cursor], x.bars[x.cursor].close);
+      sum += worst;
+    });
+    return sum;
+  }
   function canStepBack(state, targetTs) {
     return !state.open.length && !state.pending.length && targetTs >= state.floorTs;
   }
@@ -192,7 +217,7 @@
     return cursor === bars.length - 1 && bars[cursor].time < clockTs;
   }
 
-  var api = { lagging: lagging, create: create, add: add, act: act, get: get, idxAt: idxAt, stateAt: stateAt, resolveOrder: resolveOrder,
+  var api = { lagging: lagging, floatingLow: floatingLow, create: create, add: add, act: act, get: get, idxAt: idxAt, stateAt: stateAt, resolveOrder: resolveOrder,
     canStepBack: canStepBack, nextEventTs: nextEventTs, journalRow: journalRow, checkAction: checkAction, migrate: migrate };
   if (node) module.exports = api;
   else root.ReplayOrders = api;
