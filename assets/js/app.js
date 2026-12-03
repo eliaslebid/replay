@@ -1181,6 +1181,53 @@
     $("tdShot").hidden = !blob;
     $("tdNoShot").hidden = !!blob;
   }
+  /* The Notion relay exists only when the research API serves this app at /replay/ on
+     this machine. Anywhere else no request is made at all. */
+  var relay = false;
+  function probeRelay() {
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (!local || location.pathname.indexOf("/replay/") !== 0) return;
+    fetch("/replay/notion/health").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { relay = !!(j && j.ok && j.configured); })
+      .catch(function () {});
+  }
+  function notionRow(t) {
+    var sim = t.sim, risk = sim ? Math.abs(sim.entry - t.sl) : 0;
+    var last = t.targets && t.targets.length ? t.targets[t.targets.length - 1].price : null;
+    return {
+      symbol: t.symbol, dir: t.dir, placedTime: t.placedTime, r: t.r,
+      plannedRR: sim && risk > 0 && last != null ? Math.round((Math.abs(last - sim.entry) / risk) * 100) / 100 : null,
+      riskPct: sim && risk > 0 ? Math.round(((risk / sim.pip) * sim.pipValue * t.lots / session.startBalance) * 10000) / 100 : null,
+      model: t.model || null, session: t.session || null,
+    };
+  }
+  function syncNotionBtn(t) {
+    var b = $("tdNotion");
+    b.hidden = !(relay && t && !t.legacy);
+    b.disabled = !!(t && t.notion);
+    b.textContent = t && t.notion ? "Sent to Notion ✓" : "Send to Notion";
+  }
+  $("tdNotion").onclick = function () {
+    var i = shotFor, t = session.journal[i];
+    if (!t || t.notion || $("tdNotion").disabled) return;
+    $("tdNotion").disabled = true;
+    function fail(why) {
+      toast("Notion: " + why);
+      if (shotFor === i) syncNotionBtn(t);
+    }
+    fetch("/replay/notion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(notionRow(t)) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.written) {
+          t.notion = j.url || true;
+          save();
+          toast("Sent to Notion.");
+          if (shotFor === i) syncNotionBtn(t);
+        } else {
+          fail((j && j.reason) || "not written");
+        }
+      }, function (err) { fail(String((err && err.message) || err)); });
+  };
   function openTrade(i) {
     var t = session.journal[i];
     if (!t) return;
@@ -1195,6 +1242,7 @@
     $("tdTags").value = (t.tags || []).join(", ");
     $("tdPrev").disabled = i <= 0;
     $("tdNext").disabled = i >= session.journal.length - 1;
+    syncNotionBtn(t);
     showShot(null);
     $("tdNoShot").hidden = true;   // not known yet; the lookup below decides
     if (!$("tradeDlg").open) $("tradeDlg").showModal();
@@ -1373,6 +1421,7 @@
   }
 
   async function boot() {
+    probeRelay();
     initAccountBox();
     renderJournal();
 
@@ -1878,7 +1927,7 @@
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+  window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,
