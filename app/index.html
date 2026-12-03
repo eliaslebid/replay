@@ -39,7 +39,7 @@
     <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order">◀</button>
     <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
     <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
-    <button id="play" class="btn-go" disabled title="Play/pause (Space)">Auto</button>
+    <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
     <label for="speed" class="visually-hidden">Playback speed</label>
     <select id="speed" aria-label="Playback speed">
       <option value="700">0.5×</option>
@@ -118,6 +118,12 @@
   </div>
 
   <aside class="panel" aria-label="Trading panel">
+    <section class="box" id="watchBox">
+      <h2>Watchlist</h2>
+      <ul class="watch" id="watch" aria-label="Symbols in this session"></ul>
+      <p class="hint"><kbd>Space</kbd> / <kbd>⇧</kbd><kbd>Space</kbd> switch symbol. Pick another symbol in the header to add it.</p>
+    </section>
+
     <section class="box">
       <h2>New order</h2>
       <div class="seg" id="dirseg" role="group" aria-label="Direction">
@@ -148,7 +154,7 @@
       <p class="error" id="ticketError" role="alert"></p>
       <div class="actions"><button id="enter" class="btn-amber" disabled title="Market at the close, or a resting limit/stop order">Place order</button></div>
       <p class="hint">
-        <kbd>N</kbd> next bar · <kbd>Space</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
+        <kbd>N</kbd> next bar · <kbd>P</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
         Stop and target lines on open orders are draggable. The default stop is sized from recent range, with a 2R target.
       </p>
     </section>
@@ -205,7 +211,8 @@
   <table>
     <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
     <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat)</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Auto play / pause</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
+    <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
     <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>
     <tr><td><kbd>B</kbd> / <kbd>S</kbd></td><td>Ticket to buy / sell</td></tr>
     <tr><td><kbd>Enter</kbd></td><td>Place the order</td></tr>

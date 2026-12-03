@@ -286,6 +286,14 @@ tbody tr:hover { background: var(--ink-3); }
 #riskQuick button { font-size: .68rem; padding: 2px 4px; }
 
 /* --- object tree ------------------------------------------------------------ */
+.watch { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
+.watch li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
+.watch .wsym { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-2); }
+.watch .wsym[aria-current="true"] { border-color: var(--amber); color: var(--text); }
+.watch .wpx { font-variant-numeric: tabular-nums; color: var(--text); }
+.watch .wn { flex: 1; color: var(--text-3); font-size: .7rem; }
+.watch button[data-act] { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
+.watch button:hover { border-color: var(--line); color: var(--text); }
 .tree { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
 .tree li { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
 .tree .tname { flex: 1; color: var(--text-2); }

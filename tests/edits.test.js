@@ -7,21 +7,23 @@ const C = require("../assets/js/costs.js");
 const A = require("../assets/js/account.js");
 const bar = (o, h, l, c, z) => ({ time: 0, open: o, high: h, low: l, close: c, session: z === undefined ? 1 : z });
 const off = C.snapshot("off");
-const mk = (o) => Object.assign({ dir: "long", lots: 1, pip: 0.0001, pipValue: 10, costs: off, targets: [] }, o);
+const T0 = 1740992400;
+const timed = (bars) => { bars.forEach((b, k) => { b.time = T0 + 300 * k; }); return bars; };
+const mk = (o) => Object.assign({ symbol: "X", dir: "long", lots: 1, pip: 0.0001, pipValue: 10, costs: off, targets: [] }, o);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + " != " + b);
 
 // long market @1.1000; bar 1 closes underwater at 1.0993.
-const BARS = [bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1002, 1.0991, 1.0993), bar(1.0993, 1.0995, 1.0985, 1.0985)];
+const BARS = timed([bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1002, 1.0991, 1.0993), bar(1.0993, 1.0995, 1.0985, 1.0985)]);
 function openLong() {
   const b = O.create();
-  const id = O.add(b, mk({ type: "market", entry: 1.1, placedIdx: 0, sl: 1.098, targets: [{ price: 1.103, pct: 1 }] }));
-  return { b, id, row: O.stateAt(b, BARS, 1).open[0] };
+  const id = O.add(b, mk({ type: "market", entry: 1.1, placedTs: T0, sl: 1.098, targets: [{ price: 1.103, pct: 1 }] }));
+  return { b, id, row: O.stateAt(b, { X: BARS }, BARS[1].time).open[0] };
 }
 function openShort() {
-  const bars = [bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1009, 1.0998, 1.1007)];
+  const bars = timed([bar(1.1, 1.1, 1.1, 1.1), bar(1.1, 1.1009, 1.0998, 1.1007)]);
   const b = O.create();
-  O.add(b, mk({ dir: "short", type: "market", entry: 1.1, placedIdx: 0, sl: 1.102, targets: [{ price: 1.097, pct: 1 }] }));
-  return { bars, row: O.stateAt(b, bars, 1).open[0] };
+  O.add(b, mk({ dir: "short", type: "market", entry: 1.1, placedTs: T0, sl: 1.102, targets: [{ price: 1.097, pct: 1 }] }));
+  return { bars, row: O.stateAt(b, { X: bars }, bars[1].time).open[0] };
 }
 
 test("BE while underwater is rejected (long and short)", () => {
@@ -58,9 +60,9 @@ test("an open position's TP dragged through the current price is rejected", () =
 
 test("a resting order's stop must stay on the losing side of its entry", () => {
   const b = O.create();
-  O.add(b, mk({ type: "limit", entry: 1.099, placedIdx: 0, sl: 1.098, targets: [{ price: 1.101, pct: 1 }] }));
-  O.add(b, mk({ dir: "short", type: "limit", entry: 1.101, placedIdx: 0, sl: 1.102, targets: [{ price: 1.099, pct: 1 }] }));
-  const st = O.stateAt(b, [bar(1.1, 1.1, 1.1, 1.1)], 0);
+  O.add(b, mk({ type: "limit", entry: 1.099, placedTs: T0, sl: 1.098, targets: [{ price: 1.101, pct: 1 }] }));
+  O.add(b, mk({ dir: "short", type: "limit", entry: 1.101, placedTs: T0, sl: 1.102, targets: [{ price: 1.099, pct: 1 }] }));
+  const st = O.stateAt(b, { X: timed([bar(1.1, 1.1, 1.1, 1.1)]) }, T0);
   const [L, Sh] = st.pending;
   assert.match(O.checkAction(L.order, L.res, 1.1, "sl", 1.0995), /stop must sit below the entry/);
   assert.equal(O.checkAction(L.order, L.res, 1.1, "sl", 1.0985), null);
@@ -70,8 +72,8 @@ test("a resting order's stop must stay on the losing side of its entry", () => {
 
 test("a dragged resting entry must stay between its stop and targets", () => {
   const b = O.create();
-  O.add(b, mk({ type: "limit", entry: 1.099, placedIdx: 0, sl: 1.098, targets: [{ price: 1.101, pct: 1 }] }));
-  const p = O.stateAt(b, [bar(1.1, 1.1, 1.1, 1.1)], 0).pending[0];
+  O.add(b, mk({ type: "limit", entry: 1.099, placedTs: T0, sl: 1.098, targets: [{ price: 1.101, pct: 1 }] }));
+  const p = O.stateAt(b, { X: timed([bar(1.1, 1.1, 1.1, 1.1)]) }, T0).pending[0];
   assert.match(O.checkAction(p.order, p.res, 1.1, "entry", 1.0975), /stop must sit below the entry/);
   assert.match(O.checkAction(p.order, p.res, 1.1, "entry", 1.1015), /above the entry/);
   assert.match(O.checkAction(p.order, p.res, 1.1, "entry", 1.1), /current price/);

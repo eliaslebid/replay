@@ -11,10 +11,6 @@
 
   function create() { return { orders: [], seq: 0 }; }
   function model(o) { return C.model(o.costs || C.snapshot("research"), o.pip || 0.0001); }
-  function cache(book) {
-    if (!book._done) Object.defineProperty(book, "_done", { value: {}, enumerable: false, writable: true });
-    return book._done;
-  }
   function add(book, order) {
     book.seq += 1;
     order.id = book.seq;
@@ -25,10 +21,6 @@
   function get(book, id) {
     for (var i = 0; i < book.orders.length; i++) if (book.orders[i].id === id) return book.orders[i];
     throw new Error("unknown order " + id);
-  }
-  function act(book, id, idx, kind, value) {
-    get(book, id).actions.push({ idx: idx, kind: kind, value: value });
-    delete cache(book)[id];
   }
   /* Every manual edit (BE button, line drags, a dragged resting entry) goes through
      here first. Returns an error message, or null when the edit is allowed. A level
@@ -65,42 +57,75 @@
     }
     return null;
   }
+  function cache(book) {
+    if (!book._done) Object.defineProperty(book, "_done", { value: {}, enumerable: false, writable: true });
+    return book._done;
+  }
+  /* The last bar at or before `ts`, or -1. Orders store times; indices are derived per symbol. */
+  function idxAt(bars, ts) {
+    var lo = 0, hi = bars.length - 1, ans = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (bars[mid].time <= ts) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
+  /* A copy of the order with the bar indices the fill engine works in. */
+  function indexed(o, bars) {
+    var c = {};
+    Object.keys(o).forEach(function (k) { c[k] = o[k]; });
+    c.placedIdx = idxAt(bars, o.placedTs);
+    c.actions = (o.actions || []).map(function (a) { return { idx: idxAt(bars, a.ts), kind: a.kind, value: a.value }; });
+    return c;
+  }
+  function resolveOrder(o, bars, to) { return F.resolve(indexed(o, bars), bars, to, model(o)); }
+  function act(book, id, ts, kind, value) {
+    get(book, id).actions.push({ ts: ts, kind: kind, value: value });
+    delete cache(book)[id];
+  }
   function resolveAt(book, o, bars, cursor) {
-    var done = cache(book)[o.id];
-    if (done && done.exitIdx <= cursor) return done;
-    var r = F.resolve(o, bars, cursor, model(o));
-    if ((r.status === "closed" || r.status === "cancelled") && r.exitIdx <= cursor) cache(book)[o.id] = r;
+    var hit = cache(book)[o.id];
+    if (hit && hit.bars === bars && hit.res.exitIdx <= cursor) return hit.res;
+    var r = resolveOrder(o, bars, cursor);
+    if ((r.status === "closed" || r.status === "cancelled") && r.exitIdx <= cursor) cache(book)[o.id] = { bars: bars, res: r };
     return r;
   }
-  function stateAt(book, bars, cursor) {
-    var out = { open: [], pending: [], closed: [], cancelled: [], realized: 0, floating: 0, floorIdx: 0 };
-    var b = bars[cursor];
+  /* The whole book at one clock time. Every row carries the bars of its own symbol and
+     that symbol's index at the clock, so nothing downstream needs "the" bar array. */
+  function stateAt(book, barsBySymbol, clockTs) {
+    var out = { open: [], pending: [], closed: [], cancelled: [], realized: 0, floating: 0, floorTs: 0, unloaded: [] };
     book.orders.forEach(function (o) {
-      if (o.placedIdx > cursor) return;
+      if (o.placedTs > clockTs) return;
+      var bars = barsBySymbol[o.symbol];
+      var cursor = bars && bars.length ? idxAt(bars, clockTs) : -1;
+      if (cursor < 0 || idxAt(bars, o.placedTs) < 0) {
+        if (out.unloaded.indexOf(o.symbol) === -1) out.unloaded.push(o.symbol);
+        return;
+      }
       var r = resolveAt(book, o, bars, cursor);
-      out.floorIdx = Math.max(out.floorIdx, o.placedIdx);
-      var row = { order: o, res: r };
+      out.floorTs = Math.max(out.floorTs, o.placedTs);
+      var row = { order: o, res: r, bars: bars, cursor: cursor };
       if (r.status === "pending") return out.pending.push(row);
       if (r.status === "cancelled") {
-        out.floorIdx = Math.max(out.floorIdx, r.exitIdx);
+        out.floorTs = Math.max(out.floorTs, bars[r.exitIdx].time);
         return out.cancelled.push(row);
       }
       out.realized += r.realizedCash;
       if (r.status === "open") {
-        var m = model(o), side = o.dir === "long" ? 1 : -1;
+        var b = bars[cursor], m = model(o), side = o.dir === "long" ? 1 : -1;
         var px = m.exitPrice(side, b.close, !!b.session, false);
         out.floating += ((side * (px - r.fillPrice)) / (o.pip || 0.0001)) * (o.pipValue || 10) * r.remainingLots -
           m.commission(r.remainingLots);
         out.open.push(row);
       } else {
-        out.floorIdx = Math.max(out.floorIdx, r.exitIdx);
+        out.floorTs = Math.max(out.floorTs, bars[r.exitIdx].time);
         out.closed.push(row);
       }
     });
     return out;
   }
-  function canStepBack(state, cursor, step) {
-    return !state.open.length && !state.pending.length && cursor - step >= state.floorIdx;
+  function canStepBack(state, targetTs) {
+    return !state.open.length && !state.pending.length && targetTs >= state.floorTs;
   }
   function eventsOf(r) {
     var ev = [];
@@ -110,21 +135,27 @@
     if (r.beArmedIdx >= 0) ev.push(r.beArmedIdx);
     return ev;
   }
-  function nextEvent(book, bars, from, to, excludeId) {
+  function nextEventTs(book, barsBySymbol, fromTs, toTs, excludeId) {
     var best = -1;
     book.orders.forEach(function (o) {
-      if (o.id === excludeId || o.placedIdx > from) return;
-      var r = F.resolve(o, bars, to, model(o));
-      eventsOf(r).forEach(function (i) { if (i > from && i <= to && (best < 0 || i < best)) best = i; });
+      if (o.id === excludeId || o.placedTs > fromTs) return;
+      var bars = barsBySymbol[o.symbol];
+      var to = bars && bars.length ? idxAt(bars, toTs) : -1;
+      if (to < 0) return;
+      eventsOf(resolveOrder(o, bars, to)).forEach(function (i) {
+        var t = bars[i].time;
+        if (t > fromTs && t <= toTs && (best < 0 || t < best)) best = t;
+      });
     });
     return best;
   }
   function journalRow(o, r, bars) {
+    var exitTime = bars[r.exitIdx].time;
     return {
-      id: o.id, symbol: o.symbol, dir: o.dir, type: o.type,
-      placedTime: bars[o.placedIdx].time,
+      id: o.id, key: o.id + "@" + exitTime, symbol: o.symbol, dir: o.dir, type: o.type,
+      placedTime: o.placedTs,
       fillTime: r.fillIdx >= 0 ? bars[r.fillIdx].time : null,
-      exitTime: bars[r.exitIdx].time,
+      exitTime: exitTime,
       entry: r.fillPrice, sl: o.sl, targets: o.targets, lots: o.lots,
       r: r.r, cash: r.realizedCash, reason: r.reason,
       legs: r.legs.map(function (l) { return { time: bars[l.idx].time, price: l.price, lots: l.lots, reason: l.reason, cash: l.cash }; }),
@@ -132,11 +163,30 @@
       costs: (o.costs && o.costs.name) || "research",
       tags: o.tags || [], model: o.model || null, session: o.session || null,
       digits: o.digits || 5, actions: o.actions.length,
+      strategyId: o.strategyId || null, checks: o.checks || null, notes: "",
+      sim: { entry: o.entry, pip: o.pip || 0.0001, pipValue: o.pipValue || 10, be: o.be || null,
+        costs: o.costs || C.snapshot("research") },
     };
   }
+  /* 0.4.0/0.5.0 stored bar indices into the session's single series. Convert them to
+     times against that series; an index past its end clamps to the last bar. */
+  function migrate(book, bars) {
+    var n = 0, last = bars.length - 1;
+    book.orders.forEach(function (o) {
+      if (o.placedTs == null && o.placedIdx != null) {
+        o.placedTs = bars[Math.min(o.placedIdx, last)].time;
+        delete o.placedIdx;
+        n += 1;
+      }
+      (o.actions || []).forEach(function (a) {
+        if (a.ts == null && a.idx != null) { a.ts = bars[Math.min(a.idx, last)].time; delete a.idx; }
+      });
+    });
+    return n;
+  }
 
-  var api = { create: create, add: add, act: act, get: get, stateAt: stateAt,
-    canStepBack: canStepBack, nextEvent: nextEvent, journalRow: journalRow, checkAction: checkAction };
+  var api = { create: create, add: add, act: act, get: get, idxAt: idxAt, stateAt: stateAt, resolveOrder: resolveOrder,
+    canStepBack: canStepBack, nextEventTs: nextEventTs, journalRow: journalRow, checkAction: checkAction, migrate: migrate };
   if (node) module.exports = api;
   else root.ReplayOrders = api;
 })(this);

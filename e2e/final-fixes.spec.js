@@ -71,7 +71,7 @@ test("C2: reload past the initial window keeps the cursor and the order placed t
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   expect(await R(page, () => window.__replay.S.cursor)).toBe(cursor);
   await expect(page.locator("#positions [data-tab=pending] .count")).toHaveText("1");
-  expect(await R(page, () => window.__replay.session.cursor)).toBe(cursor);
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(await R(page, (c) => window.__replay.S.bars[c].time, cursor));
   expect(errors).toEqual([]);
 });
 

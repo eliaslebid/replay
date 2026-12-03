@@ -21,7 +21,11 @@ test("step back never crosses a resolved trade", async ({ page }) => {
   const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
   await R(page, (p) => window.__replay.place({ dir: "long", type: "market", entry: p, sl: p - 0.0004, targets: [{ price: p + 0.0004, pct: 1 }], lots: 1 }), px);
   for (let k = 0; k < 30; k++) await page.click("#next10");
-  const { floor, cursor } = await R(page, () => ({ floor: window.__replay.state().floorIdx, cursor: window.__replay.S.cursor }));
+  const { floor, cursor } = await R(page, () => {
+    const r = window.__replay, ts = r.state().floorTs;
+    return { floor: r.S.bars.findIndex((b) => b.time === ts), cursor: r.S.cursor };
+  });
+  expect(floor).toBeGreaterThan(60);
   for (let k = 0; k < cursor - floor + 3; k++) await page.keyboard.press("Shift+ArrowLeft");
   expect(await R(page, () => window.__replay.S.cursor)).toBe(floor);
 });

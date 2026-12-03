@@ -140,8 +140,10 @@ test("trading hotkeys are inert while the shortcuts sheet is open", async ({ pag
   await page.keyboard.press("Enter");   // activates the focused Close button; must not also place an order
   await expect(page.locator("#keysDlg")).toBeHidden();
   expect(await snap()).toEqual(before);
-  // Space: a keydown while the sheet is open must not start auto play.
+  // P: a keydown while the sheet is open must not start auto play (nor Space switch symbol).
   await page.keyboard.press("?");
+  await expect(page.locator("#keysDlg")).toBeVisible();
+  await page.keyboard.press("p");
   await expect(page.locator("#keysDlg")).toBeVisible();
   await page.keyboard.press("Space");
   await expect(page.locator("#keysDlg")).toBeHidden();
