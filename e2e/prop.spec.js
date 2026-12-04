@@ -228,3 +228,23 @@ test("a prop session does not step while a symbol with a live order is still loa
   await page.click("#next1");
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock + 300);
 });
+
+test("Reset is refused once a prop session has started: the journal, and so the balance, stay", async ({ page }) => {
+  await propSession(page, 5);
+  const id = await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 1 });
+  });
+  await page.click("#next1");
+  await R(page, (i) => window.__replay.act(i, "close", "all"), id);
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
+  const bal = await page.locator("#acct .bal").textContent();
+  let asked = false;
+  page.on("dialog", (d) => { asked = true; d.accept(); });
+  await page.click("#reset");
+  await expect(page.locator("#toast")).toContainText("prop");
+  expect(asked).toBe(false);
+  expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
+  await expect(page.locator("#acct .bal")).toHaveText(bal);
+});

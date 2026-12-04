@@ -87,7 +87,13 @@
   var saveFailed = false;
   function save() {
     if (checkStale()) return;
-    if (St.save(storage, session)) { saveFailed = false; guarded = true; return; }
+    if (St.save(storage, session)) {
+      saveFailed = false;
+      // Armed only when the record can be read back: with site data blocked the stub
+      // "saves" nothing, and an absent record must not read as "deleted in another tab".
+      guarded = !!St.read(storage, St.PREFIX + session.id);
+      return;
+    }
     if (saveFailed) return;
     saveFailed = true;
     toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
@@ -1697,6 +1703,9 @@
 
   $("reset").onclick = function () {
     if (checkStale()) return;
+    // The balance is the start plus the journal: clearing it would hand a started prop
+    // session its losses back while the rules keep running.
+    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started."); return; }
     if (!session.journal.length) { toast("The journal is already empty."); return; }
     if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
     session.journal = [];

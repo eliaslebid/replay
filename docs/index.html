@@ -511,7 +511,8 @@
               every bar. Once the session has taken its first step it <strong>cannot be
               restarted</strong>: Load, Random and a link to another date are refused with “A prop
               session cannot be restarted — create a new session for another date.”, and the starting
-              balance is locked. Before the first step you can still pick its date.</li>
+              balance is locked, and the journal cannot be cleared (the balance is the start plus the
+              journal). Before the first step you can still pick its date.</li>
         </ul>
         <p>The rules are a port of the research backtester's FTMO guard, checked against it with
         fixtures: the hard floors and the target, without the guard's soft breaker or its position
