@@ -54,17 +54,64 @@
     rectBox: "Rectangle", verticalStraightLine: "Vertical line", textLabel: "Text", priceRange: "Price range",
     dateRange: "Date range", datePriceRange: "Date & price range" };
   var storage = (function () {
-    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
+    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
   })();
-  var session = St.load(storage);
-  if (!session.drawings) session.drawings = {};
+  var Se = window.ReplaySessions;
+  var wanted = new URLSearchParams(location.search).get("s");
+  var session = (wanted && St.load(storage, wanted)) || St.load(storage);
+  if (wanted && session.id === wanted) Se.setCurrent(storage, wanted);
+  $("sessLink").textContent = session.name;
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-  function save() { St.save(storage, session); }
-  function costsSnap() { return Co.snapshot(session.prefs.costs, session.prefs.custom); }
-  function state() { return O.stateAt(session.book, S.bars, S.cursor); }
+  /* Optimistic concurrency: every save bumps the stored session's rev, so before writing, the
+     workspace checks the record is still the one it loaded or last wrote. If another tab (the
+     sessions page included) changed or deleted it, nothing is written and the workspace locks
+     until a reload. Storage that keeps nothing (blocked) has nothing to guard. */
+  var guarded = !!St.read(storage, St.PREFIX + session.id);
+  var staleLocked = false;
+  var LOCKED = ["next1", "next10", "prev1", "play", "jumpSel", "load", "random", "enter", "qBuy", "qSell"];
+  function applyLock() { if (staleLocked) LOCKED.forEach(function (id) { $(id).disabled = true; }); }
+  function checkStale() {
+    if (staleLocked) return true;
+    if (!guarded || !St.stale(storage, session)) return false;
+    staleLocked = true;
+    stopAuto();
+    $("staleBanner").hidden = false;
+    applyLock();
+    return true;
+  }
+  window.addEventListener("storage", function (e) { if (e.key === null || e.key === St.PREFIX + session.id) checkStale(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) checkStale(); });
+  var saveFailed = false;
+  function save() {
+    if (checkStale()) return;
+    if (St.save(storage, session)) {
+      saveFailed = false;
+      // Armed only when the record can be read back: with site data blocked the stub
+      // "saves" nothing, and an absent record must not read as "deleted in another tab".
+      guarded = !!St.read(storage, St.PREFIX + session.id);
+      return;
+    }
+    if (saveFailed) return;
+    saveFailed = true;
+    toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
+  }
+  /* Every session symbol's bars: { inst, context, bars }. `bars` runs from the session
+     start and is append-only, so the indices orders.js derives stay valid. S.inst,
+     S.context and S.bars alias the charted symbol's entry. */
+  var SER = Object.create(null);
+  var epoch = 0;     // bumped whenever the session's series are replaced; stale awaits bail on it
+  function barsMap() { var m = Object.create(null); Object.keys(SER).forEach(function (k) { m[k] = SER[k].bars; }); return m; }
+  var PR = window.ReplayProp;
+  function state() { return O.stateAt(session.book, barsMap(), session.clockTs); }
+  /* The cost preset new orders on the charted symbol snapshot. */
+  function costsName() {
+    var by = session.prefs.costsBySymbol || {};
+    return (S.inst && by[S.inst.symbol]) || session.prefs.costs;
+  }
+  function costsSnap() { return Co.snapshot(costsName(), session.prefs.custom); }
 
   /* --- small helpers ------------------------------------------------------ */
   function digits() { return S.inst ? S.inst.digits : 5; }
@@ -405,8 +452,9 @@
   /* --- order book ------------------------------------------------------------- */
   function place(o) {
     var b = curBar();
-    if (!b) return null;
-    o.placedIdx = S.cursor;
+    if (!b || checkStale()) return null;
+    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off."); return null; }
+    o.placedTs = b.time;
     o.symbol = S.inst.symbol;
     o.pip = pip();
     o.pipValue = D.pipValue(S.inst, o.entry);
@@ -421,18 +469,32 @@
   }
 
   function act(id, kind, value) {
+    if (checkStale()) return;
     var st = state(), row = null;
     st.open.concat(st.pending).forEach(function (x) { if (x.order.id === id) row = x; });
     if (!row) return;
+    if (lagging(row)) return;
+    var b = row.bars[row.cursor];   // the order's own symbol at the clock
     if (kind === "close") {
       if (value === "half") value = F.round2(row.res.remainingLots / 2) || "all";
     } else if (kind !== "cancel") {
-      var err = O.checkAction(row.order, row.res, curBar().close, kind, value);
+      var err = O.checkAction(row.order, row.res, b.close, kind, value);
       if (err) return reject(err);
       if (kind === "be") { kind = "sl"; value = row.res.rawFill; }
     }
-    O.act(session.book, id, S.cursor, kind, value);
+    O.act(session.book, id, b.time, kind, value);
     refresh();
+  }
+  /* A row whose series has not loaded up to the clock yet (the other symbols are extended
+     in the background) would stamp a stale bar: refuse, and load the missing months.
+     A symbol in a market break (its next bar already loaded) stays actionable. */
+  function lagging(row) {
+    var sym = row.order.symbol, last = row.bars[row.bars.length - 1];
+    if (!O.lagging(row.bars, row.cursor, session.clockTs)) return false;
+    if (!D.nextMonth(sym, iso(last.time).slice(0, 7))) return false;
+    toast("Still loading " + sym + " bars — try again in a moment.");
+    if (SER[sym]) safeExtend(SER[sym], session.clockTs).then(function () { refresh(); });
+    return true;
   }
   /* A refused edit: say why and snap any dragged line back to its level. */
   function reject(msg) {
@@ -441,33 +503,95 @@
     refresh();
   }
 
+  var Sh = window.ReplayShots;
+  /* The chart as it stands when the trade is booked. Only when the trade's own symbol is
+     the one on screen; otherwise the picture would be of another instrument. */
+  function snapshot(row) {
+    if (!S.inst || row.symbol !== S.inst.symbol) return;
+    var url;
+    try { url = chart.getConvertPictureUrl(true, "png", (PALETTES[session.prefs.theme] || PALETTES.dark).bg); }
+    catch (e) { return; }
+    Sh.shrink(url).then(function (blob) { return Sh.put(Sh.key(session.id, row), blob); }).catch(function () {});
+  }
+
+  /* Book every newly closed order into the journal (once). refresh() does this on every
+     redraw; a prop session also does it bar by bar, so the balance is current at each bar. */
+  function bookClosed(st) {
+    st.closed.forEach(function (x) {
+      if (session.booked[x.order.id]) return;
+      session.booked[x.order.id] = true;
+      var row = O.journalRow(x.order, x.res, x.bars);
+      session.journal.push(row);
+      if (x.order.symbol === S.inst.symbol) {
+        mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
+      }
+      snapshot(row);   // after the exit label is drawn, so the picture carries it
+      stopAuto();
+    });
+  }
+
+  /* One clock step of the prop rules; `prevTs` is the clock before the step. True when
+     this step latched a status (a session that already had one stays false). */
+  function propStep(prevTs) {
+    if (!session.prop || session.status) return false;
+    if (!session.propState) {
+      session.propState = PR.create({ initial: session.startBalance, dailyLossPct: session.prop.dailyLossPct,
+        maxLossPct: session.prop.maxLossPct, targetPct: session.prop.targetPct });
+    }
+    var st = state();
+    bookClosed(st);
+    var bal = balanceOf(st), eq = bal + st.floating;
+    var out = PR.onBar(session.propState, { ts: session.clockTs, balance: bal, equity: eq,
+      equityLow: Math.min(eq, bal + O.floatingLow(st, prevTs)) });
+    if (!out.status) return false;
+    session.status = PR.failed(out.status) ? "failed" : "passed";
+    session.statusReason = PR.reason(out.status);
+    stopAuto();
+    return true;
+  }
+  function renderProp() {
+    var on = !!session.prop, ps = session.propState, failed = session.status === "failed";
+    $("propBox").hidden = !on;
+    $("propBanner").hidden = !session.status;
+    $("propBanner").className = "banner " + (failed ? "bad" : "good");
+    $("propBanner").textContent = !session.status ? "" :
+      PR.label(ps && ps.status) || (failed ? "Failed — " + session.statusReason : "Passed — profit target reached");
+    ["enter", "qBuy", "qSell"].forEach(function (id) { if (failed) $(id).disabled = true; });
+    if (!on) return;
+    var c0 = session.startBalance;
+    var money = function (v) { return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 2 }); };
+    $("propDailyFloor").textContent = money(ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0);
+    $("propMaxFloor").textContent = money(c0 * (1 - session.prop.maxLossPct));
+    $("propTargetAt").textContent = session.prop.targetPct > 0 ? money(c0 * (1 + session.prop.targetPct)) : "none";
+  }
+
   /* The single redraw entry point: recompute the book at the cursor, book any
      newly closed order into the journal, then redraw lines, panel, account. */
   function refresh() {
     if (!S.inst || !curBar()) return;
     lastState = state();
-    lastState.closed.forEach(function (x) {
-      if (session.booked[x.order.id]) return;
-      session.booked[x.order.id] = true;
-      session.journal.push(O.journalRow(x.order, x.res, S.bars));
-      mark(S.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
-      stopAuto();
-    });
+    bookClosed(lastState);
     drawOrderLines(lastState);
     P.render($("positions"), lastState, {
-      fmt: fmt, iso: iso, bars: S.bars, cursor: S.cursor,
+      fmt: function (p, o) {
+        var d = o && typeof o.digits === "number" && o.digits >= 0 && o.digits <= 10 ? o.digits : digits();
+        return Number(p).toFixed(d);
+      }, iso: iso,
       onAction: act, onGoClosed: function (id) { goClosed(id); },
     });
     renderAccount(lastState);
     renderJournal();
-    $("startBal").disabled = session.book.orders.length > 0;
+    $("startBal").disabled = session.book.orders.length > 0 || !!(session.prop && session.propState);
+    renderProp();
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
     session.start = S.start;
-    session.cursor = S.cursor;
     save();
+    renderWatch();
     $("prev1").disabled = !canBack();
-    $("prev1").title = canBack() ? "Step back (⇧←)" : "Step back is only available while flat, and never before your last order";
+    $("prev1").title = canBack() ? "Step back (⇧←)" : session.prop ? "Step back is off in a session with prop rules" :
+      "Step back is only available while flat, and never before your last order";
+    applyLock();
   }
 
   function renderAccount(st) {
@@ -492,6 +616,7 @@
   function lineSpecs(st) {
     var specs = [];
     st.open.concat(st.pending).forEach(function (x) {
+      if (x.order.symbol !== S.inst.symbol) return;   // only the charted symbol has lines
       var o = x.order, r = x.res, live = r.status === "open";
       specs.push({ id: o.id, key: "entry", value: live ? r.fillPrice : o.entry, color: live ? "#d9a441" : "#8a93a3", draggable: !live });
       specs.push({ id: o.id, key: "sl", value: r.sl, color: "#e0687a", draggable: true });
@@ -526,8 +651,11 @@
   }
 
   function onLineDrag(id, key, v) {
+    if (checkStale()) return reject("This session was changed in another tab — reload to continue.");
     var o = O.get(session.book, id);
-    var r = lastState.open.concat(lastState.pending).filter(function (x) { return x.order.id === id; })[0];
+    var r = lastState.open.concat(lastState.pending).filter(function (x) {
+      return x.order.id === id && x.order.symbol === S.inst.symbol;
+    })[0];
     if (!r) return;
     var kind = key === "sl" ? "sl" : key.indexOf("tp") === 0 ? "targets" : key;
     var value = v;
@@ -536,17 +664,19 @@
       value = r.res.targets.map(function (t, j) { return { price: j === k ? v : t.price, pct: t.pct }; });
     }
     if (kind === "entry" && r.res.status !== "pending") return reject("A filled entry cannot move.");
+    // Moving an entry cancels the order and places a new one, which a failed session refuses: keep the order.
+    if (kind === "entry" && session.status === "failed") return reject("This session failed its prop rules — ordering is off.");
     var err = O.checkAction(o, r.res, curBar().close, kind, value);
     if (err) return reject(err);
     if (kind === "entry") {
       // Moving a resting entry = cancel + re-place at the new level, same brackets and costs.
-      O.act(session.book, id, S.cursor, "cancel", null);
+      O.act(session.book, id, curBar().time, "cancel", null);
       place({ dir: o.dir, type: F.orderType(o.dir, v, curBar().close, pip()) === "limit" ? "limit" : "stop",
         entry: v, sl: r.res.sl, targets: r.res.targets, lots: o.lots, be: o.be, costs: o.costs,
-        tags: o.tags, model: o.model, session: o.session });
+        tags: o.tags, model: o.model, session: o.session, checks: o.checks, strategyId: o.strategyId });
       return;
     }
-    O.act(session.book, id, S.cursor, kind, value);
+    O.act(session.book, id, curBar().time, kind, value);
     refresh();
   }
 
@@ -562,28 +692,86 @@
     $("start").max = S.inst.end;
   }
 
-  async function loadSession(symbol, dateStr, cursorAt) {
-    /* Loading another symbol or date (or restarting this one) drops the book, so
-       refuse while orders are still live and leave the current view alone. */
-    var switching = session.symbol !== symbol || session.start !== dateStr || cursorAt == null;
-    if (S.bars.length && switching) {
-      var live = state();
-      if (live.open.length || live.pending.length) {
-        toast("Close or cancel open orders before loading another date or symbol.");
-        restoreInputs();
-        return;
-      }
-    }
-    /* S.inst stays on the session being shown until the new bars are in: every
-       drawing write is keyed by it, and an early return must leave it matching the chart. */
+  /* One symbol's bars for a session that starts on `dateStr`, covering `untilTs` (a
+     resumed clock) when given. Throws with a message fit for a toast. */
+  async function loadSeries(symbol, dateStr, untilTs) {
+    var bad = validSymbol(symbol, dateStr);
+    if (bad) throw new Error(bad);
     var inst = D.instrument(symbol);
-    if (!inst) { toast("Unknown instrument " + symbol + "."); restoreInputs(); return; }
+    var all = await D.loadWindow(symbol, monthOf(dateStr), 2, 2);
+    var startTs = Date.parse(dateStr + "T00:00:00Z") / 1000, from = -1;
+    for (var i = 0; i < all.length; i++) if (all[i].time >= startTs) { from = i; break; }
+    if (from < 0) throw new Error("No " + symbol + " bars on or after " + dateStr + ".");
+    // Everything before the start date is context the trader is allowed to see;
+    // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
+    var ser = { inst: inst, context: all.slice(0, from), bars: all.slice(from) };
+    await extendSeries(ser, untilTs);
+    return ser;
+  }
+  /* Append months until `ts` is covered with two days to spare. Append-only. ensureAhead
+     may grow the same (charted) array meanwhile, so the end is re-read after each await. */
+  async function extendSeries(ser, ts) {
+    for (var k = 0; k < 36; k++) {
+      var bars = ser.bars, last = bars[bars.length - 1].time;
+      if (ts == null || last >= ts + 2 * 86400) return true;
+      var nm = D.nextMonth(ser.inst.symbol, iso(last).slice(0, 7));
+      if (!nm) return false;
+      var more = await D.loadChunk(ser.inst.symbol, nm);
+      var end = bars[bars.length - 1].time, added = 0;
+      more.forEach(function (b) { if (b.time > end) { bars.push(b); added += 1; } });
+      if (!added && end === last) return false;
+    }
+    return false;
+  }
+  /* extendSeries for the awaits that must not reject: a failed month is reported and
+     the session carries on with the bars it has. */
+  function safeExtend(ser, ts) {
+    return extendSeries(ser, ts).catch(function (err) {
+      if (S.inst) $("veil").hidden = true;
+      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err));
+      return false;
+    });
+  }
+  function extendOthers(ts) {
+    return Promise.all(Object.keys(SER).map(function (k) {
+      return extendSeries(SER[k], ts).catch(function () { return false; });
+    }));
+  }
+  function validSymbol(sym, dateStr) {
+    var inst = D.instrument(sym);
+    if (!inst) return "Unknown instrument " + sym + ".";
     var month = monthOf(dateStr);
     if (inst.months.indexOf(month) === -1) {
-      toast("No data for " + month + ". Coverage is " + inst.start + " to " + inst.end + ".");
-      restoreInputs();
-      return;
+      return "No " + sym + " data for " + month + ". Coverage is " + inst.start + " to " + inst.end + ".";
     }
+    return null;
+  }
+
+  /* The prop guard's daily anchor and balance history cannot be replayed honestly, so once a
+     session with prop rules has taken its first step its date, clock and balance are fixed. */
+  function propStarted() { return !!(session.prop && session.propState); }
+  var NO_PROP_RESTART = "A prop session cannot be restarted — create a new session for another date.";
+  /* Open the session on `dateStr` with `chartSym` charted. `restart` (a new date, Load or
+     Random) drops the book; otherwise the saved clock resumes. `at` is a share link's bar
+     index into the charted symbol. Returns false, leaving the screen as it was, on refusal
+     or failure. */
+  async function openSession(dateStr, chartSym, at, restart) {
+    if (checkStale()) { restoreInputs(); return false; }
+    if (restart && propStarted()) {
+      toast(NO_PROP_RESTART);
+      restoreInputs();
+      return false;
+    }
+    if (restart) {
+      var live = state();
+      if (live.open.length || live.pending.length) {
+        toast("Close or cancel open orders before loading another date.");
+        restoreInputs();
+        return false;
+      }
+    }
+    var bad = validSymbol(chartSym, dateStr);
+    if (bad) { toast(bad); restoreInputs(); return false; }
 
     stopAuto();
     // Drop the shown drawings, their history and any armed tool before waiting, so
@@ -593,71 +781,122 @@
     moving = {};
     disarmTool();
     $("veil").hidden = false;
-    $("veil").textContent = "loading " + symbol + "…";
+    $("veil").textContent = "loading " + chartSym + "…";
+    var my = ++epoch;
 
-    var all;
-    try {
-      all = await D.loadWindow(symbol, month, 2, 2);
-    } catch (err) {
-      $("veil").textContent = "could not load bars";
-      return;
-    }
+    var syms = (session.symbols || []).slice();
+    if (syms.indexOf(chartSym) === -1) syms.push(chartSym);
+    // A 0.4.0/0.5.0 session's indices belong to its saved symbol: that series must be loaded.
+    var legacySym = !restart && session.clockTs == null && session.symbol && D.instrument(session.symbol) ? session.symbol : null;
+    if (legacySym && syms.indexOf(legacySym) === -1) syms.push(legacySym);
+    var until = restart ? null : session.clockTs;
+    var results = await Promise.all(syms.map(function (sym) {
+      return loadSeries(sym, dateStr, until).then(function (ser) { return { ser: ser }; },
+        function (err) { return { err: err }; });
+    }));
+    if (my !== epoch) return false;
 
-    var startTs = Date.parse(dateStr + "T00:00:00Z") / 1000;
-    var from = -1;
-    for (var i = 0; i < all.length; i++) {
-      if (all[i].time >= startTs) { from = i; break; }
-    }
-    if (from < 0) {
-      $("veil").hidden = true;
-      toast("No bars on or after " + dateStr + ".");
+    var loaded = {}, kept = [], dropped = [], fatal = null;
+    syms.forEach(function (sym, k) {
+      var res = results[k];
+      if (!res.err) { loaded[sym] = res.ser; kept.push(sym); return; }
+      var used = !restart && session.book.orders.some(function (o) { return o.symbol === sym; });
+      if (sym === chartSym || used) { if (!fatal) fatal = res.err; }
+      else dropped.push(sym);
+    });
+    if (fatal) {
+      if (S.inst) $("veil").hidden = true;
+      else $("veil").textContent = "could not load bars";
+      toast(fatal.message);
       restoreInputs();
       if (S.inst) mountAll();
-      return;
+      return false;
+    }
+    if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message);
+
+    // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the series
+    // of the symbol it was saved on (session.symbol, not necessarily the one charted now).
+    // Load the months they reach before anything else changes; if they do not all load,
+    // converting would clamp the rest to the last loaded bar and save those wrong times
+    // for good, so the open is abandoned and the stored session stays as it was.
+    var legacy = null;
+    if (!restart && session.clockTs == null) {
+      legacy = loaded[legacySym] || loaded[chartSym];
+      var need = session.cursor || 0;
+      session.book.orders.forEach(function (o) {
+        if (o.placedIdx != null) need = Math.max(need, o.placedIdx);
+        (o.actions || []).forEach(function (a) { if (a.idx != null) need = Math.max(need, a.idx); });
+      });
+      while (need > legacy.bars.length - 1) {
+        if (!(await safeExtend(legacy, legacy.bars[legacy.bars.length - 1].time))) break;
+        if (my !== epoch) return false;
+      }
+      if (need > legacy.bars.length - 1) {
+        if (S.inst) $("veil").hidden = true;
+        else $("veil").textContent = "could not load bars";
+        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.");
+        restoreInputs();
+        if (S.inst) mountAll();
+        return false;
+      }
     }
 
-    S.inst = inst;
+    SER = loaded;
+    session.symbols = kept;
+    S.inst = SER[chartSym].inst;
+    S.context = SER[chartSym].context;
+    S.bars = SER[chartSym].bars;
     /* Without this the chart assumes two decimals and pads the price axis out
        to ten 0.01 ticks — on a pair that moves 14 pips a day the candles end up
        occupying about 5% of the pane. Precision is per instrument: 5 for the
        FX majors, 3 for USDJPY and gold. Volume follows the feed's own decimals
        (gold's M5 volume is a fraction, which 0 decimals rounds away). */
-    chart.setPriceVolumePrecision(inst.digits, D.volumeDigits(inst.symbol));
+    chart.setPriceVolumePrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    var given = at != null && isFinite(at);
 
-    // Everything before the start date is context the trader is allowed to see;
-    // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
-    S.context = all.slice(0, from);
-    S.bars = all.slice(from); // later months are appended lazily by ensureAhead
-    S.cursor = Math.min(cursorAt != null && isFinite(cursorAt) ? cursorAt : 60, S.bars.length - 1);
-    // A saved cursor, a share link's at= or an order placed after the initial window
-    // can sit past it: load the months they need first, or the clamp below would
-    // rewind the clock and hide those orders.
-    var need = cursorAt != null && isFinite(cursorAt) ? cursorAt : 0;
-    if (!switching) {
-      need = Math.max(need, session.cursor || 0);
-      session.book.orders.forEach(function (o) { need = Math.max(need, o.placedIdx); });
+    if (restart) {
+      var seq = session.book.seq;
+      session.book = O.create(); session.book.seq = seq; session.booked = {};
+      session.propState = null;
+      delete session.cursor;   // a 0.5.0 cursor belongs to the dropped book
+      var want = given ? at : 60;
+      // A share link's at= can sit past the initial window: load the months it needs first.
+      while (want > S.bars.length - 1) {
+        if (!(await safeExtend(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
+        if (my !== epoch) return false;
+      }
+      session.clockTs = S.bars[Math.min(want, S.bars.length - 1)].time;
+      await extendOthers(session.clockTs);
+    } else {
+      if (session.clockTs == null) {
+        // Convert the indices once; their bars were loaded above.
+        var lb = legacy.bars;
+        O.migrate(session.book, lb);
+        session.clockTs = lb[Math.min(session.cursor != null ? session.cursor : 60, lb.length - 1)].time;
+        delete session.cursor;
+        await extendOthers(session.clockTs);
+      }
+      // With prop rules the clock only moves through next(), which runs the guard on every bar:
+      // a link's ?at= is ignored in both directions.
+      if (given && !session.prop) {
+        // Time is forward-only: never rewind past an order the book already placed or
+        // closed (a lower ?at= is ignored), and not at all while one is live.
+        while (at > S.bars.length - 1) {
+          if (!(await safeExtend(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
+          if (my !== epoch) return false;
+        }
+        var target = S.bars[Math.min(at, S.bars.length - 1)].time;
+        var now = state();
+        var floor = now.open.length || now.pending.length ? Math.max(now.floorTs, session.clockTs) : now.floorTs;
+        session.clockTs = Math.max(target, floor);
+        await extendOthers(session.clockTs);
+      }
     }
-    for (var extra = 0; extra < 24 && need > S.bars.length - 1; extra++) {
-      var bars0 = S.bars;
-      var grew = await ensureAhead(need);
-      if (S.bars !== bars0 || !grew) break;
-    }
-    S.cursor = Math.min(cursorAt != null && isFinite(cursorAt) ? cursorAt : 60, S.bars.length - 1);
+    if (my !== epoch) return false;
 
-    if (switching) {
-      session.book = O.create(); session.booked = {};
-    } else if (session.cursor != null && S.bars.length) {
-      // Same session reopened: time is forward-only, so never rewind past an
-      // order the book already placed or closed (a lower ?at= is ignored).
-      var saved = Math.min(session.cursor, S.bars.length - 1);
-      var at = O.stateAt(session.book, S.bars, saved);
-      // With an order open or resting, stepping back is not allowed at all.
-      var floor = at.open.length || at.pending.length ? Math.max(at.floorIdx, saved) : at.floorIdx;
-      S.cursor = Math.min(Math.max(S.cursor, floor), S.bars.length - 1);
-    }
-    S.start = dateStr;
-    session.symbol = S.inst.symbol;
-    session.start = dateStr;
+    S.cursor = Math.max(0, O.idxAt(S.bars, session.clockTs));
+    S.start = session.start = dateStr;
+    session.symbol = chartSym;
     lastState = null;
     dragging = false;
     Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
@@ -669,15 +908,102 @@
     stack.clear();
     removeBracket();
     S.shown = null;
+    restoreInputs();
+    syncCostSel();
     render();   // mounts this symbol's drawings (applyCharted)
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
+    renderProp();
+    applyLock();
     $("veil").hidden = true;
 
     ticket.resetDefaults();
     tick();
     applyVol();
+    renderWatch();
+    return true;
   }
+
+  /* Chart another symbol of the session (adding it when new). The clock, the book and
+     every other series stay as they are. */
+  async function chartSymbol(sym) {
+    if (S.inst && sym === S.inst.symbol) return;
+    if (loading()) { restoreInputs(); return; }   // a session or another symbol is still loading
+    if (!SER[sym]) {
+      var bad = validSymbol(sym, S.start);
+      if (bad) { toast(bad); restoreInputs(); return; }
+      var my = epoch;
+      stopAuto();   // the clock must not run on while the new symbol loads
+      $("veil").hidden = false;
+      $("veil").textContent = "loading " + sym + "…";
+      var ser;
+      try { ser = await loadSeries(sym, S.start, session.clockTs); }
+      catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); restoreInputs(); } return; }
+      if (my !== epoch) return;
+      if (!SER[sym]) SER[sym] = ser;
+      if (session.symbols.indexOf(sym) === -1) session.symbols.push(sym);
+      $("veil").hidden = true;
+      if (S.inst && sym === S.inst.symbol) return;
+    }
+    stopAuto(); unmountAll(); stack.clear(); moving = {}; disarmTool(); removeBracket();
+    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
+    S.lines = {}; S.linesSig = null; dragging = false;
+    clearOverlays(["zones", "marks"]);
+    S.inst = SER[sym].inst; S.context = SER[sym].context; S.bars = SER[sym].bars;
+    S.cursor = Math.max(0, O.idxAt(S.bars, session.clockTs));
+    chart.setPriceVolumePrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    session.symbol = sym;
+    restoreInputs();
+    syncCostSel();
+    S.shown = null;
+    render();
+    ticket.resetDefaults(); tick(); applyVol(); renderWatch();
+  }
+  function removeSymbol(sym) {
+    if (S.inst && sym === S.inst.symbol) return toast("Chart another symbol first.");
+    if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.");
+    delete SER[sym];
+    session.symbols = session.symbols.filter(function (s) { return s !== sym; });
+    save(); renderWatch();
+  }
+  function cycleSymbol(step) {
+    if (!S.inst || loading()) return;
+    var list = session.symbols, k = list.indexOf(S.inst.symbol);
+    if (list.length > 1) chartSymbol(list[(k + step + list.length) % list.length]);
+  }
+
+  /* --- watchlist --------------------------------------------------------------- */
+  /* The rows are rebuilt only when the symbols, the charted one or the order counts
+     change; each bar only rewrites the prices, so a click never lands on a replaced row. */
+  function renderWatch() {
+    var count = Object.create(null);
+    if (lastState) {
+      lastState.open.forEach(function (x) { var c = count[x.order.symbol] = count[x.order.symbol] || { o: 0, p: 0 }; c.o += 1; });
+      lastState.pending.forEach(function (x) { var c = count[x.order.symbol] = count[x.order.symbol] || { o: 0, p: 0 }; c.p += 1; });
+    }
+    var syms = session.symbols || [];
+    var html = syms.map(function (sym) {
+      var c = count[sym], n = [];
+      if (c && c.o) n.push(c.o + " open");
+      if (c && c.p) n.push(c.p + " pending");
+      var cur = S.inst && S.inst.symbol === sym;
+      return "<li data-sym='" + esc(sym) + "'><button class='wsym'" + (cur ? " aria-current='true'" : "") + ">" + esc(sym) +
+        "</button><span class='wpx'></span><span class='wn'>" + n.join(" · ") + "</span>" +
+        "<button data-act='rm' aria-label='Remove " + esc(sym) + "' title='Remove " + esc(sym) + "'>×</button></li>";
+    }).join("");
+    var el = $("watch");
+    if (el._html !== html) { el._html = html; el.innerHTML = html; }
+    el.querySelectorAll("li[data-sym]").forEach(function (li) {
+      var ser = SER[li.dataset.sym], i = ser && session.clockTs != null ? O.idxAt(ser.bars, session.clockTs) : -1;
+      li.querySelector(".wpx").textContent = i >= 0 ? Number(ser.bars[i].close).toFixed(ser.inst.digits) : "—";
+    });
+  }
+  $("watch").addEventListener("click", function (e) {
+    var li = e.target.closest("li[data-sym]");
+    if (!li || loading()) return;
+    if (e.target.closest("[data-act=rm]")) removeSymbol(li.dataset.sym);
+    else if (e.target.closest(".wsym")) chartSymbol(li.dataset.sym);
+  });
 
   /* --- sizing --------------------------------------------------------------- */
 
@@ -702,13 +1028,34 @@
   }
 
   /* --- replay control -------------------------------------------------------- */
+  /* With prop rules every symbol holding an open or pending order must have its bars up to
+     `ts`: a lagging series would be marked at a stale bar, and once it loaded the floor check
+     would skip the bars in between. Stop, say so, and load them. True when holding. */
+  function holdForLag(ts) {
+    var st = state(), lag = null;
+    st.open.concat(st.pending).forEach(function (x) {
+      var sym = x.order.symbol, last = x.bars[x.bars.length - 1];
+      if (lag || !O.lagging(x.bars, O.idxAt(x.bars, ts), ts)) return;
+      if (D.nextMonth(sym, iso(last.time).slice(0, 7))) lag = sym;   // the end of the data is not lag
+    });
+    if (!lag) return false;
+    stopAuto();
+    toast("Still loading " + lag + " bars — try again in a moment.");
+    if (SER[lag]) safeExtend(SER[lag], ts).then(function () { refresh(); });
+    return true;
+  }
   function next(n) {
+    if (checkStale()) return;
     hideChartPopups();
     ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
+    extendOthers(session.clockTs + (n + 1) * 300);   // fire and forget: the other symbols keep up with the clock
     for (var k = 0; k < n; k++) {
       if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
+      if (session.prop && holdForLag(S.bars[S.cursor + 1].time)) break;
       S.cursor++;
       var b = curBar();
+      var prevTs = session.clockTs;
+      if (b.time > session.clockTs) session.clockTs = b.time;
       var folded = foldInto(S.display, b);
       var shown = folded.bar;
       if (S.chartType === "ha") {
@@ -725,6 +1072,7 @@
         chart.updateData(kbar(shown));
         if (shadingOn()) zoneAdd(folded.bar);
       }
+      if (propStep(prevTs)) break;
     }
     syncShown();
     refresh();
@@ -751,44 +1099,55 @@
     next(n > 0 ? n : Math.max(1, S.bars.length - 1 - S.cursor));   // no next candle: run to the end of the data
   }
 
-  function canBack() { var n = backBars(); return !!lastState && n > 0 && O.canStepBack(lastState, S.cursor, n); }
+  /* The prop guard cannot be rewound honestly (an earlier day's daily anchor is gone), so a
+     session with prop rules never steps back. */
+  function canBack() {
+    if (session.prop) return false;
+    var n = backBars();
+    return !!lastState && n > 0 && S.cursor - n >= 0 && O.canStepBack(lastState, S.bars[S.cursor - n].time);
+  }
   function stepBack() {
+    if (checkStale()) return;
     if (!canBack()) {
-      toast(lastState && (lastState.open.length || lastState.pending.length)
+      toast(session.prop ? "Step back is off in a session with prop rules." : lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
         : backBars() > 0 ? "You can't rewind past your last order \u2014 those bars are already traded."
         : "There is no earlier candle in this session.");
       return;
     }
     S.cursor -= backBars();
+    session.clockTs = curBar().time;
     render();
     tick();
   }
   // Load the next month when `idx` is within two trading days (plus two steps of
-  // `n` bars) of the loaded end. Append-only: placedIdx and every other stored
-  // bar index must stay valid. A Load/Random while the chunk is in flight swaps
-  // S.bars, so the stale chunk is dropped rather than appended to the new session.
+  // `n` bars) of the charted series' loaded end. Append-only: the indices orders.js
+  // derives from stored times must stay valid. A Load/Random (or a symbol switch)
+  // while the chunk is in flight swaps S.bars, so the stale chunk is dropped.
   async function ensureAhead(idx, n) {
     var margin = 2 * 288 + 2 * (n || 0);
     if (idx + margin < S.bars.length) return true;
-    var bars = S.bars, sym = S.inst.symbol;
+    var bars = S.bars, sym = S.inst.symbol, my = epoch;
     var lastMonth = iso(bars[bars.length - 1].time).slice(0, 7);
     var nm = D.nextMonth(sym, lastMonth);
     if (!nm) return false;
     var more = await D.loadChunk(sym, nm);
-    if (S.bars !== bars) return false;
+    if (S.bars !== bars || my !== epoch) return false;
     var lastT = bars[bars.length - 1].time;
     more.forEach(function (b) { if (b.time > lastT) bars.push(b); });
     return more.length > 0;
   }
   // Advance to `target`, stopping early at the first order event so nothing is skipped.
   async function advanceTo(target, excludeId) {
-    var bars = S.bars;
+    var bars = S.bars, my = epoch;
     await ensureAhead(target);
-    if (S.bars !== bars) return;   // a Load/Random swapped the session while we waited
-    var to = Math.min(target, S.bars.length - 1);
-    var ev = O.nextEvent(session.book, S.bars, S.cursor, to, excludeId);
-    var stopAt = ev > 0 && ev < to ? ev : to;
+    if (S.bars !== bars || my !== epoch) return;   // a Load/Random or a symbol switch while we waited
+    var to = Math.min(target, S.bars.length - 1), toTs = S.bars[to].time;
+    await extendOthers(toTs);
+    if (S.bars !== bars || my !== epoch) return;
+    // The first event on any symbol stops the charted symbol at its first bar at or after it.
+    var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, toTs, excludeId);
+    var stopAt = ev > 0 && ev < toTs ? O.idxAt(S.bars, ev - 1) + 1 : to;
     next(stopAt - S.cursor);
     if (stopAt < to) toast("Stopped: an order changed on the way.");
   }
@@ -803,24 +1162,29 @@
     if (at < 0) { toast("No more data ahead."); return; }
     await advanceTo(at, null);
   }
+  /* Run the clock to the bar a position closes on (on its own symbol), stopping
+     first at an earlier event of another order. */
   async function goClosed(id) {
-    var bars = S.bars;
-    var o = O.get(session.book, id);
+    var bars = S.bars, my = epoch;
+    var o = O.get(session.book, id), ser = SER[o.symbol];
+    if (!ser) return;
     for (var tries = 0; tries < 3; tries++) {
-      if (S.bars !== bars) return;
-      var r = F.resolve(o, S.bars, S.bars.length - 1, Co.model(o.costs || Co.snapshot("research"), o.pip || 0.0001));
-      if (r.exitIdx > 0) {
-        if (r.exitIdx <= S.cursor) return;
-        var ev = O.nextEvent(session.book, S.bars, S.cursor, r.exitIdx, id);
-        if (ev > 0 && ev < r.exitIdx) {
-          await advanceTo(ev, id);
-          if (S.bars === bars) toast("Stopped early: another order changed first.");
+      var r = O.resolveOrder(o, ser.bars, ser.bars.length - 1);
+      if (r.exitIdx >= 0) {
+        var exitTs = ser.bars[r.exitIdx].time;
+        if (exitTs <= session.clockTs) return;
+        await safeExtend(SER[S.inst.symbol], exitTs);
+        if (S.bars !== bars || my !== epoch) return;
+        var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, exitTs, id);
+        if (ev > 0 && ev < exitTs) {
+          await advanceTo(O.idxAt(S.bars, ev - 1) + 1, id);
+          if (S.bars === bars && my === epoch) toast("Stopped early: another order changed first.");
           return;
         }
-        return advanceTo(r.exitIdx, id);
+        return advanceTo(O.idxAt(S.bars, exitTs - 1) + 1, id);
       }
-      var more = await ensureAhead(S.bars.length + 1);
-      if (S.bars !== bars) return;
+      var more = await safeExtend(ser, ser.bars[ser.bars.length - 1].time);
+      if (S.bars !== bars || my !== epoch) return;
       if (!more) break;
     }
     toast("That position is still open at the end of the data.");
@@ -831,39 +1195,12 @@
   }
   function toggleAuto() {
     if (S.timer) return stopAuto();
-    if ($("next1").disabled) return;
+    if ($("next1").disabled || staleLocked) return;
     $("play").textContent = "Pause";
     S.timer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
-  function statsFor(rows) {
-    var rs = rows.map(function (t) { return t.r; });
-    var n = rs.length;
-    if (!n) return null;
-    var wins = rs.filter(function (r) { return r > 0; });
-    var losses = rs.filter(function (r) { return r <= 0; });
-    var total = rs.reduce(function (a, b) { return a + b; }, 0);
-    var grossWin = wins.reduce(function (a, b) { return a + b; }, 0);
-    var grossLoss = Math.abs(losses.reduce(function (a, b) { return a + b; }, 0));
-    var peak = 0, equity = 0, dd = 0;
-    for (var i = 0; i < n; i++) {
-      equity += rs[i];
-      if (equity > peak) peak = equity;
-      if (peak - equity > dd) dd = peak - equity;
-    }
-    return {
-      n: n,
-      winRate: (wins.length / n) * 100,
-      total: total,
-      expectancy: total / n,
-      avgWin: wins.length ? grossWin / wins.length : 0,
-      avgLoss: losses.length ? grossLoss / losses.length : 0,
-      profitFactor: grossLoss > 0 ? grossWin / grossLoss : (grossWin > 0 ? Infinity : 0),
-      maxDD: dd,
-    };
-  }
-
   function statCell(label, value, cls) {
     return '<div><dt>' + label + '</dt><dd' + (cls ? ' class="' + cls + '"' : "") + ">" + value + "</dd></div>";
   }
@@ -873,30 +1210,162 @@
     tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
-      return "<tr><td class='l'>" + (i + 1) + "</td><td class='l'>" + esc(t.symbol) +
+      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + (i + 1) + (t.notes ? " ✎" : "") + "</td><td class='l'>" + esc(t.symbol) +
         "</td><td class='l'>" + esc(t.dir) + "</td><td class='" + cls + "'>" +
         (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cls + "'>" + cash +
         "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
         "</td><td>" + esc(t.reason) + "</td></tr>";
     }).join("");
-    var presets = {};
-    session.journal.forEach(function (r) { presets[r.legacy ? "research-v1" : (r.costs || "research")] = true; });
-    $("mixedWarn").hidden = Object.keys(presets).length <= 1;
+    var s = window.ReplayStats.summary(session.journal, { beThreshold: 0 });
+    $("mixedWarn").hidden = !(s && s.mixedPresets);
     $("logempty").hidden = session.journal.length > 0;
-
-    var s = statsFor(session.journal);
     if (!s) { $("stats").innerHTML = ""; return; }
-    var net = session.journal.filter(function (r) { return !r.legacy; })
-      .reduce(function (a, r) { return a + (r.cash || 0); }, 0);
+    var net = s.netCash;
     var pf = s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2);
     $("stats").innerHTML =
       statCell("Trades", s.n) +
       statCell("Win rate", s.winRate.toFixed(0) + "%") +
-      statCell("Total R", (s.total >= 0 ? "+" : "") + s.total.toFixed(1), s.total >= 0 ? "pos" : "neg") +
-      statCell("Expectancy", (s.expectancy >= 0 ? "+" : "") + s.expectancy.toFixed(2) + "R", s.expectancy >= 0 ? "pos" : "neg") +
+      statCell("Total R", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1), s.totalR >= 0 ? "pos" : "neg") +
+      statCell("Expectancy", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
       statCell("Profit factor", pf) +
-      statCell("Max DD", "−" + s.maxDD.toFixed(1) + "R") +
+      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R") +
       statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
+  }
+
+  /* --- trade entry: notes, tags and the chart as it stood at the close ---------- */
+  var shotUrl = null, shotFor = -1;
+  function revokeShot() {
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = null;
+    $("tdShot").removeAttribute("src");
+  }
+  function showShot(blob) {
+    revokeShot();
+    if (blob) { shotUrl = URL.createObjectURL(blob); $("tdShot").src = shotUrl; }
+    $("tdShot").hidden = !blob;
+    $("tdNoShot").hidden = !!blob;
+  }
+  /* The Notion relay exists only when the research API serves this app at /replay/ on
+     this machine. Anywhere else no request is made at all. */
+  var relay = false;
+  function probeRelay() {
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (!local || location.pathname.indexOf("/replay/") !== 0) return;
+    fetch("/replay/notion/health").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { relay = !!(j && j.ok && j.configured); })
+      .catch(function () {});
+  }
+  function notionRow(t) {
+    var sim = t.sim, risk = sim ? Math.abs(sim.entry - t.sl) : 0;
+    var last = t.targets && t.targets.length ? t.targets[t.targets.length - 1].price : null;
+    return {
+      symbol: t.symbol, dir: t.dir, placedTime: t.placedTime, r: t.r,
+      plannedRR: sim && risk > 0 && last != null ? Math.round((Math.abs(last - sim.entry) / risk) * 100) / 100 : null,
+      riskPct: sim && risk > 0 ? Math.round(((risk / sim.pip) * sim.pipValue * t.lots / session.startBalance) * 10000) / 100 : null,
+      model: t.model || null, session: t.session || null,
+    };
+  }
+  /* Rows whose Send is in flight. Kept here, not on the row, so save() never stores it. */
+  var sending = [];
+  function syncNotionBtn(t) {
+    var b = $("tdNotion"), busy = !!t && sending.indexOf(t) !== -1;
+    b.hidden = !(relay && t && !t.legacy);
+    b.disabled = !!(t && t.notion) || busy;
+    b.textContent = t && t.notion ? "Sent to Notion ✓" : busy ? "Sending…" : "Send to Notion";
+  }
+  function notionWhy(r, j) {
+    if (j && j.reason) return j.reason;
+    if (j && j.detail) return typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    return "HTTP " + r.status;
+  }
+  $("tdNotion").onclick = function () {
+    var i = shotFor, t = session.journal[i];
+    if (!t || t.notion || sending.indexOf(t) !== -1) return;
+    sending.push(t);
+    syncNotionBtn(t);
+    function done() {
+      sending.splice(sending.indexOf(t), 1);
+      if (shotFor === i) syncNotionBtn(t);
+    }
+    fetch("/replay/notion", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(notionRow(t)) })
+      .then(function (r) {
+        return r.json().then(function (j) { return { r: r, j: j }; }, function () { return { r: r, j: null }; });
+      })
+      .then(function (x) {
+        if (x.r.ok && x.j && x.j.written) {
+          t.notion = x.j.url || true;
+          save();
+          toast("Sent to Notion.");
+        } else {
+          toast("Notion: " + notionWhy(x.r, x.j));
+        }
+        done();
+      }, function (err) {
+        toast("Notion: " + String((err && err.message) || err));
+        done();
+      });
+  };
+  function openTrade(i) {
+    var t = session.journal[i];
+    if (!t) return;
+    shotFor = i;
+    var dollars = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+$" : "−$") + Math.abs(t.cash).toFixed(2);
+    $("tdTitle").textContent = "#" + (i + 1) + " " + t.symbol + " " + t.dir + " · " + (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R";
+    $("tdFacts").textContent = "Placed " + clockText(t.placedTime != null ? t.placedTime : t.entryTime) +
+      " · exit " + clockText(t.exitTime) + " (" + t.reason + ") · " +
+      (t.lots != null ? t.lots + " lots · " : "") + (t.costs || "research") + " costs · MFE " + (t.mfeR || 0).toFixed(1) +
+      "R · MAE " + (t.maeR || 0).toFixed(1) + "R · " + dollars;
+    $("tdNotes").value = t.notes || "";
+    $("tdTags").value = (t.tags || []).join(", ");
+    $("tdPrev").disabled = i <= 0;
+    $("tdNext").disabled = i >= session.journal.length - 1;
+    syncNotionBtn(t);
+    showShot(null);
+    $("tdNoShot").hidden = true;   // not known yet; the lookup below decides
+    if (!$("tradeDlg").open) $("tradeDlg").showModal();
+    var ask = function () { return Sh ? Sh.get(Sh.key(session.id, t)) : Promise.reject(new Error("no snapshots")); };
+    var show = function (blob) { if (shotFor === i && $("tradeDlg").open) showShot(blob || null); };
+    ask().then(show, function () { show(null); });
+  }
+  $("tradelog").addEventListener("click", function (e) {
+    var tr = e.target.closest && e.target.closest("tr.jrow");
+    if (tr) openTrade(+tr.getAttribute("data-i"));
+  });
+  $("tradelog").addEventListener("keydown", function (e) {
+    var tr = e.target.closest && e.target.closest("tr.jrow");
+    if (tr && e.key === "Enter") { e.preventDefault(); openTrade(+tr.getAttribute("data-i")); }
+  });
+  $("tdNotes").addEventListener("input", function () {
+    var t = session.journal[shotFor];
+    if (!t) return;
+    t.notes = this.value.slice(0, 4000);
+    save();
+    var cell = $("tradelog").querySelector("tr[data-i='" + shotFor + "'] td");
+    if (cell) cell.textContent = (shotFor + 1) + (t.notes ? " ✎" : "");
+  });
+  /* Commit the tags field to the row on screen. Runs on change and again on close, so Esc
+     in the field keeps what was typed. */
+  function commitTags() {
+    var t = session.journal[shotFor];
+    if (!t) return;
+    var tags = $("tdTags").value.split(",").map(function (x) { return x.trim().slice(0, 24); })
+      .filter(function (x, k, all) { return x && all.indexOf(x) === k; }).slice(0, 12);
+    $("tdTags").value = tags.join(", ");
+    if (JSON.stringify(tags) === JSON.stringify(t.tags || [])) return;
+    t.tags = tags;
+    save();
+    renderJournal();
+  }
+  $("tdTags").addEventListener("change", commitTags);
+  $("tdPrev").onclick = function () { openTrade(shotFor - 1); };
+  $("tdNext").onclick = function () { openTrade(shotFor + 1); };
+  $("tradeDlg").addEventListener("close", function () { commitTags(); shotFor = -1; revokeShot(); });
+
+  /* A quoted CSV text cell. A value a spreadsheet would read as a formula gets a leading '. */
+  function csvText(v) {
+    v = v == null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+    return '"' + v.replace(/"/g, '""') + '"';
   }
 
   function exportCsv() {
@@ -904,17 +1373,21 @@
     if (!rows.length) { toast("Nothing to export yet."); return; }
     var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
-      "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs"];
+      "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs", "tags", "notes"];
     var lines = [head.join(",")];
+    /* A missing or non-numeric value exports as an empty cell rather than throwing. */
+    function num(v, d) { return typeof v === "number" && isFinite(v) ? (d == null ? String(v) : v.toFixed(d)) : ""; }
+    function time(ts) { return typeof ts === "number" && isFinite(ts) ? iso(ts) : ""; }
     rows.forEach(function (t, i) {
-      var d = t.digits || 5;
+      var d = typeof t.digits === "number" && t.digits >= 0 && t.digits <= 10 ? t.digits : 5;
       var placed = t.placedTime != null ? t.placedTime : t.entryTime;
-      var tp = t.targets && t.targets.length ? t.targets[t.targets.length - 1].price : t.tp;
+      var tp = t.targets && t.targets.length && t.targets[t.targets.length - 1] ? t.targets[t.targets.length - 1].price : t.tp;
       lines.push([
-        i + 1, t.symbol, t.dir, t.type || "market", iso(placed), iso(t.fillTime || placed),
-        t.entry != null ? t.entry.toFixed(d) : "", t.sl.toFixed(d), tp != null ? tp.toFixed(d) : "",
-        iso(t.exitTime), t.reason, t.r.toFixed(4), t.risk != null ? t.risk : "", (t.plannedRR || 0).toFixed(2),
-        t.lots != null ? t.lots : "", t.cash.toFixed(2), t.costs, (t.mfeR || 0).toFixed(2), (t.maeR || 0).toFixed(2), (t.legs || []).length,
+        i + 1, csvText(t.symbol), csvText(t.dir), csvText(t.type || "market"), time(placed), time(t.fillTime || placed),
+        num(t.entry, d), num(t.sl, d), num(tp, d),
+        time(t.exitTime), csvText(t.reason), num(t.r, 4), num(t.risk), num(t.plannedRR || 0, 2),
+        num(t.lots), num(t.cash, 2), csvText(t.costs), num(t.mfeR || 0, 2), num(t.maeR || 0, 2), Array.isArray(t.legs) ? t.legs.length : 0,
+        csvText(Array.isArray(t.tags) ? t.tags.join(";") : ""), csvText(t.notes || ""),
       ].join(","));
     });
     var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
@@ -961,7 +1434,7 @@
     var day = 1 + Math.floor(Math.random() * 26);
     var picked = m + "-" + String(day).padStart(2, "0");
     $("start").value = picked;
-    loadSession(S.inst.symbol, picked);
+    openSession(picked, S.inst.symbol, null, true);
   }
 
   function armTool(btn) {
@@ -986,7 +1459,7 @@
       return "<option value=\"" + esc(k) + "\">" + esc(Co.PRESETS[k].label) + "</option>";
     }).join("");
     if (!Co.PRESETS[session.prefs.costs]) session.prefs.costs = "research";
-    sel.value = session.prefs.costs;
+    syncCostSel();
     $("startBal").value = session.startBalance;
     var c = session.prefs.custom || Co.snapshot("custom");
     [["cSpreadKz", "spreadKz"], ["cSpreadOff", "spreadOff"], ["cMkt", "marketSlip"], ["cStop", "stopSlip"], ["cComm", "commission"]]
@@ -1002,16 +1475,17 @@
           ticket.refresh();
         };
       });
-    $("customCosts").hidden = sel.value !== "custom";
     sel.onchange = function () {
-      session.prefs.costs = this.value;
+      // A preset chosen with a symbol on the chart is that symbol's; before any, the session default.
+      if (S.inst) session.prefs.costsBySymbol[S.inst.symbol] = this.value;
+      else session.prefs.costs = this.value;
       $("customCosts").hidden = this.value !== "custom";
       save();
       ticket.refresh();
     };
     $("startBal").onchange = function () {
       var v = Number(String(this.value).trim());
-      if (session.book.orders.length || !isFinite(v) || !(v > 0)) { this.value = session.startBalance; return; }
+      if (session.book.orders.length || propStarted() || !isFinite(v) || !(v > 0)) { this.value = session.startBalance; return; }
       session.startBalance = v;
       save();
       refresh();
@@ -1019,7 +1493,15 @@
     };
   }
 
+  /* The cost select shows the charted symbol's preset (or the session default). */
+  function syncCostSel() {
+    var name = costsName();
+    $("costPreset").value = Co.PRESETS[name] ? name : "research";
+    $("customCosts").hidden = $("costPreset").value !== "custom";
+  }
+
   async function boot() {
+    probeRelay();
     initAccountBox();
     renderJournal();
 
@@ -1044,14 +1526,13 @@
 
     // Priority: a shared link, then the last local session, then a sane default.
     var params = new URLSearchParams(location.search);
-    var saved = session;
-    var symbol = params.get("sym") || (saved && saved.symbol) || manifest.instruments[0].symbol;
-    var tfId = params.get("tf") || (saved && saved.tf) || "5m";
+    var symbol = params.get("sym") || session.symbol || session.symbols[0] || manifest.instruments[0].symbol;
+    var tfId = params.get("tf") || session.tf || "5m";
     var inst = D.instrument(symbol) || manifest.instruments[0];
     symbol = inst.symbol;
-    var from = params.get("from") || (saved && saved.start) || defaultDate(inst);
+    var from = params.get("from") || session.start || defaultDate(inst);
     var atParam = parseInt(params.get("at"), 10);   // an invalid ?at= is ignored
-    var at = isFinite(atParam) && atParam >= 0 ? atParam : (saved && saved.cursor);
+    var at = isFinite(atParam) && atParam >= 0 ? atParam : null;
 
     S.tf = tfId;
     S.tfSec = D.timeframe(tfId).seconds;
@@ -1065,13 +1546,24 @@
       $("start").max = i.end;
     }
 
-    /* A link or default that points at another session must not discard live
-       orders saved in this one: reopen the saved session and say why. */
-    var differs = session.symbol && session.start && session.cursor != null && D.instrument(session.symbol) &&
-      (session.symbol !== symbol || session.start !== from);
-    if (differs && session.book.orders.length) {
+    /* Another date (or a session never opened) starts over. Symbols no longer do: a
+       ?sym= of the same session is charted alongside the others on the same clock. */
+    var restart = !session.start || session.start !== from || (session.clockTs == null && session.cursor == null);
+    /* A started prop session keeps its date: a link to another one reopens it and says why. */
+    if (restart && propStarted() && session.start) {
+      var keep = D.instrument(session.symbol) ? session.symbol : symbol;
+      show(keep, session.start);
+      await openSession(session.start, keep, null, false);
+      ticket.drawChecklist();
+      toast(NO_PROP_RESTART);
+      return;
+    }
+    /* A link or default that points at another date must not discard live orders
+       saved in this session: reopen it and say why. */
+    if (restart && session.start && session.book.orders.length && D.instrument(session.symbol)) {
       show(session.symbol, session.start);
-      await loadSession(session.symbol, session.start, session.cursor);
+      await openSession(session.start, session.symbol, null, false);
+      ticket.drawChecklist();
       var live = state();
       if (live.open.length || live.pending.length) {
         toast("You have open orders in " + session.symbol + " " + session.start +
@@ -1080,7 +1572,8 @@
       }
     }
     show(symbol, from);
-    await loadSession(symbol, from, at);
+    await openSession(from, symbol, at, restart);
+    ticket.drawChecklist();
   }
 
   function defaultDate(inst) {
@@ -1099,6 +1592,7 @@
     },
     place: place,
     drawDraft: drawDraft,
+    strategy: function () { return session.strategyId ? Se.strategy(storage, session.strategyId) : null; },
   });
   /* One balance for the header and for risk-of-current sizing. */
   function balanceOf(st) { return window.ReplayAccount.balance(session.startBalance, session.journal, st ? st.open : []); }
@@ -1115,7 +1609,8 @@
   }
 
   /* --- wiring --------------------------------------------------------------------- */
-  $("load").onclick = function () { loadSession($("symbol").value, $("start").value); };
+  /* The symbol select already charts its value; while that symbol is still loading, Load takes it over. */
+  $("load").onclick = function () { openSession($("start").value, $("symbol").value || S.inst.symbol, null, true); };
   $("random").onclick = randomDate;
   $("next1").onclick = function () { stepFwd(); };
   $("next10").onclick = function () { next(10); };
@@ -1207,19 +1702,19 @@
   $("share").onclick = shareLink;
 
   $("reset").onclick = function () {
+    if (checkStale()) return;
+    // The balance is the start plus the journal: clearing it would hand a started prop
+    // session its losses back while the rules keep running.
+    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started."); return; }
     if (!session.journal.length) { toast("The journal is already empty."); return; }
     if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
     session.journal = [];
+    if (Sh) Sh.removeSession(session.id).catch(function () {});
     refresh();
     toast("Journal cleared.");
   };
 
-  $("symbol").onchange = function () {
-    var inst = D.instrument(this.value);
-    $("start").min = inst.start;
-    $("start").max = inst.end;
-    loadSession(this.value, $("start").value);
-  };
+  $("symbol").onchange = function () { chartSymbol(this.value); };
 
   $("tf").onchange = function () {
     S.tf = this.value;
@@ -1281,7 +1776,7 @@
     return h;
   }
   function overlaySpec(d) {
-    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: d.lock, visible: d.visible };
+    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: !!d.lock, visible: d.visible !== false };
     if (d.styles) spec.styles = d.styles;
     if (d.extendData != null) spec.extendData = d.extendData;
     spec.mode = magnetMode();
@@ -1423,9 +1918,10 @@
   function renderTree() {
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
+      var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
       return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(DRAW_LABELS[d.name] || d.name) + " " + (i + 1) + "</span>" +
-        "<button data-act='visible' aria-pressed='" + (!d.visible) + "' aria-label='" + (d.visible ? "Hide" : "Show") + "' title='" + (d.visible ? "Hide" : "Show") + "'>" + (d.visible ? "◉" : "○") + "</button>" +
-        "<button data-act='lock' aria-pressed='" + d.lock + "' aria-label='" + (d.lock ? "Unlock" : "Lock") + "' title='" + (d.lock ? "Unlock" : "Lock") + "'>" + (d.lock ? "🔒" : "🔓") + "</button>" +
+        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
+        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
     }).join("");
     $("treeEmpty").hidden = list.length > 0;
@@ -1437,14 +1933,14 @@
     if (!d || !shownAt(d)) return;
     if (b.dataset.act === "remove") { doCmd({ op: "remove", before: d, after: null }); return; }
     var after = JSON.parse(JSON.stringify(d));
-    if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = !d.visible;
+    if (b.dataset.act === "lock") after.lock = !d.lock; else after.visible = d.visible === false;
     doCmd({ op: "modify", before: d, after: after });
   });
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open) return;
+    if ($("keysDlg").open || $("tradeDlg").open) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -1499,28 +1995,35 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if ($("keysDlg").open || $("tradeDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
     if (e.key === "?") { e.preventDefault(); openKeys(); }
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
-    else if (k === " " || e.key === "Spacebar") { e.preventDefault(); toggleAuto(); }
+    else if (k === " " || e.key === "Spacebar") { e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1); }
+    else if (k === "p") { e.preventDefault(); toggleAuto(); }
     else if (k === "b") { ticket.setDir("long"); }
     else if (k === "s") { ticket.setDir("short"); }
     else if (k === "r") { randomDate(); }
     else if (k === "j") { jump("session"); }
     else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
-    else if (k === "enter") { if (!$("enter").disabled) $("enter").onclick(); }
+    else if (k === "enter") {
+      // On a focused button or link Enter already activates it natively (the Place button included);
+      // acting here as well would fire its handler twice, or press a second button's action.
+      if (tag === "button" || tag === "a" || (e.target.closest && e.target.closest("tr.jrow"))) return;
+      if (!$("enter").disabled) { e.preventDefault(); $("enter").onclick(); }
+    }
   });
 
   window.addEventListener("resize", function () { chart.resize(); });
 
   if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
 
-  window.__replay = { snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+  window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
+    SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions
       var ov = chart.getOverlayById(id);

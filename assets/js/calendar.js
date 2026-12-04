@@ -35,7 +35,22 @@
     return -1;
   }
 
-  var api = { etMinutes: etMinutes, fxDayKey: fxDayKey, nextJump: nextJump };
+  /* The Europe/Prague calendar day, for the prop daily reset. Prague is always a whole
+     number of hours from UTC, so the day is cached per UTC hour. */
+  var pfmt = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Prague", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" });
+  var pcache = {};
+  function pragueDayKey(ts) {
+    var hourKey = Math.floor(ts / 3600), key = pcache[hourKey];
+    if (!key) {
+      var p = {};
+      pfmt.formatToParts(new Date(hourKey * 3600 * 1000)).forEach(function (x) { p[x.type] = x.value; });
+      key = pcache[hourKey] = p.year + "-" + p.month + "-" + p.day;
+    }
+    return key;
+  }
+
+  var api = { etMinutes: etMinutes, etParts: parts, fxDayKey: fxDayKey, nextJump: nextJump, pragueDayKey: pragueDayKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayCalendar = api;
 })(this);

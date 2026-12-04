@@ -1,0 +1,300 @@
+/* ==========================================================================
+   The sessions page: create, open, rename, duplicate, export, import and
+   delete named sessions. All state lives in localStorage via ReplaySessions.
+   ========================================================================== */
+(function () {
+  "use strict";
+  var St = window.ReplayStore, Se = window.ReplaySessions, D = window.ReplayData, Co = window.ReplayCosts;
+  var $ = function (id) { return document.getElementById(id); };
+  var storage = (function () {
+    try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
+  })();
+  var manifest = null;
+  var renaming = null;
+  var editing = null;       // {id, rules} while a saved strategy is loaded into the form
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function money(v) {
+    var abs = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return (v < 0 ? "-$" : "+$") + abs;
+  }
+  function plain(v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
+
+  function applyTheme() {
+    document.documentElement.dataset.theme = St.theme(storage);
+  }
+
+  /* --- the form ------------------------------------------------------------ */
+  function defaultDate(inst) {
+    // Middle of coverage, day 05: the same rule as the app's own default.
+    return inst.months[Math.floor(inst.months.length / 2)] + "-05";
+  }
+  function chosen() {
+    return Array.prototype.slice.call(document.querySelectorAll('#newSymbols input[name="sym"]:checked'))
+      .map(function (b) { return b.value; });
+  }
+  function syncDateRange() {
+    var insts = chosen().map(function (s) { return D.instrument(s); }).filter(Boolean);
+    if (!insts.length) return;
+    var min = insts.map(function (i) { return i.start; }).sort().pop();
+    var max = insts.map(function (i) { return i.end; }).sort()[0];
+    $("newStart").min = min;
+    $("newStart").max = max;
+  }
+  function syncProp() {
+    var on = $("newProp").checked;
+    ["propDaily", "propMax", "propTarget"].forEach(function (id) { $(id).disabled = !on; });
+  }
+  function fillForm() {
+    $("newSymbols").innerHTML = manifest.instruments.map(function (i, k) {
+      return '<label class="symopt"><input type="checkbox" name="sym" value="' + esc(i.symbol) + '"' + (k === 0 ? " checked" : "") + " /> " + esc(i.symbol) + "</label>";
+    }).join("");
+    $("newCosts").innerHTML = Object.keys(Co.PRESETS).filter(function (k) { return k !== "custom"; }).map(function (k) {
+      return '<option value="' + esc(k) + '">' + esc(Co.PRESETS[k].label) + "</option>";
+    }).join("");
+    $("newStart").value = defaultDate(manifest.instruments[0]);
+    syncDateRange();
+    syncProp();
+  }
+  function pct(id) { var t = String($(id).value).trim(); return t === "" ? NaN : Number(t); }
+
+  function readForm() {
+    var name = $("newName").value.trim();
+    if (!name) return { error: "Give the session a name." };
+    var balance = Number(String($("newBalance").value).trim());
+    if (!isFinite(balance) || !(balance > 0)) return { error: "The starting balance must be above 0." };
+    var symbols = chosen();
+    if (!symbols.length) return { error: "Pick at least one instrument." };
+    var date = $("newStart").value;
+    if (!date) return { error: "Pick a start date." };
+    for (var i = 0; i < symbols.length; i++) {
+      var inst = D.instrument(symbols[i]);
+      if (!inst || date < inst.start || date > inst.end || inst.months.indexOf(date.slice(0, 7)) === -1) {
+        return { error: symbols[i] + " has data from " + (inst ? inst.start + " to " + inst.end : "—") + "; pick a start date inside that range." };
+      }
+    }
+    var prop = null;
+    if ($("newProp").checked) {
+      var daily = pct("propDaily"), max = pct("propMax"), target = pct("propTarget");
+      if (!(daily > 0 && daily <= 100)) return { error: "Daily loss must be above 0 and at most 100." };
+      if (!(max > 0 && max <= 100)) return { error: "Max loss must be above 0 and at most 100." };
+      if (!(target >= 0)) return { error: "The profit target must be 0 or more." };
+      prop = { dailyLossPct: daily / 100, maxLossPct: max / 100, targetPct: target / 100 };
+    }
+    return { opts: { name: name, startBalance: balance, symbols: symbols, start: date, costs: $("newCosts").value, prop: prop,
+      strategyId: $("newStrategy").value || null } };
+  }
+  function create() {
+    var r = readForm();
+    $("newError").textContent = r.error || "";
+    if (r.error) return;
+    try { Se.create(storage, r.opts); } catch (e) { $("newError").textContent = e.message; return; }
+    $("newName").value = "";
+    render();
+  }
+
+  /* --- the list ------------------------------------------------------------ */
+  function card(r) {
+    var meta = [];
+    if (r.symbols.length) meta.push(esc(r.symbols.join(", ")));
+    meta.push(esc(r.start || "no start date"));
+    meta.push(r.trades + (r.trades === 1 ? " trade" : " trades"));
+    meta.push('<span class="' + (r.net < 0 ? "neg" : r.net > 0 ? "pos" : "") + '">' + money(r.net) + "</span>");
+    meta.push("from " + plain(r.startBalance));
+    var strategyOpts = '<option value="">No checklist</option>' + Se.strategies(storage).map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === r.strategyId ? " selected" : "") + ">" + esc(x.name) + "</option>";
+    }).join("");
+    var badge = r.status ? ' <span class="badge ' + esc(r.status) + '">' + esc(r.status) + "</span>" : "";
+    var cur = r.current ? ' <span class="tag lo">current</span>' : "";
+    return '<article class="sess" data-id="' + esc(r.id) + '"' + (r.current ? ' aria-current="true"' : "") + ">" +
+      '<div class="sesshead"><span class="sname">' + esc(r.name) + "</span>" + cur + badge + "</div>" +
+      '<p class="smeta">' + meta.join(" · ") + "</p>" +
+      '<label class="sstrat">Checklist <select data-act="strategy" aria-label="Checklist for ' + esc(r.name) + '">' + strategyOpts + "</select></label>" +
+      '<div class="sessact">' +
+      '<button data-act="open" class="btn-amber">Open</button>' +
+      '<button data-act="rename" class="btn-ghost">Rename</button>' +
+      '<button data-act="duplicate" class="btn-ghost">Duplicate</button>' +
+      '<button data-act="export" class="btn-ghost">Export</button>' +
+      '<button data-act="delete" class="btn-ghost">Delete</button>' +
+      "</div></article>";
+  }
+  function render() {
+    var rows = Se.list(storage);
+    $("sessList").innerHTML = rows.length ? rows.map(card).join("") : '<p class="empty">No sessions yet. Create one above.</p>';
+    var q = Se.quota(storage);
+    $("quota").textContent = (q / (1024 * 1024)).toFixed(1) + " MB of browser storage used";
+    $("quotaWarn").hidden = !Se.overQuota(storage);
+  }
+
+  /* --- strategies ------------------------------------------------------------ */
+  function renderStrategies() {
+    var list = Se.strategies(storage);
+    $("stratList").innerHTML = list.length ? list.map(function (s) {
+      return '<article class="strat" data-id="' + esc(s.id) + '"><div class="sesshead"><span class="stname">' + esc(s.name) + "</span></div>" +
+        "<ul>" + s.rules.map(function (r) {
+          return "<li>" + esc(r.text) + (r.required ? ' <span class="req">required</span>' : "") + "</li>";
+        }).join("") + "</ul>" +
+        '<div class="sessact"><button data-act="edit" class="btn-ghost" type="button">Edit</button>' +
+        '<button data-act="delete" class="btn-ghost" type="button">Delete</button></div></article>';
+    }).join("") : '<p class="empty">No strategies yet. Add one below.</p>';
+    var pick = $("newStrategy"), keep = pick.value;
+    pick.innerHTML = '<option value="">No checklist</option>' + list.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + "</option>";
+    }).join("");
+    pick.value = list.some(function (s) { return s.id === keep; }) ? keep : "";
+  }
+  function clearStrategyForm() {
+    editing = null;
+    $("stratName").value = "";
+    $("stratRules").value = "";
+    $("stratError").textContent = "";
+    $("stratSave").textContent = "Save strategy";
+  }
+  function saveStrategy() {
+    try {
+      Se.saveStrategy(storage, { id: editing ? editing.id : undefined, name: $("stratName").value,
+        rules: Se.parseRules($("stratRules").value, editing ? editing.rules : null) });
+    } catch (e) {
+      $("stratError").textContent = e.message;
+      return;
+    }
+    clearStrategyForm();
+    renderStrategies();
+    render();
+  }
+  function onStrategyAction(ev) {
+    var btn = ev.target.closest("button[data-act]");
+    var art = btn && btn.closest("article.strat");
+    var s = art && Se.strategy(storage, art.getAttribute("data-id"));
+    if (!s) return;
+    if (btn.getAttribute("data-act") === "edit") {
+      editing = { id: s.id, rules: s.rules };
+      $("stratName").value = s.name;
+      $("stratRules").value = Se.rulesText(s);
+      $("stratError").textContent = "";
+      $("stratSave").textContent = "Update strategy";
+      $("stratName").focus();
+    } else if (confirm("Delete the strategy “" + s.name + "”? Sessions that use it lose their checklist; trades already taken keep their ticks.")) {
+      Se.removeStrategy(storage, s.id);
+      Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
+      if (editing && editing.id === s.id) clearStrategyForm();
+      renderStrategies();
+      render();
+    }
+  }
+  function setStrategy(id, strategyId) {
+    var s = Se.get(storage, id);
+    if (!s) return;
+    s.strategyId = strategyId || null;
+    St.save(storage, s, true);
+  }
+
+  function slug(name) {
+    return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "session";
+  }
+  function download(id) {
+    var s = Se.get(storage, id);
+    if (!s) return;
+    var blob = new Blob([Se.exportJson(s)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "smc-replay-" + slug(s.name) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function onAction(ev) {
+    var btn = ev.target.closest("button[data-act]");
+    if (!btn) return;
+    var art = btn.closest("article.sess");
+    var id = art && art.getAttribute("data-id");
+    if (!id) return;
+    var act = btn.getAttribute("data-act");
+    if (act === "open") {
+      Se.setCurrent(storage, id);
+      location.href = "../";
+    } else if (act === "rename") {
+      var s = Se.get(storage, id);
+      if (!s) return;
+      renaming = id;
+      $("renameInput").value = s.name;
+      $("renameError").textContent = "";
+      $("renameDlg").showModal();
+      $("renameInput").select();
+    } else if (act === "duplicate") {
+      $("importError").textContent = "";
+      try { Se.duplicate(storage, id); } catch (e) { $("importError").textContent = e.message; return; }
+      render();
+    } else if (act === "export") {
+      download(id);
+    } else if (act === "delete") {
+      var t = Se.get(storage, id);
+      if (!t) return;
+      if (confirm("Delete “" + t.name + "” and its " + t.journal.length + (t.journal.length === 1 ? " trade" : " trades") + "? This cannot be undone.")) {
+        Se.remove(storage, id, true);
+        if (window.ReplayShots) window.ReplayShots.removeSession(id).catch(function () {});
+        render();
+      }
+    }
+  }
+
+  function renameOk() {
+    try {
+      Se.rename(storage, renaming, $("renameInput").value);
+    } catch (e) {
+      $("renameError").textContent = e.message;
+      return;
+    }
+    $("renameDlg").close();
+    render();
+  }
+
+  async function onImport() {
+    var input = $("importFile");
+    var file = input.files && input.files[0];
+    $("importError").textContent = "";
+    if (!file) return;
+    try {
+      Se.importJson(storage, await file.text());
+      render();
+    } catch (e) {
+      $("importError").textContent = e.message;
+    }
+    input.value = "";
+  }
+
+  async function boot() {
+    applyTheme();
+    render();
+    renderStrategies();
+    $("sessList").addEventListener("click", onAction);
+    $("sessList").addEventListener("change", function (ev) {
+      var sel = ev.target.closest("select[data-act=strategy]");
+      var art = sel && sel.closest("article.sess");
+      if (art) setStrategy(art.getAttribute("data-id"), sel.value);
+    });
+    $("stratList").addEventListener("click", onStrategyAction);
+    $("stratSave").onclick = saveStrategy;
+    $("stratCancel").onclick = clearStrategyForm;
+    $("createBtn").onclick = create;
+    $("newProp").onchange = syncProp;
+    $("newSymbols").addEventListener("change", syncDateRange);
+    $("renameOk").onclick = renameOk;
+    $("renameCancel").onclick = function () { $("renameDlg").close(); };
+    $("renameInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); renameOk(); } });
+    $("importFile").addEventListener("change", onImport);
+    try {
+      manifest = await D.init();
+      fillForm();
+    } catch (e) {
+      $("newError").textContent = "Could not load the instrument list; sessions cannot be created right now.";
+      $("createBtn").disabled = true;
+    }
+  }
+  boot();
+})();

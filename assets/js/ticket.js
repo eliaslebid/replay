@@ -2,11 +2,11 @@
 
    validate(draft, close, pip) -> {ok, error}
    buildOrder(draft, ctx)      -> an order for ReplayOrders.add, or throws with a message
-   mount(ctx)                  -> {refresh, setDraftFromLevels, setDir, resetDefaults}  (DOM)
+   mount(ctx)                  -> {refresh, drawChecklist, setDraftFromLevels, setDir, resetDefaults}  (DOM)
 
    draft = {dir, type, entry, sizeMode, sizeValue, riskBase, sl: {mode, value},
             legs: [{mode, value, pct}], be: null|{mode, value, offsetPips}, tags, model, session}
-   ctx   = {close, pip, pipValue, startBalance, balance}   (mount takes {live(), place, drawDraft}) */
+   ctx   = {close, pip, pipValue, startBalance, balance}   (mount takes {live(), place, drawDraft, strategy()}) */
 (function (root) {
   "use strict";
   var node = typeof module !== "undefined" && module.exports;
@@ -41,6 +41,15 @@
     var loss = A.cashFor(pips(o.sl), o.lots, ctx.pipValue);
     var profit = o.targets.reduce(function (a, t) { return a + t.pct * A.cashFor(pips(t.price), o.lots, ctx.pipValue); }, 0);
     return { loss: loss, profit: profit, r: loss > 0 ? profit / loss : 0 };
+  }
+
+  /* The required rules a strategy still has unticked. */
+  function gate(strategy, checks) {
+    var missing = [];
+    ((strategy && strategy.rules) || []).forEach(function (r) {
+      if (r.required && !(checks && checks[r.id])) missing.push(r.text);
+    });
+    return { ok: !missing.length, missing: missing };
   }
 
   function buildOrder(d, ctx) {
@@ -85,12 +94,35 @@
       be = { trigger: trig, offsetPips: d.be.offsetPips || 0 };
     }
     return { dir: d.dir, type: d.type, entry: entry, sl: sl, targets: targets, lots: size.lots, be: be,
-      tags: d.tags || [], model: d.model || null, session: d.session || null };
+      tags: d.tags || [], model: d.model || null, session: d.session || null,
+      checks: d.checks || null, strategyId: d.strategyId || null };
   }
 
   function mount(ctx) {
     var $ = function (id) { return document.getElementById(id); };
     var st = { dir: "long", type: "market", legs: [{ mode: "r", value: 2, pct: 100 }] };
+    var armed = false;      // a first click on an unticked required rule only arms "Place anyway"
+
+    function strat() { return ctx.strategy ? ctx.strategy() : null; }
+    function checks() {
+      var out = {};
+      $("checklist").querySelectorAll("input[data-rule]").forEach(function (c) { out[c.dataset.rule] = c.checked; });
+      return out;
+    }
+    function disarm() { armed = false; $("enter").textContent = "Place order"; }
+    function clearChecks() {
+      $("checklist").querySelectorAll("input[data-rule]").forEach(function (c) { c.checked = false; });
+    }
+    function drawChecklist() {
+      var s = strat();
+      $("checklist").hidden = !s;
+      $("checklist").innerHTML = !s ? "" : "<p class='clname'>" + esc(s.name) + "</p>" + s.rules.map(function (r) {
+        return "<label class='chk'><input type='checkbox' data-rule='" + esc(r.id) + "' /> " + esc(r.text) +
+          (r.required ? " <span class='req'>required</span>" : "") + "</label>";
+      }).join("");
+      $("checklist").querySelectorAll("input").forEach(function (c) { c.onchange = disarm; });
+      disarm();
+    }
 
     function legRow(l, k) {
       return "<div class='leg' data-k='" + k + "'><span>TP" + (k + 1) + "</span>" +
@@ -121,9 +153,11 @@
         be: $("beOn").checked ? { mode: "r", value: parseFloat($("beValue").value), offsetPips: parseFloat($("beOffset").value) || 0 } : null,
         tags: $("tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
         model: $("model").value || null,
+        checks: strat() ? checks() : null, strategyId: strat() ? strat().id : null,
       };
     }
     function refresh() {
+      disarm();
       var c = ctx.live();
       if (!c) return;
       $("entry").readOnly = st.type === "market";
@@ -165,16 +199,34 @@
     $("enter").onclick = function () {
       var c = ctx.live();
       if (!c) return;
-      try { ctx.place(buildOrder(draft(), c)); } catch (e) { $("ticketError").textContent = e.message; }
+      var o;
+      try { o = buildOrder(draft(), c); } catch (e) { $("ticketError").textContent = e.message; return; }
+      var g = gate(strat(), checks());
+      if (!g.ok && !armed) {
+        armed = true;
+        $("enter").textContent = "Place anyway (" + g.missing.length + " required unticked)";
+        return;
+      }
+      var placed;
+      try { placed = ctx.place(o); } catch (e) { $("ticketError").textContent = e.message; return; }
+      if (placed === null) return;      // refused (the session failed its prop rules): keep the ticks
+      disarm();
+      clearChecks();
     };
     function quick(dir) {
       var c = ctx.live(), lots = floorLots(parseFloat($("qLots").value) || 0);
       if (!c) return;
       if (!(lots >= 0.01)) { $("ticketError").textContent = "Size must be at least 0.01 lots."; return; }
+      if (!gate(strat(), checks()).ok) {
+        $("ticketError").textContent = "Tick the required rules first, or use Place anyway in the ticket.";
+        return;
+      }
       $("ticketError").textContent = "";
       var stop = c.defaultStopPips * c.pip, sign = dir === "long" ? 1 : -1;
-      ctx.place({ dir: dir, type: "market", entry: c.close, lots: lots,
-        sl: c.close - sign * stop, targets: $("qBrackets").checked ? [{ price: c.close + sign * 2 * stop, pct: 1 }] : [] });
+      var id = ctx.place({ dir: dir, type: "market", entry: c.close, lots: lots,
+        sl: c.close - sign * stop, targets: $("qBrackets").checked ? [{ price: c.close + sign * 2 * stop, pct: 1 }] : [],
+        checks: strat() ? checks() : null, strategyId: strat() ? strat().id : null });
+      if (id !== null) clearChecks();
     }
     document.querySelectorAll("#riskQuick button").forEach(function (b) {
       b.onclick = function () { $("sizeMode").value = "pct"; $("sizeValue").value = b.dataset.risk; refresh(); };
@@ -185,6 +237,7 @@
     drawLegs();
     return {
       refresh: refresh,
+      drawChecklist: drawChecklist,
       /* Called when a session loads: the stop follows the instrument's recent range. */
       resetDefaults: function () {
         var c = ctx.live();
@@ -209,7 +262,7 @@
     };
   }
 
-  var api = { validate: validate, buildOrder: buildOrder, estimate: estimate, mount: mount };
+  var api = { validate: validate, buildOrder: buildOrder, estimate: estimate, gate: gate, mount: mount };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayTicket = api;
 })(this);

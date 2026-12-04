@@ -104,9 +104,13 @@ test("each symbol shows its own drawings", async ({ page }) => {
   await page.selectOption("#symbol", "EURUSD");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   expect(await names(page)).toEqual(["segment"]);
-  // A symbol switch restarts the session at bar 60; the segment was made at bar 200,
-  // so it shows again once the replay reaches that bar.
+  // A symbol switch keeps the session clock (bar 200, where the segment was made),
+  // so the segment is back on the chart at once.
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(200);
+  expect(await mounted(page)).toBe(1);
+  // It still shows only from the bar it was made on.
+  await page.click("#prev1");
   expect(await mounted(page)).toBe(0);
-  await R(page, () => window.__replay.advanceTo(200, null));
+  await page.click("#next1");
   expect(await mounted(page)).toBe(1);
 });

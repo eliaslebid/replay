@@ -14,17 +14,34 @@ against you.
 - **3,076,604 M5 bars**, 1 Jan 2020 → 30 Nov 2026
 - **13 timeframes** (M5 to MN), all folded from the M5 clock so a higher
   timeframe can never contain unseen future
-- **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export
+- **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export,
+  and per-trade notes, tags and chart snapshots
+- **Named sessions**, each with its own balance, instruments, orders and journal;
+  export and import as a JSON file
+- **Several symbols per session** on one UTC clock
+- **Prop-firm rules** (daily loss, max loss, profit target) ported from the research
+  backtester's FTMO guard
+- **Analytics page** — breakdowns, drawdown, Monte Carlo, MinTRL, and what-if
+  simulators that re-run the fill engine
+- **Strategy checklists** on the order ticket, reviewed rule by rule in the analytics
 - **100% client-side** — no backend, no account, no analytics, no third-party
-  requests. The journal lives in `localStorage` and never leaves the browser.
+  requests. Sessions live in `localStorage` (snapshots in IndexedDB) and never leave
+  the browser. The one exception is the optional Notion relay below.
 
 ## Layout
 
 ```
 index.html            landing page          (hand-written)
 app/                  the replay workspace  (hand-written)
+app/sessions/         sessions page: create, export, import, strategies
+app/analytics/        analytics page over every journal in the browser
 about/ docs/ blog/ …  document pages        (generated — see below)
 assets/css|js|fonts   styles, scripts, self-hosted webfonts
+assets/js/            fill.js, costs.js (engine); orders.js (book, resolved per
+                      symbol); sessions.js, store.js (named sessions, storage);
+                      prop.js (prop rules); stats.js, sim.js, svgchart.js
+                      (analytics); shots.js (snapshots); app.js and the two page
+                      scripts (DOM)
 data/manifest.json    instrument registry
 data/<SYM>/<YYYY-MM>.json   delta-encoded monthly M5 chunks
 ```
@@ -45,6 +62,14 @@ uv run python scripts/check_site.py   # verify every internal link resolves
 
 The generated HTML is committed, so the published site needs no build step.
 
+## Notion relay (local only)
+
+The journal entry's *Send to Notion* button exists only when the research repo's API
+serves this folder at `/replay/` on `localhost` and its relay (`src/smc_trading/api/replay.py`,
+needs `NOTION_BACKTEST_DB_ID`) reports itself configured. The app makes no request for it
+anywhere else. The API hides dotfiles and `node_modules`, `e2e`, `tests` and `test-results`
+under that mount, and the relay refuses a request whose `Origin` is not localhost.
+
 ## Tests
 
 ```bash
@@ -54,7 +79,9 @@ npx playwright install chromium  # first run only
 npx playwright test            # end-to-end tests against a local static server
 ```
 
-`tests/parity.test.js` pins the JavaScript fill engine to
+`tests/prop.test.js` and `tests/stats.test.js` pin the prop rules (`FTMOGuard`) and
+`minTRL` to the research repo's Python; their fixtures (`tests/fixtures/prop.json`,
+`stats.json`) come from the same script as the fill fixtures. `tests/parity.test.js` pins the JavaScript fill engine to
 `smc_trading.backtest.execution` in the research repo on 40 fixture cases. If you
 change `assets/js/fill.js` or `costs.js`, regenerate `tests/fixtures/parity.json` with `scripts/replay_parity_fixtures.py` in that
 repo and keep the test green. CI (`.github/workflows/test.yml`) runs both suites on every push
@@ -73,7 +100,7 @@ silent timezone error there would poison killzone filtering without ever
 looking wrong.
 
 Bars are stored columnar and delta-encoded (~15–22 B/bar rather than ~46), which
-keeps the whole six-instrument set at about 48 MB.
+keeps the whole six-instrument set at about 66 MB.
 
 ## Running locally
 

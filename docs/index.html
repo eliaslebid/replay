@@ -51,6 +51,14 @@
             <li><a href="#killzones">Killzones and sessions</a></li>
             <li><a href="#data">Data and coverage</a></li>
             <li><a href="#journal">Journal, CSV and sharing</a></li>
+            <li><a href="#sessions">Sessions</a></li>
+            <li><a href="#symbols">Several symbols on one clock</a></li>
+            <li><a href="#prop">Prop-firm rules</a></li>
+            <li><a href="#checklist">Strategies and the checklist</a></li>
+            <li><a href="#entries">Journal entries: notes, tags and snapshots</a></li>
+            <li><a href="#analytics">Analytics</a></li>
+            <li><a href="#simulators">What-if simulators and Monte Carlo</a></li>
+            <li><a href="#notion">Notion (local only)</a></li>
             <li><a href="#storage">What is stored, and where</a></li>
             <li><a href="#limits">Known limitations</a></li>
           </ul>
@@ -60,9 +68,11 @@
         <p>Open <a href="../app/">the replay workspace</a>. It loads an instrument and a date
         immediately — there is nothing to configure first.</p>
         <ol>
-          <li>Pick an <strong>instrument</strong> and a <strong>start date</strong>, then press
-              <strong>Load</strong>. Or press <strong>Random</strong> to be dropped somewhere
-              arbitrary in the nearly seven years of history.</li>
+          <li>Pick an <strong>instrument</strong> in the header and it is charted at once, without
+              restarting anything. To start at another date, set the <strong>start date</strong> and
+              press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
+              to be dropped somewhere arbitrary in the nearly seven years of history. A session with
+              <a href="#prop">prop rules</a> keeps its date once it has taken its first step.</li>
           <li>You start sixty bars into the session, with roughly two months of prior price action
               available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
@@ -83,16 +93,21 @@
           <thead><tr><th>Key</th><th>Action</th></tr></thead>
           <tbody>
             <tr><td><code>N</code> or <code>→</code></td><td>Reveal the next bar</td></tr>
-            <tr><td><code>Space</code></td><td>Start or pause automatic playback</td></tr>
+            <tr><td><code>Space</code></td><td>Chart the next symbol of the session
+                (<code>⇧</code> + <code>Space</code>: the previous one, see
+                <a href="#symbols">several symbols</a>)</td></tr>
+            <tr><td><code>P</code></td><td>Start or pause automatic playback</td></tr>
             <tr><td><code>B</code></td><td>Switch to long</td></tr>
             <tr><td><code>S</code></td><td>Switch to short</td></tr>
             <tr><td><code>Shift</code> + <code>←</code></td>
-                <td>Step back (only while flat, see <a href="#stepping">stepping back</a>)</td></tr>
+                <td>Step back (only while flat, and never with prop rules; see
+                    <a href="#stepping">stepping back</a>)</td></tr>
             <tr><td><code>J</code></td><td>Jump to the next session</td></tr>
             <tr><td><code>E</code></td>
-                <td>Close every open position at the close of the bar on screen</td></tr>
+                <td>Close every open position, on every symbol, at the close of its own newest bar</td></tr>
             <tr><td><code>R</code></td><td>Jump to a random date</td></tr>
-            <tr><td><code>Enter</code></td><td>Place the order</td></tr>
+            <tr><td><code>Enter</code></td><td>Place the order (when a button or link has focus, Enter
+                activates that control instead)</td></tr>
             <tr><td><code>⌘</code> + <code>Z</code></td><td>Undo the last drawing change</td></tr>
             <tr><td><code>⇧</code> + <code>⌘</code> + <code>Z</code></td><td>Redo</td></tr>
             <tr><td><code>?</code></td><td>Show every shortcut</td></tr>
@@ -138,7 +153,7 @@
         tools sit beside them and feed the order ticket.</p>
         <ul>
           <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
-              for each instrument, and come back after a reload. A drawing appears only from the bar it
+              for each instrument of each <a href="#sessions">session</a>, and come back after a reload. A drawing appears only from the bar it
               was made on, so replaying an earlier date never shows levels drawn later.</li>
           <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
               instrument. Each can be hidden, locked against edits, or removed.</li>
@@ -227,7 +242,8 @@
         
         <h3 id="several">Several orders at once</h3>
         <p>Orders are independent. You can hold a long and a short in the same instrument at the
-        same time (hedging), or several longs, and each has its own entry, stop, targets and
+        same time (hedging), or several longs, or positions on several
+        <a href="#symbols">symbols</a>, and each has its own entry, stop, targets and
         breakeven. A stop on one never closes another. The positions / orders / history panel lists
         all of them, with balance and open P&amp;L above it.</p>
         
@@ -306,8 +322,10 @@
         of what is loaded, so there is no fixed session length; you can keep going until the data
         ends.</p>
         <p><strong>Step back</strong> (Shift + ←) is allowed <strong>only while no order is open or
-        pending</strong>, and <strong>never to a bar before your last order or your last exit</strong>.
-        Without that rule you could place a trade, watch it lose, rewind and place a better one. Use
+        pending</strong>, and <strong>never to a time before your last order or your last exit</strong>
+        on any symbol. Without that rule you could place a trade, watch it lose, rewind and place a
+        better one. In a session with <a href="#prop">prop rules</a> it is off altogether, because
+        the daily floor of an earlier day cannot be recovered honestly. Use
         <em>go to position closed</em> to run forward to the exit of a trade you are in.</p>
         
         <h2 id="killzones">Killzones and sessions</h2>
@@ -362,18 +380,285 @@
         <p>Logged trades accumulate in a journal that computes win rate, total R, expectancy,
         profit factor and maximum drawdown in R. <strong>Export CSV</strong> gives you one row per
         trade with placed, fill and exit timestamps in UTC, the order type, prices, the exit reason,
-        the R multiple and the cash result, size, costs, MFE/MAE and the number of exit legs, ready for
-        a spreadsheet or a notebook. Trades are booked automatically when they close.</p>
+        the R multiple and the cash result, size, costs, MFE/MAE, the number of exit legs, and the
+        <code>tags</code> and <code>notes</code> you wrote on the entry, ready for a spreadsheet or a
+        notebook. Every text column is quoted, and a value that starts with <code>=</code>,
+        <code>+</code>, <code>-</code>, <code>@</code>, a tab or a carriage return, which a spreadsheet
+        might run as a formula, is written with a leading apostrophe. A number a row does not have, such
+        as the cash result of a trade from before 0.4.0, is an empty cell. Trades are booked
+        automatically when they close.</p>
         <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date and
         bar index — so you can send someone the exact bar you are looking at. Links carry chart
-        position only. They never contain your trades.</p>
+        position only. They never contain your trades. Opening a link never moves a session's clock
+        back past one of its orders, or at all while an order is open. In a session with
+        <a href="#prop">prop rules</a> a link never moves the clock at all, and once the session has
+        started a link to another date reopens it where it was.</p>
+        
+        <h2 id="sessions">Sessions</h2>
+        <p>Your work is kept in named <strong>sessions</strong>. A session holds its name, its
+        starting balance, the instruments it trades, the symbol, timeframe and start date on the
+        chart, the replay clock, every order, the journal with its notes and tags, your drawings,
+        any prop-firm limits, the checklist it uses, and its cost and chart preferences. The
+        workspace opens the current session, and the session name in its header links to the
+        <strong>Sessions</strong> page. Work from earlier versions is in the session called
+        <em>Default</em>. Balance, orders, journal and drawings are separate for each session; the
+        <a href="#analytics">Analytics</a> page is the one place that reads across them.</p>
+        <p><strong>The Sessions page</strong> creates a session from a name, a starting balance, a
+        start date, a cost preset, a checklist, one or more instruments and, optionally,
+        <a href="#prop">prop-firm limits</a>. Each session in the list can be opened, renamed,
+        duplicated, exported or deleted, and given a checklist. Delete asks first and removes the
+        session's chart snapshots with it. A duplicate has no snapshots, because they are kept per
+        session.</p>
+        <p><strong>Everything is in this browser.</strong> There is no account to sync through, so
+        <strong>Export</strong> and <strong>Import</strong> are the only way to move a session to
+        another browser or machine. Export writes one JSON file, <code>smc-replay-&lt;name&gt;.json</code>,
+        holding the session record: orders, journal rows with their notes and tags, drawings,
+        prop state and preferences. It does <strong>not</strong> hold chart snapshots, which live in a
+        separate browser store, and it does not hold the checklist's rules, only which checklist the
+        session used. On another machine the checklist does not appear until you write it again, and
+        the ticks recorded on each trade stay in the file. Import checks the file's structure, every
+        order, drawing and journal row, and any prop limits before it stores anything; a file that
+        fails is refused with “That is not a session file.” and nothing is written. An imported session whose id is already here is stored
+        as a new session with “(imported)” added to its name.</p>
+        <p><strong>Several tabs.</strong> If the open session is renamed, given another checklist or
+        deleted on the Sessions page in another tab (or in this tab before you came back to the
+        workspace), the workspace stops writing it: it shows “This session was changed or deleted in
+        another tab. Reload to continue.”, stops automatic playback and switches off stepping and
+        ordering until you reload, so it never undoes that change or brings a deleted session back.</p>
+        <p><strong>Storage.</strong> The Sessions page shows how much browser storage the app's own
+        keys use and warns above 4&nbsp;MB, counted as two bytes per character. A browser limits what
+        a site may keep, and the limit varies. If a save fails the app says so. Nothing is shrunk or
+        dropped automatically: export the sessions you want to keep, then delete the ones you do
+        not need. Snapshots are in a different store and do not count towards that figure.</p>
+        <p><strong>Older sessions.</strong> A session saved by 0.4.0 or 0.5.0 stored bar numbers. The
+        first time one is opened it is converted, once, to times on the symbol it was saved on. If the
+        months of bars it needs fail to load, the open is abandoned and the stored session is left as
+        it was; reload to try again.</p>
+        
+        <h2 id="symbols">Several symbols on one clock</h2>
+        <p>A session has <strong>one clock</strong>: the UTC time of the newest five-minute bar you
+        have revealed. Stepping moves it, and every symbol in the session is read up to it. Each order
+        is resolved on <strong>its own symbol's bars</strong>, so a EURUSD trade is never priced on
+        GBPUSD, and an action taken at the clock, such as placing an order, moving a stop or closing,
+        applies from the next bar of that order's symbol. There is one account balance across all
+        symbols, and journal rows carry their symbol.</p>
+        <ul>
+          <li><strong>Choosing a symbol never restarts the session.</strong> Pick one in the header,
+              or click it in the watchlist, and it goes on the chart; the clock, the orders and the
+              other symbols stay as they were. A symbol that is new to the session is added to the
+              watchlist, and its bars are loaded up to the clock. Drawings, and their undo history,
+              belong to the symbol on the chart.</li>
+          <li><strong>Removing a symbol.</strong> The × in the watchlist removes it, except for the
+              symbol on the chart and any symbol that has an order in this session.</li>
+          <li><strong>Keys.</strong> <code>Space</code> charts the next symbol of the watchlist and
+              <code>⇧</code> + <code>Space</code> the previous one. Automatic playback is now
+              <code>P</code>. Switching symbol stops automatic playback.</li>
+          <li><strong>Load and Random</strong> start the replay over at a new date for
+              <strong>every</strong> symbol. They drop the order book (closed trades stay in the
+              journal) and are refused while any order is open or pending, and in a
+              <a href="#prop">prop session</a> once it has taken its first step. A symbol with no data for
+              that date is dropped from the session with a message; if it is the one on the chart the
+              load is refused.</li>
+          <li><strong>Bars still loading.</strong> The other symbols are loaded in the background as the
+              clock advances. An action on an order whose symbol has not yet caught up is refused with
+              a message, and the missing months are fetched. In a session with
+              <a href="#prop">prop rules</a> the clock does not step either while a symbol with an open
+              or pending order is behind it, so the floors are checked on every bar of every
+              position.</li>
+          <li><strong>Costs.</strong> The Account box shows the preset of the symbol on the chart, and
+              changing it sets that symbol's preset for new orders. The preset chosen when the session
+              was created applies to the others. Each order keeps the preset it was priced under, so
+              presets can differ between symbols and the journal still warns when they are mixed. The
+              Custom figures are one set for the whole session.</li>
+        </ul>
+        
+        <h2 id="prop">Prop-firm rules</h2>
+        <p>A session created with prop-firm limits tracks three rules against the starting balance
+        <em>C</em>. Defaults on the Sessions page are 5% daily loss, 10% max loss and a 10% profit
+        target; a target of 0 means none.</p>
+        <table>
+          <thead><tr><th>Rule</th><th>Arithmetic</th></tr></thead>
+          <tbody>
+            <tr><td>Max loss</td><td>A static floor at <em>C</em> × (1 − max loss %). On 100,000 with 10%:
+                90,000. It never moves.</td></tr>
+            <tr><td>Daily loss</td><td>At the first bar of each day in Prague time (00:00
+                Europe/Prague, so it follows daylight saving), the reference is the higher of balance
+                and equity at the close of the bar before. The floor is that reference minus
+                daily loss % × <em>C</em>. With a 102,000 reference and 5% of 100,000: 97,000.</td></tr>
+            <tr><td>Profit target</td><td>The session is passed when the <strong>balance</strong> (closed
+                results, not open profit) reaches <em>C</em> × (1 + target %).</td></tr>
+          </tbody>
+        </table>
+        <p>The floors are tested on the <strong>worst price inside each bar</strong>, and at every bar,
+        including each bar of a +10 step. For every open position that is the bar's low for a long
+        and its high for a short, marked net of exit costs, and an equity at or below a floor is a
+        breach. The worst prices of <strong>several positions are added up even though they did not
+        happen at the same moment</strong>. That is pessimistic by construction: it can flag a breach a
+        tick-accurate engine would not. The max-loss floor is checked before the daily one, and a bar
+        that breaches a floor cannot also pass.</p>
+        <ul>
+          <li><strong>Failed.</strong> A breach stops the clock on that bar, shows a banner naming
+              the rule, and switches off Place and the quick Buy and Sell buttons. Open positions are
+              not closed for you, and you can still close them or cancel orders; a real firm may flatten
+              the account instead.</li>
+          <li><strong>Passed.</strong> Reaching the target shows a banner, stops automatic playback
+              and the step in progress (a +10 step or a jump halts on the passing bar), and
+              <strong>ends rule checking</strong>: a pass ends the challenge, so later losses are not
+              tested against the floors and the daily floor shown stops updating. You can keep
+              trading.</li>
+          <li><strong>No rewinding or restarting.</strong> Step back is off in a session with prop
+              rules, and a share link's bar is ignored: the clock only moves by stepping, which checks
+              every bar. Once the session has taken its first step it <strong>cannot be
+              restarted</strong>: Load, Random and a link to another date are refused with “A prop
+              session cannot be restarted — create a new session for another date.”, and the starting
+              balance is locked, and the journal cannot be cleared (the balance is the start plus the
+              journal). Before the first step you can still pick its date.</li>
+        </ul>
+        <p>The rules are a port of the research backtester's FTMO guard, checked against it with
+        fixtures: the hard floors and the target, without the guard's soft breaker or its position
+        sizing. They are <strong>not any firm's current terms</strong>. Firms differ in how they
+        measure the daily loss and change their rules, so read yours.</p>
+        
+        <h2 id="checklist">Strategies and the checklist</h2>
+        <p>A <strong>strategy</strong> is a named list of rules, written on the Sessions page, one
+        rule per line; a line that starts with <code>*</code> is <strong>required</strong>. A session
+        picks one, at creation or from its row in the list, and the order ticket then shows the rules
+        as tick boxes.</p>
+        <ul>
+          <li><strong>The gate.</strong> If a required rule is unticked, the first click on Place
+              order only changes the button to “Place anyway (n required unticked)”; a second click
+              places the order. Editing the ticket or a new bar puts the button back.</li>
+          <li><strong>Quick Buy and Sell</strong> refuse while a required rule is unticked and tell
+              you to tick it or use Place anyway in the ticket.</li>
+          <li><strong>The ticks are recorded</strong> on the order and on its journal row, and cleared
+              from the ticket after each placement. Dragging a resting order's entry re-places the
+              order and keeps its ticks. Deleting a strategy removes the checklist from the sessions
+              that use it; trades already taken keep their ticks.</li>
+          <li><strong>Review.</strong> The Analytics page lists, for each rule, the trades taken under
+              that strategy with the rule ticked against those without: how many, the win rate and the
+              expectancy in R.</li>
+        </ul>
+        <p>Treat that table with suspicion on a small journal. A rule ticked on six trades and not
+        ticked on four says almost nothing, and it records what you chose to tick, which is not the
+        same as what caused the result.</p>
+        
+        <h2 id="entries">Journal entries: notes, tags and snapshots</h2>
+        <p>Click a row of the journal, or focus it and press Enter, to open its entry. An entry has
+        <strong>notes</strong> (up to 4,000 characters), <strong>tags</strong> (comma separated, at
+        most 12 of up to 24 characters, no duplicates) and a <strong>snapshot</strong> of the chart,
+        with Previous and Next to move between entries. Notes are saved as you type. A tag edit is
+        kept when the dialog closes, even if you leave the field with Esc. Tags feed the tag filter
+        and breakdown on the Analytics page.</p>
+        <p>The snapshot is taken <strong>when the trade is booked</strong>, after the exit label has
+        been drawn on the chart, and only when the trade's own symbol is the one on screen; a trade
+        that closes on another symbol has no picture. It is a PNG at most 960 pixels wide, stored in
+        this browser's IndexedDB, not in the session record, so it is not in an exported file. It
+        shows the chart as it looked on screen, with its timeframe and drawings.
+        <strong>After a +10 step or a step of the chart timeframe it can show bars past the
+        exit</strong>, because a trade is booked once the whole step has been revealed. The exception is a
+        <a href="#prop">prop session</a> that has not yet passed or failed, which books bar by bar. If
+        IndexedDB is unavailable the entry says there is no snapshot. Reset in the journal panel and
+        deleting a session remove their snapshots.</p>
+        
+        <h2 id="analytics">Analytics</h2>
+        <p>The <strong>Analytics</strong> page (the Stats link in the workspace header) reads the
+        journals of every session in this browser. Filters narrow the trades by session, symbol,
+        side, model, tag, killzone, weekday, hour and cost preset, and every section follows them.
+        The numbers come from the same code as the journal panel, with one difference: the panel
+        counts any trade above 0R as a win, while the page treats a result within ±0.1R as a
+        <strong>breakeven</strong>, neither a win nor a loss. The win rate is wins over all trades,
+        breakevens included; the profit factor uses all positive and negative R with no threshold.</p>
+        <ul>
+          <li><strong>Performance</strong> shows trades, win rate, breakevens, total R, expectancy in
+              R and in $, profit factor, average win and loss, best and worst, streaks, average
+              duration and net $. Equity is <strong>two separate charts</strong>: the account balance
+              in $ and cumulative R. The balance starts from the starting balance of the selected session
+              (or of your only session); across several sessions there is no single account, so it shows
+              a running net $.</li>
+          <li><strong>Breakdowns</strong> by killzone, weekday, hour, side, model and tag show total R
+              per group with win rate and expectancy. A trade with several tags counts once under each.
+              London and New York come from the session of the bar the order was placed on, using the
+              windows above; <strong>Asia is an order placed from 19:00 to 24:00 New York</strong>,
+              and anything else is “other”. Weekday and hour are New York time of the placement. Months
+              are by exit time in UTC. The calendar has one tile per FX day (rolling at 17:00 New York)
+              by exit time.</li>
+          <li><strong>Excursion</strong> shows histograms of MFE and MAE in R and how much more was
+              available than was taken: the mean over trades of MFE minus the result, floored at zero
+              <strong>per trade</strong>.</li>
+          <li><strong>Drawdown</strong> is measured on closed trades in order of exit: the fall from
+              the highest balance so far in $ (and in %, when a starting balance is known), the
+              average fall, the longest recovery, and the maximum in R. It does not see how far an open
+              trade went against you before it closed.</li>
+          <li><strong>Legacy rows.</strong> Trades logged before costs were modelled (research-v1)
+              count in R only, not in $. Mixed cost presets and the number of bars that spanned both
+              stop and target are flagged.</li>
+        </ul>
+        <p><strong>MinTRL, in one honest paragraph.</strong> The minimum track record length (Bailey and
+        López de Prado) is the number of trades you would need before the edge you have measured, the
+        mean R per trade divided by its standard deviation, could be told apart from zero with 95%
+        confidence, allowing for the skew and fat tails in your results. It is <strong>per trade, not
+        annualised</strong>: the unit is a trade, and no calendar is involved. It assumes the trades are
+        independent draws from one distribution and a fair sample of the trades you would take, and it
+        estimates its own inputs from the same journal, so a figure computed from a dozen trades is a
+        guess about a guess. It says “not enough trades” below three, and “no edge to confirm” when the
+        average is at or below zero.</p>
+        
+        <h2 id="simulators">What-if simulators and Monte Carlo</h2>
+        <p>Two simulators on the Analytics page re-price every closed trade in the current filter:
+        <strong>Stop distance</strong> (50% to 100% of the original, never wider) and <strong>Single
+        target</strong> (replacing the targets with one target at 1R to 5R, keeping the breakeven
+        setting). Each trade is <strong>re-priced from the order as it was placed</strong>, by the same
+        fill engine and the same five-minute bars, with the cost preset it was priced under. R is
+        measured <strong>against each variant's own risk</strong>, so a half-size stop makes the same
+        move worth twice the R.</p>
+        <ul>
+          <li><strong>Manual edits are not replayed.</strong> Stops and targets you dragged, partial and
+              manual closes and the BE button are ignored, so a trade you managed by hand is compared
+              against its unmanaged self.</li>
+          <li><strong>No look-ahead.</strong> The re-run never goes past the session's clock: a trade
+              is re-priced only on bars its session has already revealed, so a session still in progress
+              cannot show whether a further target is reached later. A session saved by 0.5.0 and not
+              opened since stops at its last logged exit.</li>
+          <li><strong>Not every trade counts.</strong> The result line states how many were skipped (no
+              order data, such as trades from before this feature, or a placement bar that is not in
+              the loaded bars), how many were still open at the session's clock or at the end
+              of the bars loaded for the re-run (the months from placement to the original exit, plus
+              two for the target simulator), which is reported rather than guessed, and how many <strong>never filled with
+              these levels</strong>: a resting order the engine cancelled, or that never reached its
+              entry, once re-priced. Those are kept out of the totals; the totals compare the same
+              trades before and after.</li>
+        </ul>
+        <p><strong>Monte Carlo</strong> is a bootstrap of the R sequence: 1,000 paths, each drawing
+        as many trades as you have, with replacement, from the filtered trades. The band is the 5th to
+        95th percentile of cumulative R after each trade, with the median; it also gives the share of
+        paths that end at a loss and the median worst drawdown. The seed is a box beside the heading,
+        1 by default, and the same journal and seed always give the same band. It needs at least five
+        trades. What it cannot tell you: it assumes the trades are independent, so streaks, regimes and
+        anything that makes losses cluster are shuffled away; it can never produce a trade worse than
+        your worst; and it cannot say whether your journal is representative. It shows how much of the
+        result could be luck of ordering and draw, and nothing about the future.</p>
+        
+        <h2 id="notion">Notion (local only)</h2>
+        <p>The author's own setup can send a journal entry to a Notion database. The entry's
+        <strong>Send to Notion</strong> button appears only when the app is served from
+        <code>localhost</code> under <code>/replay/</code> by the research API and that API reports its
+        relay as configured. <strong>On this public site it never appears</strong>, and the app makes
+        no request for it. What is sent is one row: symbol, direction, placed time, R, planned R:R,
+        risk %, model and session; not the notes and not the snapshot. Each row is sent once. The relay
+        writes to the backtest database only, never to the live journal, and refuses a request whose
+        origin is not localhost. The research API serves the app, but not hidden files or its
+        development folders.</p>
         
         <h2 id="storage">What is stored, and where</h2>
-        <p>Your journal, your last session, your drawings and your chart preferences are kept in
-        your browser's local storage, on your own machine. The session record
-        (<code>smcreplay.s.*</code>) holds the journal, orders, drawings and chart preferences;
-        <code>smcreplay.favtools</code> holds your favourite drawing tools. There is no server to send them to. Clearing site data or browsing privately will
-        remove them, so export anything you want to keep. Details are in the
+        <p>Your sessions, your checklists, your drawings and your chart preferences are kept in
+        your browser, on your own machine. The index of sessions is <code>smcreplay.sessions.v1</code>
+        and each session record, with its orders, journal, notes, drawings, prop state and preferences,
+        is <code>smcreplay.s.&lt;id&gt;</code>; <code>smcreplay.strategies.v1</code> holds your
+        checklists and <code>smcreplay.favtools</code> your favourite drawing tools, all in local
+        storage. Chart snapshots of closed trades are in an IndexedDB database,
+        <code>smcreplay-shots</code>. There is no server to send any of it to. Clearing site data or
+        browsing privately will remove it, so export the sessions you want to keep (see
+        <a href="#sessions">Sessions</a>). Details are in the
         <a href="../privacy/">privacy notice</a>.</p>
         
         <h2 id="limits">Known limitations</h2>
@@ -385,6 +670,17 @@
           <li><strong>Bar-level fills.</strong> Fills are resolved on five-minute bars, so what
               happened inside a bar is unknown. Where that matters the tool assumes the worse case.</li>
           <li><strong>Bid-derived candles</strong> treated as mid, as noted above.</li>
+          <li><strong>Prop rules are pessimistic and partial.</strong> The worst prices of several
+              positions are added up as if they coincided, a breach does not flatten anything, and the
+              rules are one research guard's, not a firm's.</li>
+          <li><strong>The simulators ignore your management.</strong> A trade you moved or closed by
+              hand is re-priced as if you had not, and the Monte Carlo band assumes independent
+              trades.</li>
+          <li><strong>Snapshots can be late or missing.</strong> A snapshot taken after a +10 step or a chart-timeframe step can show bars past the exit
+              (a prop session that has not yet passed or failed books bar by bar and does not), and a trade that closes on a symbol that is
+              not on screen has none.</li>
+          <li><strong>Small journals mislead.</strong> The checklist review and MinTRL are only as
+              good as the number of trades behind them.</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a
         setup only works with the tightest assumptions here, it does not work.</p>

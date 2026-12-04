@@ -17,6 +17,8 @@
 
 <header class="appbar">
   <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
+  <a id="sessLink" class="sesslink" href="sessions/" title="Sessions">Default</a>
+  <a class="sesslink" href="analytics/" title="Journal statistics">Stats</a>
 
   <div class="bar-group">
     <label for="symbol">Symbol</label>
@@ -35,10 +37,10 @@
   <div class="bar-group right">
     <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
     <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
-    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order">◀</button>
+    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
     <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
     <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
-    <button id="play" class="btn-go" disabled title="Play/pause (Space)">Auto</button>
+    <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
     <label for="speed" class="visually-hidden">Playback speed</label>
     <select id="speed" aria-label="Playback speed">
       <option value="700">0.5×</option>
@@ -117,6 +119,24 @@
   </div>
 
   <aside class="panel" aria-label="Trading panel">
+    <p class="banner bad" id="staleBanner" role="alert" hidden>This session was changed or deleted in another tab. Reload to continue.</p>
+    <p class="banner" id="propBanner" role="status" hidden></p>
+    <section class="box" id="propBox" hidden>
+      <h2>Prop rules</h2>
+      <dl class="statgrid">
+        <div><dt>Daily floor</dt><dd id="propDailyFloor">—</dd></div>
+        <div><dt>Max-loss floor</dt><dd id="propMaxFloor">—</dd></div>
+        <div><dt>Target</dt><dd id="propTargetAt">—</dd></div>
+      </dl>
+      <p class="hint">Floors are tested on the worst equity inside each bar. The day resets at 00:00 Prague.</p>
+    </section>
+
+    <section class="box" id="watchBox">
+      <h2>Watchlist</h2>
+      <ul class="watch" id="watch" aria-label="Symbols in this session"></ul>
+      <p class="hint"><kbd>Space</kbd> / <kbd>⇧</kbd><kbd>Space</kbd> switch symbol. Pick another symbol in the header to add it.</p>
+    </section>
+
     <section class="box">
       <h2>New order</h2>
       <div class="seg" id="dirseg" role="group" aria-label="Direction">
@@ -143,11 +163,12 @@
       <label class="chk"><input type="checkbox" id="beOn" /> Auto-breakeven at <input id="beValue" value="1" size="3" aria-label="Breakeven trigger in R" /> R, offset <input id="beOffset" value="0" size="3" aria-label="Breakeven offset in pips" /> pips</label>
       <div class="fields"><div class="field"><label for="tags">Tags</label><input id="tags" placeholder="comma,separated" /></div>
         <div class="field"><label for="model">Model</label><select id="model"><option value="">—</option><option>OFC</option><option>Judas</option><option>Raid</option><option>Sweep-Fade</option><option>Other</option></select></div></div>
+      <div id="checklist" class="checklist" hidden aria-label="Strategy checklist"></div>
       <p class="readout" id="sizing" aria-live="polite"></p>
       <p class="error" id="ticketError" role="alert"></p>
       <div class="actions"><button id="enter" class="btn-amber" disabled title="Market at the close, or a resting limit/stop order">Place order</button></div>
       <p class="hint">
-        <kbd>N</kbd> next bar · <kbd>Space</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
+        <kbd>N</kbd> next bar · <kbd>P</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
         Stop and target lines on open orders are draggable. The default stop is sized from recent range, with a 2R target.
       </p>
     </section>
@@ -165,7 +186,7 @@
         <div class="field"><label for="cStop">Stop slip</label><input id="cStop" inputmode="decimal" /></div>
         <div class="field"><label for="cComm">$/lot/side</label><input id="cComm" inputmode="decimal" /></div>
       </div>
-      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists.</p>
+      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists, and not once a prop session has started.</p>
     </section>
 
     <section class="box">
@@ -203,8 +224,9 @@
   <h2>Keyboard shortcuts</h2>
   <table>
     <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat)</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Auto play / pause</td></tr>
+    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat; off with prop rules)</td></tr>
+    <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
+    <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
     <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>
     <tr><td><kbd>B</kbd> / <kbd>S</kbd></td><td>Ticket to buy / sell</td></tr>
     <tr><td><kbd>Enter</kbd></td><td>Place the order</td></tr>
@@ -218,6 +240,22 @@
   <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
   <form method="dialog"><button class="btn-ghost">Close</button></form>
 </dialog>
+<dialog id="tradeDlg" class="trade" aria-label="Trade entry">
+  <h2 id="tdTitle"></h2>
+  <p class="readout" id="tdFacts"></p>
+  <img id="tdShot" alt="Chart at the close of this trade" hidden />
+  <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
+  <label for="tdNotes">Notes</label>
+  <textarea id="tdNotes" rows="5" maxlength="4000" placeholder="What did you see? What would you do again?"></textarea>
+  <label for="tdTags">Tags</label>
+  <input id="tdTags" placeholder="comma,separated" />
+  <div class="actions">
+    <button id="tdPrev" class="btn-ghost">← Previous</button>
+    <button id="tdNext" class="btn-ghost">Next →</button>
+    <button id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
+    <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="../assets/js/klinecharts.min.js"></script>
@@ -229,7 +267,11 @@
 <script src="../assets/js/account.js"></script>
 <script src="../assets/js/orders.js"></script>
 <script src="../assets/js/store.js"></script>
+<script src="../assets/js/sessions.js"></script>
+<script src="../assets/js/prop.js"></script>
+<script src="../assets/js/stats.js"></script>
 <script src="../assets/js/drawings.js"></script>
+<script src="../assets/js/shots.js"></script>
 <script src="../assets/js/positions.js"></script>
 <script src="../assets/js/ticket.js"></script>
 <script src="../assets/js/app.js"></script>

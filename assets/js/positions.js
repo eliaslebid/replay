@@ -4,6 +4,14 @@
   "use strict";
   var tab = "open";
 
+  /* Orders come from storage, which an imported or hand-edited session controls: every
+     stored string is escaped and every number coerced before it goes into markup. */
+  function esc(v) {
+    return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function lots(v) { return Number(v).toFixed(2); }
+  function dirClass(o) { return o.dir === "long" ? "long" : "short"; }
+
   function money(v) {
     var s = Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     return (v < 0 ? "−$" : "$") + s;
@@ -11,28 +19,28 @@
   function rcell(r) { return '<td class="' + (r >= 0 ? "pos" : "neg") + '">' + (r >= 0 ? "+" : "") + r.toFixed(2) + "R</td>"; }
 
   function rowOpen(x, ctx) {
-    var o = x.order, r = x.res, b = ctx.bars[ctx.cursor];
+    var o = x.order, r = x.res, b = x.bars[x.cursor];
     var side = o.dir === "long" ? 1 : -1;
     var run = r.riskRaw ? (side * (b.close - r.rawFill)) / r.riskRaw : 0;
     // BE is offered only once the close is beyond the raw fill (ReplayOrders.checkAction).
-    return "<tr data-id='" + o.id + "'><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" + o.dir +
-      "</td><td>" + r.remainingLots.toFixed(2) + "</td><td>" + ctx.fmt(r.fillPrice) + "</td><td>" + ctx.fmt(r.sl) +
-      "</td><td>" + (r.targets[0] ? ctx.fmt(r.targets[0].price) : "—") + "</td>" + rcell(run) +
+    return "<tr data-id='" + Number(o.id) + "'><td class='l'>" + esc(o.symbol) + "</td><td class='l " + dirClass(o) + "'>" + esc(o.dir) +
+      "</td><td>" + lots(r.remainingLots) + "</td><td>" + ctx.fmt(r.fillPrice, o) + "</td><td>" + ctx.fmt(r.sl, o) +
+      "</td><td>" + (r.targets[0] ? ctx.fmt(r.targets[0].price, o) : "—") + "</td>" + rcell(run) +
       "<td>" + money(r.realizedCash) + "</td><td class='acts'>" +
       (run > 0 ? "<button data-a='be'>BE</button>" : "") + "<button data-a='half'>½</button><button data-a='close'>Close</button>" +
       "<button data-a='goto'>⇥</button></td></tr>";
   }
   function rowPending(x, ctx) {
     var o = x.order;
-    return "<tr data-id='" + o.id + "'><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" +
-      (o.dir === "long" ? "buy " : "sell ") + o.type + "</td><td>" + o.lots.toFixed(2) + "</td><td>" + ctx.fmt(o.entry) +
-      "</td><td>" + ctx.fmt(x.res.sl) + "</td><td>" + (x.res.targets[0] ? ctx.fmt(x.res.targets[0].price) : "—") +
+    return "<tr data-id='" + Number(o.id) + "'><td class='l'>" + esc(o.symbol) + "</td><td class='l " + dirClass(o) + "'>" +
+      (o.dir === "long" ? "buy " : "sell ") + esc(o.type) + "</td><td>" + lots(o.lots) + "</td><td>" + ctx.fmt(o.entry, o) +
+      "</td><td>" + ctx.fmt(x.res.sl, o) + "</td><td>" + (x.res.targets[0] ? ctx.fmt(x.res.targets[0].price, o) : "—") +
       "</td><td></td><td></td><td class='acts'><button data-a='cancel'>Cancel</button></td></tr>";
   }
   function rowClosed(x, ctx) {
     var o = x.order, r = x.res;
-    return "<tr><td class='l'>" + o.symbol + "</td><td class='l " + o.dir + "'>" + o.dir + "</td><td>" + o.lots.toFixed(2) +
-      "</td><td>" + ctx.fmt(r.fillPrice) + "</td><td>" + ctx.iso(ctx.bars[r.exitIdx].time) + "</td><td>" + r.reason +
+    return "<tr><td class='l'>" + esc(o.symbol) + "</td><td class='l " + dirClass(o) + "'>" + esc(o.dir) + "</td><td>" + lots(o.lots) +
+      "</td><td>" + ctx.fmt(r.fillPrice, o) + "</td><td>" + ctx.iso(x.bars[r.exitIdx].time) + "</td><td>" + esc(r.reason) +
       "</td>" + rcell(r.r) + "<td>" + money(r.realizedCash) + "</td><td>" + r.mfeR.toFixed(1) + "/" + r.maeR.toFixed(1) + "R</td></tr>";
   }
   var HEAD = {
