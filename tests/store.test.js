@@ -219,3 +219,16 @@ test("a session saved before 0.7.0 keeps the M5 clock; one never opened has none
   assert.equal(St.backfill({ v: 2, id: "e", clock: "h1", clockTs: 1 }).clock, "m5");
   assert.equal(St.backfill({ v: 2, id: "f", clock: "m1" }).clock, "m1");
 });
+
+test("indicator settings are backfilled and clamped", () => {
+  const f = St.fresh().prefs.ind;
+  assert.deepEqual(f, { asia: false, pdhl: false, midnight: false, fvg: false, fvgFilled: false, structure: false,
+    ema: false, vwap: false, swing: 2, emaLen: 20 });
+  assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.ind, f);
+  const s = St.backfill({ v: 2, id: "b", prefs: { ind: { fvg: true, swing: 99, emaLen: 0 } } });
+  assert.equal(s.prefs.ind.fvg, true);
+  assert.equal(s.prefs.ind.asia, false);
+  assert.equal(s.prefs.ind.swing, 5);
+  assert.equal(s.prefs.ind.emaLen, 2);
+  assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: "junk" } }).prefs.ind.swing, 2);
+});

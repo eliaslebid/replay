@@ -92,6 +92,7 @@
         <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
+      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
       <select id="scale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percentage">%</option></select>
       <select id="tz" aria-label="Display timezone">
         <option value="UTC">UTC</option><option value="America/New_York">New York</option><option value="Europe/London">London</option>
@@ -103,6 +104,21 @@
     </div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
+    <div id="indMenu" class="indmenu" hidden role="dialog" aria-label="Indicators">
+      <p class="indhead">Sessions</p>
+      <label class="chk"><input type="checkbox" id="indAsia" /> Asia range</label>
+      <label class="chk"><input type="checkbox" id="indPdhl" /> Prior day high / low</label>
+      <label class="chk"><input type="checkbox" id="indMidnight" /> Midnight open</label>
+      <p class="indhead">Price action</p>
+      <label class="chk"><input type="checkbox" id="indFvg" /> Fair value gaps</label>
+      <label class="chk sub"><input type="checkbox" id="indFvgFilled" /> include filled gaps</label>
+      <label class="chk"><input type="checkbox" id="indStructure" /> Swings, BOS and MSS</label>
+      <div class="chk sub"><label for="indSwing">Swing strength</label> <input type="number" id="indSwing" min="1" max="5" step="1" /></div>
+      <p class="indhead">Lines</p>
+      <div class="chk"><label><input type="checkbox" id="indEma" /> EMA</label> <label for="indEmaLen" class="visually-hidden">EMA length</label><input type="number" id="indEmaLen" min="2" max="400" step="1" /></div>
+      <label class="chk"><input type="checkbox" id="indVwap" /> VWAP</label>
+      <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
+    </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
     <section id="positions" class="positions" aria-label="Positions and orders">
       <nav class="ptabs" role="tablist">
@@ -263,6 +279,7 @@
 <script src="../assets/js/lightweight-charts.standalone.production.js"></script>
 <script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
 <script src="../assets/js/calendar.js"></script>
+<script src="../assets/js/indicators.js"></script>
 <script src="../assets/js/transform.js"></script>
 <script src="../assets/js/data.js"></script>
 <script src="../assets/js/costs.js"></script>

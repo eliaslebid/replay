@@ -114,6 +114,50 @@
       { timestamp: pts[1].timestamp, value: entry + sign * (d.style.profitLevel || 0) }];
   }
 
+  /* --- computed overlays: indicator specs -> keyed geometry ----------------------- */
+  /* The key of the candle that holds `key`: the last of the ascending `times` at or before
+     it (the first candle when `key` is earlier than all of them). */
+  function snapKey(times, key) {
+    var lo = 0, hi = times.length - 1, ans = 0;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (times[mid] <= key) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return times[ans];
+  }
+  var LEVEL_TONE = { "Asia H": "asia", "Asia L": "asia", PDH: "pdhl", PDL: "pdhl", "00:00": "midnight" };
+  /* The specs of ReplayIndicators.run (real UTC seconds) as what the chart draws, in keys:
+     rects (boxes and gaps), segments (levels and breaks), labels (swings, above a high and
+     below a low) and lines (EMA, VWAP). `toKey` is the chart's key mapping and `times` the
+     keys of the charted candles; every time is drawn at the candle that contains it. */
+  function layoutComputed(specs, toKey, times) {
+    var out = { rects: [], segments: [], labels: [], lines: [] };
+    if (!times.length) return out;
+    function at(t) { return snapKey(times, toKey(t)); }
+    (specs || []).forEach(function (s) {
+      if (s.k === "box" || s.k === "gap") {
+        out.rects.push({ id: s.id, from: at(s.from), to: at(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
+          tone: s.k === "box" ? s.tag : s.dir === "bull" ? "up" : "down", open: s.k === "gap" ? !!s.open : true,
+          text: s.k === "box" && s.tag === "asia" ? "Asia" : "" });
+      } else if (s.k === "level" || s.k === "break") {
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
+          tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : LEVEL_TONE[s.text] || "midnight",
+          place: s.k === "break" && s.dir === "bear" ? "below" : "above", mid: s.k === "break" });
+      } else if (s.k === "swing") {
+        out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below" });
+      } else if (s.k === "line") {
+        var pts = [];
+        (s.points || []).forEach(function (p) {
+          var key = at(p[0]), last = pts[pts.length - 1];
+          if (last && last.time === key) last.value = p[1];
+          else if (!last || key > last.time) pts.push({ time: key, value: p[1] });
+        });
+        out.lines.push({ id: s.id, name: s.name, points: pts });
+      }
+    });
+    return out;
+  }
+
   /* --- the chart -------------------------------------------------------------- */
   var UP = "#4cc286", DOWN = "#e0687a", AMBER = "#d9a441", CLEAR = "rgba(0,0,0,0)";
   var SERIES_TYPE = { candles: "candle_solid", hollow: "candle_stroke", bars: "ohlc", line: "area", area: "area", ha: "candle_solid" };
@@ -218,6 +262,7 @@
       if (alt) alt.setData(keyed.map(altPoint));
       if (vol) vol.setData(keyed.map(volPoint));
       syncMarks();
+      layoutComp();   // the indicators are keyed by the same unit and zone as the bars
       legend(null);
     }
     function update(bar) {
@@ -315,6 +360,131 @@
       if (requestZones) requestZones();
     }
     function clearShade() { zones = []; lastZone = null; if (requestZones) requestZones(); }
+
+    /* --- computed overlays: the indicators ------------------------------------------
+       Held in real time (`computed`) and laid out in keys (`comp`) by setData, so a new
+       unit, zone or data set re-keys them. Rectangles, segments and labels are one
+       primitive under the candles; EMA and VWAP are line series on the candle scale.
+       None of it is a drawing: nothing here can be selected, dragged or listed. */
+    var computed = [], comp = layoutComputed([], null, []), compLines = {}, requestComp = null;
+    var LINE_COLOR = { ema: "#a98be0", vwap: "#4fb3c8" };
+    function lightBg() {
+      var m = palette && /^#([0-9a-f]{6})$/i.exec(palette.bg || "");
+      if (!m) return false;
+      var n = parseInt(m[1], 16);
+      return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 150;
+    }
+    /* Stroke, fill and text colour of a tone, readable on either theme. */
+    function tone(name, light) {
+      var T2 = {
+        asia: light ? ["rgba(46,104,186,.75)", "rgba(46,104,186,.08)", "#2e68ba"] : ["rgba(98,152,226,.7)", "rgba(98,152,226,.08)", "#7eaae6"],
+        pdhl: light ? ["rgba(168,116,26,.85)", null, "#8a5e12"] : ["rgba(217,164,65,.8)", null, "#d9a441"],
+        midnight: light ? ["rgba(75,83,97,.7)", null, "#4b5361"] : ["rgba(152,160,173,.65)", null, "#a6adb9"],
+        up: light ? ["rgba(31,157,97,.85)", "rgba(31,157,97,.13)", "#1a7f4f"] : ["rgba(76,194,134,.85)", "rgba(76,194,134,.13)", "#4cc286"],
+        down: light ? ["rgba(200,64,79,.85)", "rgba(200,64,79,.12)", "#a8323f"] : ["rgba(224,104,122,.85)", "rgba(224,104,122,.13)", "#e0687a"],
+      };
+      return T2[name] || T2.midnight;
+    }
+    var compPrimitive = {
+      attached: function (p) { requestComp = p.requestUpdate; },
+      detached: function () { requestComp = null; },
+      paneViews: function () {
+        return [{
+          zOrder: function () { return "bottom"; },
+          renderer: function () {
+            return { draw: function (target) {
+              if (!computed.length) return;
+              target.useMediaCoordinateSpace(function (scope) {
+                var ts = chart.timeScale(), half = ts.options().barSpacing / 2, ctx = scope.context, light = lightBg();
+                var y = function (p) { return candle.priceToCoordinate(p); };
+                ctx.save();
+                ctx.font = "10px 'IBM Plex Mono', ui-monospace, Menlo, monospace";
+                ctx.textBaseline = "alphabetic";
+                // Text is written last, by rank (session levels, then swings, then breaks); a label
+                // that would overlap one already written is left out rather than printed over it.
+                var texts = [];
+                function text(rank, str, x, ty, align, color) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color }); }
+                comp.rects.forEach(function (r) {
+                  var x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y0 = y(r.top), y1 = y(r.bottom);
+                  if (x0 == null || x1 == null || y0 == null || y1 == null) return;
+                  var c = tone(r.tone, light), left = x0 - half, w = Math.max(x1 - x0 + 2 * half, 1), h = Math.max(y1 - y0, 1);
+                  ctx.globalAlpha = r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
+                  ctx.fillStyle = c[1] || "rgba(0,0,0,0)";
+                  ctx.fillRect(left, y0, w, h);
+                  if (r.tone === "asia") { ctx.strokeStyle = c[0]; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, y0 + 0.5, w - 1, h - 1); }
+                  ctx.globalAlpha = 1;
+                  if (r.text) text(0, r.text, left + 3, y0 - 3, "left", c[2]);
+                });
+                comp.segments.forEach(function (s) {
+                  var x0 = ts.timeToCoordinate(s.from), x1 = ts.timeToCoordinate(s.to), py = y(s.price);
+                  if (x0 == null || x1 == null || py == null) return;
+                  var c = tone(s.tone, light), left = x0 - (s.mid ? 0 : half), right = x1 + (s.mid ? 0 : half);
+                  py = Math.round(py) + 0.5;
+                  ctx.strokeStyle = c[0];
+                  ctx.lineWidth = 1;
+                  ctx.setLineDash(s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
+                  ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(Math.max(right, left + 1), py); ctx.stroke();
+                  ctx.setLineDash([]);
+                  if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2]);
+                });
+                var labelInk = light ? "#4b5361" : "#a6adb9";
+                comp.labels.forEach(function (l) {
+                  var x = ts.timeToCoordinate(l.time), py = y(l.price);
+                  if (x == null || py == null) return;
+                  var above = l.place === "above";
+                  ctx.fillStyle = labelInk;
+                  ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, 1.5, 0, 2 * Math.PI); ctx.fill();
+                  if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", labelInk);
+                });
+                var taken = [];
+                texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {
+                  var w = ctx.measureText(t.str).width, x0 = t.align === "left" ? t.x : t.align === "right" ? t.x - w : t.x - w / 2;
+                  var box = { l: x0 - 1, r: x0 + w + 1, t: t.y - 9, b: t.y + 2 };
+                  if (taken.some(function (o) { return box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t; })) return;
+                  taken.push(box);
+                  ctx.fillStyle = t.color;
+                  ctx.textAlign = t.align;
+                  ctx.fillText(t.str, t.x, t.y);
+                });
+                ctx.restore();
+              });
+            } };
+          },
+        }];
+      },
+    };
+    candle.attachPrimitive(compPrimitive);
+    /* Lay the held specs out against the charted candles, and bring the line series in line. */
+    function layoutComp() {
+      if (!computed.length && !Object.keys(compLines).length) {   // nothing held: nothing to re-key
+        if (comp.rects.length + comp.segments.length + comp.labels.length) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
+        return;
+      }
+      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }));
+      var want = {};
+      comp.lines.forEach(function (l) {
+        want[l.id] = true;
+        var s = compLines[l.id];
+        if (!s) {
+          s = compLines[l.id] = chart.addSeries(L.LineSeries, { color: LINE_COLOR[l.id] || AMBER, lineWidth: 1.5,
+            priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+            priceFormat: priceFormat(precision.price), autoscaleInfoProvider: function () { return null; } });
+          s.setSeriesOrder(0);   // under the candle series, whose order lines and drawings stay on top
+        }
+        s.setData(l.points);
+      });
+      Object.keys(compLines).forEach(function (id) {
+        if (want[id]) return;
+        chart.removeSeries(compLines[id]);
+        delete compLines[id];
+      });
+      if (requestComp) requestComp();
+    }
+    /* Draw `specs` (ReplayIndicators.run overlays) in place of whatever was drawn before. */
+    function setComputed(specs) {
+      computed = (specs || []).slice();
+      layoutComp();
+    }
 
     /* --- exit marks ------------------------------------------------------------------ */
     function syncMarks() {
@@ -606,6 +776,7 @@
         candle.applyOptions({ priceFormat: priceFormat(price) });
         if (alt) alt.applyOptions({ priceFormat: priceFormat(price) });
         if (vol) vol.applyOptions({ priceFormat: priceFormat(volume) });
+        Object.keys(compLines).forEach(function (id) { compLines[id].applyOptions({ priceFormat: priceFormat(price) }); });
       },
       getPriceVolumePrecision: function () { return { price: precision.price, volume: precision.volume }; },
       setData: setData,
@@ -627,11 +798,14 @@
           rightPriceScale: { borderColor: p.axis }, timeScale: { borderColor: p.axis },
         });
         candle.applyOptions(candleLook());
+        if (requestComp) requestComp();   // the indicator labels take the theme's ink
       },
       setVolume: function (on) { volOn = !!on; syncVolume(); },
       /* What the settings resolve to, in the terms the settings use. */
       getStyles: function () { return { candle: { type: SERIES_TYPE[type] }, yAxis: { type: scale } }; },
       getIndicatorByPaneId: function (pane, name) { return pane === "vol" && name === "VOL" && vol ? { name: "VOL" } : null; },
+      setComputed: setComputed,
+      computedCount: function () { return computed.length; },
       shade: shade, clearShade: clearShade, mark: mark, clearMarks: clearMarks,
       addPriceLine: addPriceLine, removePriceLine: removePriceLine,
       createOverlay: createOverlay, removeOverlay: removeOverlay, overrideOverlay: overrideOverlay, getOverlayById: getOverlayById,
@@ -666,7 +840,8 @@
     };
   }
 
-  var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape, KIND: KIND };
+  var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape, KIND: KIND,
+    layoutComputed: layoutComputed };
   if (node) module.exports = api;
   else root.ReplayChart = api;
 })(this);

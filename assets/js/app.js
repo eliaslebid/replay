@@ -196,6 +196,7 @@
   function render() {
     hideChartPopups();
     activePane().render();
+    drawIndicators(activePane());
     removeBracket();
     S.linesSig = null;
     refresh();
@@ -864,6 +865,7 @@
       if (propStep(prevTs)) break;
     }
     if (bulk) activePane().applyCharted();
+    panes.forEach(drawIndicators);   // once per call, not per bar
     syncShown();
     refresh();
     ticket.refresh();
@@ -1445,6 +1447,93 @@
   }
   $("volBtn").onclick = function () { session.prefs.vol = !session.prefs.vol; save(); applyVol(); };
 
+  /* --- indicators: computed from each pane's revealed bars ----------------------------
+     Gaps, structure, EMA and VWAP read the pane's last 1,500 display candles; the session
+     levels read its revealed base bars (M5 context, then the clock's bars to the cursor) of
+     the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
+  var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
+  var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
+    structure: "indStructure", ema: "indEma", vwap: "indVwap" };
+  var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
+  function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
+  /* The pane's revealed base bars from seven days before the clock bar up to it. */
+  function recentBase(v) {
+    var from = v.bars[v.cursor].time - IND_DAYS * 86400, i = v.cursor, j = v.context.length - 1;
+    while (i >= 0 && v.bars[i].time >= from) i--;
+    var head = v.bars.slice(i + 1, v.cursor + 1);
+    if (i >= 0) return head;
+    while (j >= 0 && v.context[j].time >= from) j--;
+    return v.context.slice(j + 1).concat(head);
+  }
+  /* The overlay specs of every indicator that is on, for one pane. Session levels and VWAP
+     belong to intraday charts: a D1, W1 or MN candle spans several sessions. */
+  function indicatorSpecs(p) {
+    var v = p.view, on = session.prefs.ind, out = [];
+    if (!v.inst || !v.bars[v.cursor]) return out;
+    function add(name, bars, params) { out = out.concat(IND.run(name, bars, params)); }
+    var candles = v.display.slice(-IND_CANDLES), intraday = typeof v.unit === "number";
+    if (on.fvg) add("fvg", candles, { showFilled: on.fvgFilled });
+    if (on.structure) add("structure", candles, { strength: on.swing });
+    if (on.ema) add("ema", candles, { length: on.emaLen });
+    if (on.vwap && intraday && paneHasVolume(v)) add("vwap", candles, {});
+    if (intraday && (on.asia || on.pdhl || on.midnight)) {
+      var base = recentBase(v);
+      ["asia", "pdhl", "midnight"].forEach(function (name) { if (on[name]) add(name, base, {}); });
+    }
+    return out;
+  }
+  /* Compute and draw one pane's indicators. A pane with none on and none drawn is left alone. */
+  function drawIndicators(p) {
+    var specs = indicatorSpecs(p);
+    if (specs.length || p.view.ind.length) p.setIndicators(specs);
+    if (p === activePane()) syncIndMenu();
+  }
+  /* The menu shows the settings; VWAP is off where the active pane's bars carry no volume. */
+  function syncIndMenu() {
+    var on = session.prefs.ind, vol = paneHasVolume(S);
+    Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
+    Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
+    $("indVwap").disabled = !vol;
+    if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
+  }
+  function indChanged() { save(); panes.forEach(drawIndicators); }
+  Object.keys(IND_BOXES).forEach(function (k) {
+    $(IND_BOXES[k]).addEventListener("change", function () { session.prefs.ind[k] = this.checked; indChanged(); });
+  });
+  Object.keys(IND_NUMS).forEach(function (k) {
+    var el = $(IND_NUMS[k]);
+    // Applied as typed; a blank or partial entry waits, and leaving the field shows the clamped value.
+    el.addEventListener("input", function () {
+      if (this.value.trim() === "" || !isFinite(Number(this.value))) return;
+      var next = {};
+      Object.keys(session.prefs.ind).forEach(function (x) { next[x] = session.prefs.ind[x]; });
+      next[k] = this.value;
+      session.prefs.ind = St.indPrefs(next);
+      indChanged();
+    });
+    el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
+  });
+  function indMenuOpen() { return !$("indMenu").hidden; }
+  function closeIndMenu() {
+    if (!indMenuOpen()) return;
+    var inside = $("indMenu").contains(document.activeElement);
+    $("indMenu").hidden = true;
+    $("indBtn").setAttribute("aria-expanded", "false");
+    if (inside) $("indBtn").focus();
+  }
+  $("indBtn").onclick = function () {
+    if (indMenuOpen()) { closeIndMenu(); return; }
+    syncIndMenu();
+    var m = $("indMenu"), wrap = this.closest(".chartwrap").getBoundingClientRect(), b = this.getBoundingClientRect();
+    m.hidden = false;
+    m.style.top = (b.bottom - wrap.top + 4) + "px";
+    m.style.left = Math.max(4, b.right - wrap.left - m.offsetWidth) + "px";
+    this.setAttribute("aria-expanded", "true");
+  };
+  document.addEventListener("click", function (e) {
+    if (indMenuOpen() && !$("indMenu").contains(e.target) && !$("indBtn").contains(e.target)) closeIndMenu();
+  });
+
   function applyScale() {
     var s = ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal";
     $("scale").value = s;
@@ -1790,6 +1879,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     $("ctxmenu").hidden = true;
+    if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.
     if (chart.armed()) disarmTool();
     else { chart.clearSelection(); $("posPlace").hidden = true; }
@@ -1825,17 +1915,19 @@
   });
 
   /* Each pane as the tests see it. `lines` counts the order lines on its chart, `drawings`
-     the drawings shown on it; `ind` lists its indicators (none yet). */
+     the drawings shown on it; `ind` lists its indicator overlays. */
   function paneInfo(p) {
     var v = p.view, last = v.display[v.display.length - 1], lines = 0;
     Object.keys(v.lines).forEach(function (id) { lines += v.lines[id].length; });
     return { k: p.k, active: p === activePane(), symbol: v.inst ? v.inst.symbol : null, tf: v.tf, cursor: v.cursor,
       displayLen: v.display.length, lastTime: last ? last.time : null, lines: lines,
-      drawings: v.shown ? v.shown.length : 0, ind: [] };
+      drawings: v.shown ? v.shown.length : 0, ind: v.ind };
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
     get chart() { return activePane().chart; }, get S() { return activePane().view; },
     panes: function () { return panes.map(paneInfo); },
+    ind: function () { return activePane().view.ind; },
+    indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     base: function () { return D.baseSeconds(session.clock); },

@@ -41,6 +41,7 @@
       lines: {},     // order id -> [price line ids] for live order lines
       draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
       keepId: null,  // set while keep-drawing holds a tool armed after a drawing
+      ind: [],       // the indicator overlays on this chart (ReplayIndicators.run specs)
     };
 
     /* Only meaningful on intraday timeframes; an H4 or D1 candle spans several
@@ -143,6 +144,8 @@
       applyVol: function (on) { chart.setVolume(on); },
       applyScale: function (mode) { chart.setScale(mode); },
       mark: function (ts, value, text) { chart.mark(ts, value, text); },
+      /* Draw these indicator overlays in place of the ones drawn before. */
+      setIndicators: function (specs) { view.ind = specs || []; chart.setComputed(view.ind); },
       clearMarks: function () { chart.clearMarks(); },
       destroy: function () { chart.destroy(); },
     };

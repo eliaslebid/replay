@@ -23,8 +23,22 @@
       book: { orders: [], seq: 0 }, journal: [], booked: {},
       drawings: {},
       prop: null, propState: null, status: null, statusReason: null, strategyId: null,
-      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" },
+      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock",
+        ind: indPrefs(null) },
     };
+  }
+  /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
+     is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400. */
+  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "ema", "vwap"];
+  var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
+  function indPrefs(x) {
+    var src = x && typeof x === "object" ? x : {}, out = {};
+    IND_ON.forEach(function (k) { out[k] = src[k] === true; });
+    Object.keys(IND_NUM).forEach(function (k) {
+      var r = IND_NUM[k], v = Math.round(Number(src[k]));
+      out[k] = src[k] == null || src[k] === "" || !isFinite(v) ? r[2] : Math.min(r[1], Math.max(r[0], v));
+    });
+    return out;
   }
   function migrate(st) {
     var s = fresh();
@@ -47,6 +61,7 @@
     Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
     Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
+    s.prefs.ind = indPrefs(s.prefs.ind);
     // The clock is fixed when a session starts. One saved before 0.7.0 was traded on M5.
     if (s.clock !== "m1" && s.clock !== "m5") s.clock = s.clockTs != null || s.cursor != null ? "m5" : null;
     s.rev = revOf(s);
@@ -96,7 +111,7 @@
     return s && s.prefs && s.prefs.theme === "light" ? "light" : "dark";
   }
 
-  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, stale: stale, theme: theme, fresh: fresh, backfill: backfill, read: read, write: write };
+  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, stale: stale, theme: theme, fresh: fresh, backfill: backfill, indPrefs: indPrefs, read: read, write: write };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayStore = api;
 })(this);

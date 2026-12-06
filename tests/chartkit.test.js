@@ -92,3 +92,55 @@ test("a position is stored as entry, stop, target and drawn as entry, right edge
   const flat = C.toShape("longPosition", long.map((p) => ({ timestamp: t0, value: p.value })), k, 300);
   assert.equal(flat.points[1].time, t0 / 1000 + 20 * 300);
 });
+
+/* --- computed overlays (the indicator panel) ---------------------------------- */
+const M5 = (from, n) => Array.from({ length: n }, (_, i) => u(from) + 300 * i);
+
+test("a box spans its two times and two prices, drawn at the candles that hold them", () => {
+  const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 24);
+  const g = C.layoutComputed([{ k: "box", id: "asia:1", tag: "asia", from: u("2025-03-04T00:10Z"), to: u("2025-03-04T01:00Z"),
+    top: 1.05, bottom: 1.04 }], k.toKey, times);
+  assert.equal(g.rects.length, 1);
+  const r = g.rects[0];
+  assert.deepEqual([iso(r.from), iso(r.to), r.top, r.bottom, r.tone, r.text], ["2025-03-04T00:10", "2025-03-04T01:00", 1.05, 1.04, "asia", "Asia"]);
+  // A gap given bottom-first still has its top above its bottom; a filled one is not open.
+  const gap = C.layoutComputed([{ k: "gap", id: "g", dir: "bear", from: times[2], to: times[5], top: 1.01, bottom: 1.02, open: false }], k.toKey, times).rects[0];
+  assert.deepEqual([gap.top, gap.bottom, gap.tone, gap.open], [1.02, 1.01, "down", false]);
+});
+
+test("a level is a horizontal segment with its label; a break is labelled on the side it broke", () => {
+  const k = C.keys(300, "America/New_York"), times = M5("2025-03-04T00:00Z", 24).map(k.toKey);
+  const g = C.layoutComputed([
+    { k: "level", id: "pdh:1", text: "PDH", from: u("2025-03-04T00:00Z"), to: u("2025-03-04T01:55Z"), price: 1.0512 },
+    { k: "break", id: "br:1", text: "MSS", dir: "bear", from: u("2025-03-04T00:20Z"), to: u("2025-03-04T00:45Z"), price: 1.04 },
+  ], k.toKey, times);
+  assert.deepEqual(g.segments.map((s) => [iso(s.from), iso(s.to), s.price, s.text, s.tone, s.place]), [
+    ["2025-03-03T19:00", "2025-03-03T20:55", 1.0512, "PDH", "pdhl", "above"],
+    ["2025-03-03T19:20", "2025-03-03T19:45", 1.04, "MSS", "down", "below"],
+  ]);
+});
+
+test("a swing label sits above a high and below a low", () => {
+  const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
+  const g = C.layoutComputed([
+    { k: "swing", id: "a", side: "high", time: times[3], price: 1.06, text: "HH" },
+    { k: "swing", id: "b", side: "low", time: times[6], price: 1.03, text: "HL" },
+  ], k.toKey, times);
+  assert.deepEqual(g.labels.map((l) => [l.time, l.price, l.text, l.place]), [[times[3], 1.06, "HH", "above"], [times[6], 1.03, "HL", "below"]]);
+});
+
+test("after a unit change the same specs are re-keyed to the candles of the new unit", () => {
+  const bars = M5("2025-03-04T00:00Z", 24);   // 00:00-01:55 UTC: inside the D1 candle keyed 2025-03-04
+  const specs = [{ k: "level", id: "l", text: "00:00", from: bars[5], to: bars[20], price: 1 },
+    { k: "line", id: "ema", name: "EMA 20", points: bars.map((t, i) => [t, 1 + i / 1000]) }];
+  const m5 = C.layoutComputed(specs, C.keys(300, "UTC").toKey, bars);
+  assert.equal(m5.lines[0].points.length, 24);
+  const h1Keys = C.keys(3600, "UTC"), h1 = C.layoutComputed(specs, h1Keys.toKey, [u("2025-03-04T00:00Z"), u("2025-03-04T01:00Z")]);
+  assert.deepEqual([iso(h1.segments[0].from), iso(h1.segments[0].to)], ["2025-03-04T00:00", "2025-03-04T01:00"]);
+  // One point per candle, the last value inside it: the EMA at the close of each hour.
+  assert.deepEqual(h1.lines[0].points.map((p) => [iso(p.time), p.value]), [["2025-03-04T00:00", 1.011], ["2025-03-04T01:00", 1.023]]);
+  const d = C.keys("D", "UTC"), day = d.toKey(T.bucketStart(bars[0], "D"));
+  const d1 = C.layoutComputed(specs, d.toKey, [day]);
+  assert.deepEqual([iso(d1.segments[0].from), iso(d1.segments[0].to)], ["2025-03-04T00:00", "2025-03-04T00:00"]);
+  assert.equal(d1.lines[0].points.length, 1);
+});
