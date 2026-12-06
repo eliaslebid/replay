@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>SMC Replay — honest bar-replay practice for FX traders</title>
-<meta name="description" content="Free browser-based bar replay for six FX instruments and gold, 3.1 million M5 bars back to 2020. Practice Smart Money Concepts entries with spread- and slippage-inclusive fills. No account, no backend." />
+<meta name="description" content="Free browser-based bar replay for six FX instruments and gold, 15 million one-minute bars back to 2020. Practice Smart Money Concepts entries with spread- and slippage-inclusive fills. No account, no backend." />
 <link rel="canonical" href="https://smcreplay.app/" />
 <meta property="og:title" content="SMC Replay — honest bar-replay practice for FX traders" />
-<meta property="og:description" content="Replay six instruments bar by bar across thirteen timeframes and price every practice trade the way a broker would." />
+<meta property="og:description" content="Replay six instruments bar by bar across sixteen timeframes and price every practice trade the way a broker would." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://smcreplay.app/" />
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
@@ -68,9 +68,10 @@
   <div class="wrap">
     <div class="stats">
       <div class="stat"><div class="stat-n">6</div><div class="stat-l">Instruments</div></div>
+      <div class="stat"><div class="stat-n">15.3M</div><div class="stat-l">M1 bars</div></div>
       <div class="stat"><div class="stat-n">3.1M</div><div class="stat-l">M5 bars</div></div>
       <div class="stat"><div class="stat-n">6.9</div><div class="stat-l">Years of history</div></div>
-      <div class="stat"><div class="stat-n">13</div><div class="stat-l">Timeframes</div></div>
+      <div class="stat"><div class="stat-n">16</div><div class="stat-l">Timeframes</div></div>
       <div class="stat"><div class="stat-n">0</div><div class="stat-l">Accounts needed</div></div>
     </div>
   </div>
@@ -117,14 +118,17 @@
       <div class="grid grid-2" style="margin-top:38px">
         <div class="cell">
           <h3>Six instruments, nearly seven years</h3>
-          <p>EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY and gold — 3.1 million five-minute bars
-             from January 2020 to November 2026, sourced from Dukascopy's public feed and shipped
-             as static files.</p>
+          <p>EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY and gold — 15.3 million one-minute bars
+             and the 3.1 million five-minute bars folded from them, from January 2020 to
+             December 2026, sourced from Dukascopy's public feed (bid prices) and shipped as
+             static files.</p>
         </div>
         <div class="cell">
-          <h3>Thirteen timeframes, one clock</h3>
-          <p>View anything from M5 to monthly. The five-minute series always drives the replay and
-             every other timeframe is folded from it, so the timeframes can never disagree.</p>
+          <h3>Sixteen timeframes, one clock</h3>
+          <p>View anything from M1 to monthly. A session runs on one clock, one-minute bars for new
+             sessions, and every other timeframe is folded from it, so the timeframes can never
+             disagree. Fills resolve on the clock's bars: a bar that spans your stop and your
+             target books the stop, and on one-minute bars fewer trades meet one.</p>
         </div>
         <div class="cell">
           <h3>Killzones, correctly</h3>
@@ -136,6 +140,18 @@
           <h3>Markup while you think</h3>
           <p>Trend lines, rays, horizontals, fair-value-gap boxes and Fibonacci retracements,
              plus a draggable stop and target bracket on the chart itself.</p>
+        </div>
+        <div class="cell">
+          <h3>Indicators from revealed bars only</h3>
+          <p>Asia range, prior-day high and low, midnight open, fair value gaps, swings with
+             BOS and MSS, EMA and VWAP. Each is computed from the bars you have been shown, and
+             where the research project has a detector for it, the two are checked against each
+             other.</p>
+        </div>
+        <div class="cell">
+          <h3>One, two or four charts</h3>
+          <p>Watch another symbol or a higher timeframe beside your entry chart, all on the same
+             clock, with the crosshair and drawings synced if you want them to be.</p>
         </div>
         <div class="cell">
           <h3>A journal that does the arithmetic</h3>
@@ -220,7 +236,7 @@ tie     stop books first</code></pre>
         <div class="cell">
           <h3>Why the tie rule matters</h3>
           <p style="margin-bottom:14px">
-            When a single five-minute bar trades through both your stop and your target, the
+            When a single bar trades through both your stop and your target, the
             bar alone cannot say which came first. Assuming the target is how backtests
             manufacture edges that evaporate live. This one always assumes the stop.
           </p>
@@ -253,7 +269,8 @@ tie     stop books first</code></pre>
       <details class="faq">
         <summary>Where does the data come from?</summary>
         <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute
-           candles and aggregated to five minutes. Provenance, gaps and the exact build steps
+           candles. New sessions replay on those bars; sessions from earlier versions use the
+           five-minute bars aggregated from them. Provenance, gaps and the exact build steps
            are documented in <a href="docs/#data">the data section of the docs</a>.</p>
       </details>
       <details class="faq">

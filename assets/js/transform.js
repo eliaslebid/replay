@@ -58,19 +58,6 @@
     return out;
   }
 
-  /* Axis / tooltip / crosshair text for a D, W or M candle (time in ms): the FX day
-     (or month) it trades, not the 17:00 New York boundary its timestamp sits on.
-     `format` is the klinecharts pattern being asked for. Intraday units: null. */
-  function foldLabel(tsMs, unit, format) {
-    if (typeof unit === "number") return null;
-    var key = K.fxDayKey(Math.floor(tsMs / 1000) + 1);
-    var y = key.slice(0, 4), m = key.slice(5, 7), d = key.slice(8, 10);
-    if (format === "YYYY") return y;
-    if (unit === "M" || format === "YYYY-MM") return y + "-" + m;
-    if (format === "HH:mm" || format === "MM-DD") return m + "-" + d;
-    return key;
-  }
-
   /* M5 bars from `cursor` to the first bar of the next (dir 1) or previous (dir -1)
      candle of a fold unit. Forward: -1 when the next candle is not loaded yet.
      Back: 0 when the session has no earlier candle. */
@@ -97,7 +84,7 @@
   }
 
   var api = { bucketStart: bucketStart, unitOf: unitOf, fold: fold, display: display, haStep: haStep, heikinAshi: heikinAshi,
-    foldLabel: foldLabel, foldStep: foldStep };
+    foldStep: foldStep };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayTransform = api;
 })(this);

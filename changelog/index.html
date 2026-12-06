@@ -38,6 +38,24 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.7.0 — 6 December 2026</h2>
+        <p>A 1-minute clock, indicators, layouts of up to four charts, and a new chart library.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>1-minute data and a 1-minute clock.</strong> All six instruments now have one-minute bars from 1 January 2020 to 4 December 2026 (15,343,830 in total), as Dukascopy bid prices. Every one-minute month folds exactly into its five-minute month; the build refuses to finish otherwise. A session started in 0.7.0 runs on the 1-minute clock: fills resolve on one-minute bars, M1, M2 and M3 join the timeframes, and the step can be 1m, 2m, 3m or 5m. The history before the start date stays on five-minute candles on those three timeframes. A badge next to the clock says which clock the session is on.</li>
+          <li><strong>1-minute parity.</strong> The browser's fill engine is checked against the research backtester on twenty more cases, run on one-minute bars, and on a real window: on 3 March 2025 a EURUSD long with a three-pip stop and target books &minus;1.26R on the 5-minute clock, where one candle spans both levels, and +0.45R on the 1-minute clock. The first forty parity cases are unchanged.</li>
+          <li><strong>Indicators</strong>: Asia range, prior day high and low, midnight open, fair value gaps (filled ones optional), swings with HH, HL, LH, LL and BOS or MSS (strength 1 to 5), EMA (length 2 to 400) and VWAP. Session levels and VWAP use the research 18:00 New York trading day. Each is drawn from the revealed bars only and is checked against the research detectors on fixture windows.</li>
+          <li><strong>Layouts</strong> of one, two or four charts on one clock, each with its own symbol and timeframe, an active chart, and sync toggles for symbol, timeframe, crosshair and drawings. Below 900&nbsp;px one chart is shown.</li>
+          <li><strong>Ambiguous bars are counted per clock</strong> on the Analytics page, because a one-minute bar and a five-minute bar are not the same thing to straddle.</li>
+        </ul>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>New sessions are on the 1-minute clock.</strong> Sessions and links from earlier versions stay on five-minute bars, a link with a bar number and no <code>clk</code> is read as M5, and <code>clk=m5</code> forces the 5-minute clock. A session's clock does not change while it runs; Load and Random start it over. A link made on the other clock does not move a session that is already open. Copy link now carries the clock.</li>
+          <li><strong>The chart runs on TradingView Lightweight Charts</strong> with lightweight-charts-drawing. Drawings are selected, dragged by a line or a handle, removed with <kbd>Delete</kbd> (undoable) and let go with <kbd>Esc</kbd>; a double-click edits a text label. The long and short position tool is one click plus stop and target handles, and shows both distances in pips and the reward in R. Positions saved by 0.6.0 still load. The chart holds the whole series instead of a 340-bar window, so the history before the start can be scrolled, and a legend shows the bar under the crosshair. A display time zone whose clocks go back inside the charted bars falls back to a UTC axis, with a notice.</li>
+          <li>Killzone shading is drawn on every timeframe up to M15, which now includes M1 to M3.</li>
+          <li>The data now runs to 4 December 2026.</li>
+        </ul>
+        
         <h2>0.6.0 — 6 December 2026</h2>
         <p>Sessions, several symbols on one clock, prop rules, and an analytics page that re-runs the fill engine.</p>
         <h3>Added</h3>

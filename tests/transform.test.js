@@ -69,23 +69,6 @@ test("Heikin Ashi uses only bars up to each point (no look-ahead)", () => {
   assert.deepEqual(T.haStep(full[1], bars[2]), full[2]);
 });
 
-test("foldLabel prints the FX day / month a D, W or M candle belongs to", () => {
-  const ms = (s) => Date.parse(s);
-  // MN Feb 2025 opens 2025-01-31 22:00 UTC (17:00 New York): it is February.
-  assert.equal(T.foldLabel(ms("2025-01-31T22:00Z"), "M", "YYYY-MM-DD HH:mm"), "2025-02");
-  assert.equal(T.foldLabel(ms("2025-01-31T22:00Z"), "M", "MM-DD"), "2025-02");
-  assert.equal(T.foldLabel(ms("2025-01-31T22:00Z"), "M", "YYYY"), "2025");
-  // D1 for Monday 2025-03-10 opens Sunday 21:00 UTC (EDT).
-  assert.equal(T.foldLabel(ms("2025-03-09T21:00Z"), "D", "YYYY-MM-DD HH:mm"), "2025-03-10");
-  assert.equal(T.foldLabel(ms("2025-03-09T21:00Z"), "D", "HH:mm"), "03-10");
-  assert.equal(T.foldLabel(ms("2025-03-09T21:00Z"), "D", "MM-DD"), "03-10");
-  assert.equal(T.foldLabel(ms("2025-03-09T21:00Z"), "D", "YYYY-MM"), "2025-03");
-  // W1 is labelled with the Monday it trades from.
-  assert.equal(T.foldLabel(ms("2025-03-02T22:00Z"), "W", "YYYY-MM-DD HH:mm"), "2025-03-03");
-  // Intraday units are not handled here.
-  assert.equal(T.foldLabel(ms("2025-03-02T22:00Z"), 300, "HH:mm"), null);
-});
-
 test("foldStep counts M5 bars to the next / previous candle's first bar", () => {
   const bars = [];
   for (let t = u("2025-03-05T00:00Z"); t < u("2025-03-12T00:00Z"); t += 3600) bars.push({ time: t });

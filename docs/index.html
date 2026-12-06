@@ -45,6 +45,8 @@
             <li><a href="#keys">Keyboard shortcuts</a></li>
             <li><a href="#timeframes">Timeframes and the clock</a></li>
             <li><a href="#drawing">Drawing tools</a></li>
+            <li><a href="#indicators">Indicators</a></li>
+            <li><a href="#layouts">Layouts: one, two or four charts</a></li>
             <li><a href="#pricing">How fills are priced</a></li>
             <li><a href="#sizing">Position sizing</a></li>
             <li><a href="#stepping">Stepping, jumps and stepping back</a></li>
@@ -73,8 +75,8 @@
               press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
               to be dropped somewhere arbitrary in the nearly seven years of history. A session with
               <a href="#prop">prop rules</a> keeps its date once it has taken its first step.</li>
-          <li>You start sixty bars into the session, with roughly two months of prior price action
-              available to scroll back through as context.</li>
+          <li>You start about five hours into the session, with roughly two months of prior price
+              action available to scroll back through as context.</li>
           <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
               or jump to a session with the <strong>jump…</strong> menu.</li>
           <li>Open the order ticket: choose <strong>Buy</strong> or <strong>Sell</strong>,
@@ -120,13 +122,55 @@
         sheet is open.</p>
         
         <h2 id="timeframes">Timeframes and the clock</h2>
-        <p>The five-minute series is always the replay clock. Every higher timeframe — M10, M15,
-        M30, M45, H1, H2, H3, H4, H12, D1, W1 and MN — is folded from the five-minute bars you have
-        already been shown, never loaded separately.</p>
+        
+        <h3 id="clock">The clock</h3>
+        <p>A session has one <strong>clock</strong>: the bar series it reveals one bar at a time, that
+        every order is filled on, and that every other timeframe is folded from. There are two. A
+        session started in 0.7.0 runs on <strong>1-minute bars</strong>. Sessions and links from earlier
+        versions stay on <strong>5-minute bars</strong>, because their orders and bar numbers are
+        stored in five-minute terms and reading them on 1-minute bars would put every order four
+        minutes early.</p>
+        <ul>
+          <li><strong>The badge.</strong> The badge next to the clock reads <em>M1 clock</em> or
+              <em>M5 clock</em>, and the Sessions page shows the same on each session.</li>
+          <li><strong>It does not change.</strong> A session keeps its clock until you start it over
+              with Load or Random, which drop the order book anyway; starting over chooses the clock
+              again, so an earlier session restarted that way moves to M1. A link made on the other
+              clock does not move a session that is already open: the app says so and ignores its bar.</li>
+          <li><strong>Links.</strong> Copy link now adds <code>clk=m1</code> or <code>clk=m5</code>. A
+              link that has a bar number and no <code>clk</code> is read as M5, because every link made
+              before 0.7.0 counted five-minute bars. <code>clk=m5</code> on a link forces a new session
+              onto the 5-minute clock.</li>
+          <li><strong>The rules do not change.</strong> Research costs, the stop booked first on an
+              ambiguous bar, and only the stop triggering on a resting order's fill bar all hold inside a
+              one-minute bar exactly as inside a five-minute one.</li>
+        </ul>
+        
+        <h3 id="m1-matters">Why the clock matters</h3>
+        <p>On 3 March 2025 a EURUSD long entered at 1.0499 at 15:30 UTC, with a stop at 1.0496 and a
+        target at 1.0502, three pips each way. The next five-minute bar, 15:30 to 15:35 UTC, traded from 1.04931 to
+        1.05036: through both levels. A 5-minute clock cannot say which came first, so it books the
+        stop, at <strong>&minus;1.26R</strong>. The 1-minute bars inside that candle show the target
+        printing in the first minute, with the low at 1.04961, a tenth of a pip above the stop. On the
+        1-minute clock the same order books the target, at <strong>+0.45R</strong>. Both results come
+        from the same fill engine and the same costs; only the bars differ. The window is kept as a
+        test case in the project.</p>
+        <p>The 5-minute clock books the stop on every candle that spans both levels, including the
+        ones where the target came first. The 1-minute clock leaves fewer such bars, so fewer trades run
+        into one, and on the ones that remain it still books the stop.</p>
+        
+        <h3 id="folding">Higher timeframes</h3>
+        <p>Every timeframe above the clock is folded from the bars you have already been shown, never
+        loaded separately: M2 and M3 on a 1-minute session, then M5, M10, M15, M30, M45, H1, H2, H3,
+        H4, H12, D1, W1 and MN. A 5-minute session has the thirteen from M5 up.</p>
         <p>This matters more than it sounds. If higher timeframes came from their own data files,
         the newest H4 candle would be a <em>finished</em> candle containing four hours of future
         you have not seen yet. Folding guarantees that cannot happen: the newest higher-timeframe
         bar is always partially formed, exactly as it would be live.</p>
+        <p><strong>M1, M2 and M3.</strong> These exist only on a 1-minute session. The two months of
+        history before the session's start date are stored as 5-minute candles, so on M1, M2 and M3 that
+        stretch is drawn as 5-minute candles, and 1-, 2- and 3-minute candles begin at the start. From
+        M5 up the history and the session are one series.</p>
         <p>Intraday timeframes are anchored to UTC. D1, W1 and MN follow the FX day, which rolls
         at 17:00 New York time (21:00 or 22:00 UTC, depending on US daylight saving). A D1
         candle therefore opens at the New York close, and a week opens with Sunday's 17:00
@@ -180,6 +224,85 @@
               one standard lot at the current pip value, so it matches the pip value used for
               sizing.</li>
         </ul>
+        
+        <h2 id="indicators">Indicators</h2>
+        <p>The <strong>Indicators</strong> button on the chart bar opens a panel of seven overlays, all
+        off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
+        is kept with the session, and each is computed from the bars revealed so far and nothing else.
+        Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
+        only once the bars that confirm it have printed. On a higher timeframe the newest candle is
+        still forming, so anything that rests on it can change until it closes.</p>
+        <table>
+          <thead><tr><th>Indicator</th><th>What it draws</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Asia range</strong></td><td>A box from 19:00 to 24:00 New York, then
+                <em>Asia H</em> and <em>Asia L</em> lines carried through the rest of that trading
+                day.</td></tr>
+            <tr><td><strong>Prior day high / low</strong></td><td><em>PDH</em> and <em>PDL</em>, the
+                previous trading day's extremes, across the current day.</td></tr>
+            <tr><td><strong>Midnight open</strong></td><td>The open of the 00:00 New York bar, labelled
+                <em>00:00</em>.</td></tr>
+            <tr><td><strong>Fair value gaps</strong></td><td>Three-bar gaps. A bullish gap is where the
+                third bar's low is above the first bar's high, a bearish one the mirror. The box runs from
+                the first bar to the bar that fills it, or to the newest bar while it is open.</td></tr>
+            <tr><td><strong>Swings, BOS and MSS</strong></td><td>Swing highs and lows, labelled HH, LH,
+                HL or LL against the previous swing of the same kind, and a line from each swing to the
+                first bar that trades beyond it: <em>BOS</em> when that break goes the way of the trend
+                at the swing, <em>MSS</em> when it goes against it. A swing is a candle whose high (or
+                low) is strictly beyond the candles on each side; the number of candles is the
+                <strong>swing strength</strong>, 1 to 5, 2 to begin with.</td></tr>
+            <tr><td><strong>EMA</strong></td><td>An exponential moving average of the close, length 2
+                to 400, 20 to begin with.</td></tr>
+            <tr><td><strong>VWAP</strong></td><td>The volume-weighted average of the typical price
+                (high + low + close, over three) since the trading day opened. It needs volume, and is
+                switched off, with a note, on an instrument whose bars have none.</td></tr>
+          </tbody>
+        </table>
+        <p>Gaps, structure, EMA and VWAP are computed on the newest 1,500 candles of the chart. Asia,
+        prior day and midnight open show the last three trading days.</p>
+        <p><strong>The trading day.</strong> The session levels and VWAP use the research project's
+        trading day, which rolls at <strong>18:00 New York</strong>, because they are ports of its code.
+        The D1 candle rolls at 17:00 (see <a href="#timeframes">Timeframes</a>). The prior-day high on
+        the chart can therefore differ from the high of the previous D1 candle when the day's extreme
+        printed between 17:00 and 18:00. Session levels and VWAP are not drawn on D1, W1 or MN.</p>
+        <p><strong>Gap fills.</strong> A gap is filled by the first later bar that trades through all of
+        it. The research detectors find gaps but define no fill, so this rule is this tool's own. Filled
+        gaps are hidden unless you tick <em>include filled gaps</em>.</p>
+        <p><strong>Checked against the research code.</strong> The session levels are computed by the
+        research strategy's own function, the gaps by its SIBI and BISI detectors, and the swings, BOS
+        and MSS by its market-structure detector. Tests recompute each from the stored bars on three
+        two-week windows (EURUSD in winter, EURUSD across a daylight-saving change, and gold in summer)
+        and hold the browser's version to them at every bar. EMA is checked against the pandas
+        <code>ewm</code> calculation and VWAP against the research definition. Indicators are not
+        drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
+        
+        <h2 id="layouts">Layouts: one, two or four charts</h2>
+        <p>The layout menu on the chart bar shows <strong>1, 2 or 4 charts</strong> side by side. They
+        all read the session's one <a href="#timeframes">clock</a>, so stepping reveals the same time on
+        every chart. Each chart has its own symbol and timeframe, chosen in its header.</p>
+        <ul>
+          <li><strong>The active chart.</strong> The chart you last clicked is outlined in amber. The
+              drawing tools, the order ticket, order lines and the keyboard act on it, and the symbol and
+              timeframe in the top bar are its. A click on another chart only makes that chart active;
+              it never moves an order line.</li>
+          <li><strong>New charts.</strong> A chart you add starts on the active chart's symbol at one of
+              5m, 15m, 1h or 4h, the first not already shown.</li>
+          <li><strong>Sync.</strong> Four toggles sit beside the layout menu. <em>Sym</em> and <em>TF</em>
+              are off to begin with: switched on, they set every chart to the active chart's symbol or
+              timeframe at once, and a change on any chart then goes to all of them. <em>Cross</em> is on
+              to begin with and shows the crosshair at the same time on every chart, at the same price
+              on a chart of the same symbol and at that candle's close on another. <em>Draw</em> is also
+              on: a symbol's drawings show on every chart of that symbol. Off, a drawing shows only on
+              the chart it was made on.</li>
+          <li><strong>What is shared.</strong> Indicators, the theme, the time zone, the price scale and
+              the chart type apply to every chart. Order lines are drawn on every chart of their symbol
+              but can be dragged only on the active one.</li>
+          <li><strong>Small screens.</strong> Below 900&nbsp;px wide one chart is shown, the layout menu
+              and the sync toggles are hidden, and the stored layout comes back when the window is wide
+              enough.</li>
+        </ul>
+        <p>The layout, the active chart, each chart's symbol and timeframe and the sync toggles are saved
+        with the session. A symbol that any chart shows cannot be removed from the watchlist.</p>
         
         <h2 id="pricing">How fills are priced</h2>
         <p>This is the part most replay tools get flattering. By default every fill here, entry
@@ -241,8 +364,8 @@
         <p><strong>The fill-bar rule.</strong> On the bar a resting order fills, the high and low
         cannot say what printed before your fill, so <strong>only the stop can trigger on the fill
         bar, never the target</strong>.</p>
-        <blockquote>When a single five-minute bar trades through both your stop and your target, the
-        bar cannot say which happened first. This tool always books the stop.</blockquote>
+        <blockquote>When a single bar of the session's clock trades through both your stop and your
+        target, the bar cannot say which happened first. This tool always books the stop.</blockquote>
         <p>That tie-break is not pessimism for its own sake. Assuming the target on ambiguous bars
         is one of the most reliable ways to manufacture a backtested edge that disappears the
         moment real money is involved, because ambiguous bars cluster exactly where volatility,
@@ -319,8 +442,9 @@
         meaningless on USDJPY; scaling to recent range keeps the default honest on all six.</p>
         
         <h2 id="stepping">Stepping, jumps and stepping back</h2>
-        <p><strong>Step size</strong> is either the five-minute clock or the chart timeframe: with
-        the chart on H1, one step can reveal a whole hour. On D1, W1 and MN a chart-timeframe step
+        <p><strong>Step size</strong> is one clock bar (1m on a 1-minute session, 5m on a 5-minute
+        one), the chart timeframe, or on a 1-minute session also 2m, 3m or 5m: with the chart on H1, one
+        step can reveal a whole hour. On D1, W1 and MN a chart-timeframe step
         advances to the first bar of the next candle (and a step back to the first bar of the
         previous one), since days, weeks and months are not a fixed number of bars.
         <strong>Jumps</strong> take you to the
@@ -351,34 +475,37 @@
         shifts every session by an hour for about eight months of the year without ever looking
         obviously broken; there is
         <a href="../blog/timezone-trap/">a note about that</a>.</p>
-        <p>Shading is only drawn on M5, M10 and M15. An H4 or D1 candle spans several sessions at once,
+        <p>Shading is only drawn on M1 to M15. An H4 or D1 candle spans several sessions at once,
         so colouring it would be a lie.</p>
         
         <h2 id="data">Data and coverage</h2>
         <table>
-          <thead><tr><th>Instrument</th><th>Symbol</th><th class="num">M5 bars</th></tr></thead>
+          <thead><tr><th>Instrument</th><th>Symbol</th><th class="num">M5 bars</th><th class="num">M1 bars</th></tr></thead>
           <tbody>
-            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">518,422</td></tr>
-            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">518,307</td></tr>
-            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">518,324</td></tr>
-            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">518,209</td></tr>
-            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">518,433</td></tr>
-            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">491,641</td></tr>
+            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">518,422</td><td class="num">2,578,705</td></tr>
+            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">518,307</td><td class="num">2,579,436</td></tr>
+            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">518,324</td><td class="num">2,574,482</td></tr>
+            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">518,209</td><td class="num">2,574,138</td></tr>
+            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">518,433</td><td class="num">2,579,501</td></tr>
+            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">491,641</td><td class="num">2,457,568</td></tr>
           </tbody>
         </table>
-        <p>All six run from <strong>1 January 2020 to 4 December 2026</strong>: 3,083,336 five-minute bars in total.</p>
+        <p>All six run from <strong>1 January 2020 to 4 December 2026</strong>: 3,083,336 five-minute bars and 15,343,830 one-minute bars in total. The one-minute set starts on 1 January 2020 for every instrument.</p>
         <h3>Provenance</h3>
         <p>Source is the publicly available historical feed published by Dukascopy Bank SA,
-        retrieved as one-minute bid candles and aggregated to five-minute OHLC. Bars with no ticks
-        are dropped rather than forward-filled, so weekend gaps and holidays are genuine gaps and
-        not flat synthetic candles.</p>
+        retrieved as one-minute <strong>bid</strong> candles. Both sets ship: the one-minute months
+        as retrieved, and the five-minute months aggregated from them. The build folds every
+        one-minute month back onto the five-minute grid and refuses to finish unless the result is
+        exactly the shipped five-minute month, so the two clocks can never disagree about a price.
+        Bars with no ticks are dropped rather than forward-filled, so weekend gaps and holidays are
+        genuine gaps and not flat synthetic candles.</p>
         <h3>Things to know</h3>
         <ul>
-          <li>The candles come from bid quotes, but the tool treats chart prices as
+          <li>The candles, on both clocks, are Dukascopy <strong>bid</strong> prices, and the tool treats chart prices as
               <strong>mid</strong>: half the spread is charged against you on every fill by the cost
               model, rather than being baked into the bars.</li>
           <li>Volume is Dukascopy's feed volume — the liquidity on their quotes — summed into each
-              five-minute bar. Spot FX has no central exchange, so it is not market-wide traded volume.
+              bar. Spot FX has no central exchange, so it is not market-wide traded volume.
               Use it for relative activity, not absolute size. Shown in the optional volume pane.</li>
           <li>Gold has slightly fewer bars because its trading week is shorter.</li>
           <li>The data set is refreshed by hand up to the previous day; it is not a real-time feed.</li>
@@ -395,8 +522,8 @@
         might run as a formula, is written with a leading apostrophe. A number a row does not have, such
         as the cash result of a trade from before 0.4.0, is an empty cell. Trades are booked
         automatically when they close.</p>
-        <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date and
-        bar index — so you can send someone the exact bar you are looking at. Links carry chart
+        <p><strong>Copy link</strong> produces a URL carrying the instrument, timeframe, date, bar index
+        and <a href="#clock">clock</a> — so you can send someone the exact bar you are looking at. Links carry chart
         position only. They never contain your trades. Opening a link never moves a session's clock
         back past one of its orders, or at all while an order is open. In a session with
         <a href="#prop">prop rules</a> a link never moves the clock at all, and once the session has
@@ -405,8 +532,9 @@
         <h2 id="sessions">Sessions</h2>
         <p>Your work is kept in named <strong>sessions</strong>. A session holds its name, its
         starting balance, the instruments it trades, the symbol, timeframe and start date on the
-        chart, the replay clock, every order, the journal with its notes and tags, your drawings,
-        any prop-firm limits, the checklist it uses, and its cost and chart preferences. The
+        chart, the replay clock and whether it runs on one-minute or five-minute bars, every order, the
+        journal with its notes and tags, your drawings, any prop-firm limits, the checklist it uses, and
+        its cost, chart, layout and indicator preferences. The
         workspace opens the current session, and the session name in its header links to the
         <strong>Sessions</strong> page. Work from earlier versions is in the session called
         <em>Default</em>. Balance, orders, journal and drawings are separate for each session; the
@@ -444,8 +572,8 @@
         it was; reload to try again.</p>
         
         <h2 id="symbols">Several symbols on one clock</h2>
-        <p>A session has <strong>one clock</strong>: the UTC time of the newest five-minute bar you
-        have revealed. Stepping moves it, and every symbol in the session is read up to it. Each order
+        <p>A session has <strong>one clock</strong>: the UTC time of the newest bar you have revealed
+        on the session's <a href="#clock">clock</a> (one minute or five). Stepping moves it, and every symbol in the session is read up to it. Each order
         is resolved on <strong>its own symbol's bars</strong>, so a EURUSD trade is never priced on
         GBPUSD, and an action taken at the clock, such as placing an order, moving a stop or closing,
         applies from the next bar of that order's symbol. There is one account balance across all
@@ -598,8 +726,13 @@
               average fall, the longest recovery, and the maximum in R. It does not see how far an open
               trade went against you before it closed.</li>
           <li><strong>Legacy rows.</strong> Trades logged before costs were modelled (research-v1)
-              count in R only, not in $. Mixed cost presets and the number of bars that spanned both
-              stop and target are flagged.</li>
+              count in R only, not in $. Mixed cost presets are flagged.</li>
+          <li><strong>Ambiguous bars, per clock.</strong> The page counts the bars that spanned both a
+              trade's stop and a target, and each was booked as the stop. The count is split by the
+              clock the trade was taken on, for example &ldquo;M5 clock: 4, M1 clock: 1&rdquo;. A trade
+              from before 0.7.0 has no recorded clock and counts as M5. The two counts are not
+              comparable: a one-minute bar covers a fifth of the time of a five-minute one, so a count on
+              one clock says little about the other.</li>
         </ul>
         <p><strong>MinTRL, in one honest paragraph.</strong> The minimum track record length (Bailey and
         López de Prado) is the number of trades you would need before the edge you have measured, the
@@ -616,7 +749,7 @@
         <strong>Stop distance</strong> (50% to 100% of the original, never wider) and <strong>Single
         target</strong> (replacing the targets with one target at 1R to 5R, keeping the breakeven
         setting). Each trade is <strong>re-priced from the order as it was placed</strong>, by the same
-        fill engine and the same five-minute bars, with the cost preset it was priced under. R is
+        fill engine and the same bars, on the clock the trade was taken on, with the cost preset it was priced under. R is
         measured <strong>against each variant's own risk</strong>, so a half-size stop makes the same
         move worth twice the R.</p>
         <ul>
@@ -675,8 +808,8 @@
               flattered. Commission is available only on the Custom preset.</li>
           <li><strong>Fixed spread assumptions.</strong> Real spreads widen around news and at the
               session roll; the model uses two constants per preset.</li>
-          <li><strong>Bar-level fills.</strong> Fills are resolved on five-minute bars, so what
-              happened inside a bar is unknown. Where that matters the tool assumes the worse case.</li>
+          <li><strong>Bar-level fills.</strong> Fills are resolved on one-minute bars (five-minute
+              bars in a session from before 0.7.0), so what happened inside a bar is unknown. Where that matters the tool assumes the worse case.</li>
           <li><strong>Bid-derived candles</strong> treated as mid, as noted above.</li>
           <li><strong>Prop rules are pessimistic and partial.</strong> The worst prices of several
               positions are added up as if they coincided, a breach does not flatten anything, and the

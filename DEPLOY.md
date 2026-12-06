@@ -47,10 +47,14 @@ Release checklist: before pushing, run `npm test` and `npx playwright test` here
 research repo (docs and changelog), then after the deploy open `/app/` and confirm every
 script loads with no console errors.
 
-Size of the repo as of 0.6.0 (4 December 2026, `phase3` branch, measured before the
-release commit): `du -sh .git` is **48M** (1,720 loose objects, not yet packed) and
-`du -sh data` is **67M** (65.5 MiB of file contents in 499 files; the six-instrument,
-3,076,604-bar set with volume). Measure both again after the first deploy.
+Size of the repo as of 0.7.0 (6 December 2026, `phase4` branch, measured before the release
+commit): `du -sh data` is **366M** (364.4 MiB of file contents in 1,009 files: the manifest,
+504 M5 months at 65.7 MiB and 504 M1 months at 298.7 MiB; six instruments, 3,083,336 M5 bars
+and 15,343,830 M1 bars, both with volume). `du -sh .git` is **159M** (2,523 loose objects, not
+yet packed). A fresh `git clone` of the branch downloads a pack of about **128 MB** and checks
+out 366 MB of data, so a clone now takes the M1 set with it (0.6.0: 67M of data, 48M of
+`.git`). That is under GitHub Pages' 1 GB limit on a published site. Measure all three again after
+the first deploy.
 
 ## 3. Before you reply to TradingView
 
@@ -90,7 +94,7 @@ will remain visible.
 Traction is the strongest argument available, and it is the one thing that
 cannot be produced in an afternoon. If the reply can wait, launch first, let
 people use it, and reapply with real numbers. The current build is a genuine
-product — six instruments, nearly seven years, thirteen timeframes, a journal — but it has
+product — six instruments, nearly seven years of one-minute bars, sixteen timeframes, indicators, layouts, a journal — but it has
 been public for a day.
 
 The tool now runs on TradingView Lightweight Charts (open source, Apache-2.0) with the

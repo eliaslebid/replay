@@ -49,6 +49,10 @@
         tell you which you hit first.</p>
         <p>On tick data the question is answerable. On OHLC bars it is not, so every backtest and
         every replay tool has to pick an assumption.</p>
+        <p><em>Added 6 December 2026.</em> Sessions started in 0.7.0 resolve fills on one-minute bars,
+        where fewer trades meet a bar that spans both levels. The rule on those that remain is the same:
+        the stop books first. <a href="../../docs/#m1-matters">The documentation</a> has a real window
+        where the two clocks disagree.</p>
         
         <h2>Why the choice is not neutral</h2>
         <p>It is tempting to treat this as a rare edge case. It is not, and it is not randomly
