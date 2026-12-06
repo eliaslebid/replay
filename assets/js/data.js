@@ -89,12 +89,19 @@
     return symbol + "/" + (tf === "1m" ? "m1/" : "") + month;
   }
 
+  /* Whether the instrument has an M1 file for `month` ("YYYY-MM"): from m1_start's month
+     through m1_end, or through its last M5 month when the manifest has no m1_end (before
+     0.7.0's last data refresh). A refresh whose M1 step failed leaves m1_end where it was. */
+  function m1Month(inst, month) {
+    if (!inst || !inst.m1 || !inst.m1_start || inst.months.indexOf(month) === -1) return false;
+    return month >= inst.m1_start.slice(0, 7) && (!inst.m1_end || month <= inst.m1_end);
+  }
   /* Whether the manifest lists `month` for the symbol at `tf` (true while it is not loaded). */
   function listed(symbol, month, tf) {
     if (!manifest) return true;
     var inst = instrument(symbol);
-    if (!inst || inst.months.indexOf(month) === -1) return false;
-    return tf !== "1m" || (!!inst.m1 && !!inst.m1_start && month >= inst.m1_start.slice(0, 7));
+    if (tf === "1m") return m1Month(inst, month);
+    return !!inst && inst.months.indexOf(month) !== -1;
   }
 
   var RETRY_MS = 400;
@@ -137,11 +144,10 @@
   /* Decimal places of the feed volume (the chunk's `vd`): 2 for FX, 5 for gold. */
   function volumeDigits(symbol) { return vdigits[symbol] || 0; }
 
-  /* The month after `month` that the instrument actually has, or null. */
-  function nextMonth(symbol, month) {
-    var inst = instrument(symbol);
+  /* The month after `month` that the instrument actually has at `tf` ("1m": an M1 month), or null. */
+  function nextMonth(symbol, month, tf) {
     var nm = shiftMonth(month, 1);
-    return inst && inst.months.indexOf(nm) !== -1 ? nm : null;
+    return listed(symbol, nm, tf) && instrument(symbol) ? nm : null;
   }
 
   function shiftMonth(month, delta) {
@@ -158,7 +164,7 @@
     var wanted = [];
     for (var d = -(back == null ? 1 : back); d <= (forward === undefined ? 2 : forward); d++) {
       var m = shiftMonth(month, d);
-      if (inst.months.indexOf(m) !== -1) wanted.push(m);
+      if (tf === "1m" ? m1Month(inst, m) : inst.months.indexOf(m) !== -1) wanted.push(m);
     }
     var loaded = await Promise.all(
       wanted.map(function (m) {
@@ -183,10 +189,12 @@
 
   /* --- the clock ----------------------------------------------------------- */
 
-  /* True when the instrument ships 1-minute bars from `dateStr` (YYYY-MM-DD) on. */
+  /* True when the instrument ships 1-minute bars for `dateStr` (YYYY-MM-DD): on or after
+     m1_start and in a month no later than m1_end. */
   function hasM1(symbol, dateStr) {
     var inst = instrument(symbol);
-    return !!(inst && inst.m1 && inst.m1_start && dateStr >= inst.m1_start);
+    return !!(inst && inst.m1 && inst.m1_start && dateStr >= inst.m1_start &&
+      (!inst.m1_end || dateStr.slice(0, 7) <= inst.m1_end));
   }
   /* One clock per session: M1 only when every symbol has it from the start date. */
   function clockFor(symbols, dateStr) {

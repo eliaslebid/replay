@@ -161,3 +161,15 @@ test("an M1 month that fails twice stops the open; one that fails once loads on 
   expect(errors.every((e) => /Failed to load resource/.test(e))).toBe(true);
   errors.length = 0;
 });
+
+// A refresh whose M1 step failed leaves m1_end behind the M5 months: a date past it runs on M5.
+test("a start date past the instrument's m1_end opens on the M5 clock", async ({ page }) => {
+  await page.route("**/data/manifest.json", async (route) => {
+    const res = await route.fetch(), m = await res.json();
+    m.instruments.forEach((i) => { if (i.symbol === "EURUSD") i.m1_end = "2025-02"; });
+    await route.fulfill({ response: res, json: m });
+  });
+  await open(page, "sym=EURUSD&from=2025-03-03");
+  expect(await R(page, () => [window.__replay.session.clock, window.__replay.base()])).toEqual(["m5", 300]);
+  await expect(page.locator("#clockBadge")).toHaveText("M5 clock");
+});

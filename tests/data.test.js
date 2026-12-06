@@ -79,6 +79,9 @@ const MANIFEST = {
   instruments: [
     { symbol: "EURUSD", months: ["2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07"], m1: true, m1_start: "2025-03-01" },
     { symbol: "XAUUSD", months: ["2025-03"] },
+    // M5 reaches July, M1 stops in May (a refresh whose M1 step failed).
+    { symbol: "GBPUSD", months: ["2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07"], m1: true,
+      m1_start: "2025-03-01", m1_end: "2025-05" },
   ],
 };
 function routed(routes, seen, fallback) {
@@ -131,13 +134,42 @@ test("the clock is M1 only when every symbol has M1 from the start date", async 
   assert.deepEqual(D.timeframes("m1").map((t) => t.id), ["1m", "5m", "1h"]);
 });
 
+test("M1 stops at m1_end: the clock, the next month and the window all respect it", () => {
+  // EURUSD has no m1_end: covered through its last M5 month, as before.
+  assert.equal(D.hasM1("EURUSD", "2025-07-20"), true);
+  assert.equal(D.nextMonth("EURUSD", "2025-06", "1m"), "2025-07");
+  assert.equal(D.hasM1("GBPUSD", "2025-05-31"), true);
+  assert.equal(D.hasM1("GBPUSD", "2025-06-02"), false);
+  assert.equal(D.clockFor(["GBPUSD"], "2025-06-02"), "m5");
+  assert.equal(D.clockFor(["EURUSD", "GBPUSD"], "2025-04-02"), "m1");
+  assert.equal(D.nextMonth("GBPUSD", "2025-05", "1m"), null);
+  assert.equal(D.nextMonth("GBPUSD", "2025-04", "1m"), "2025-05");
+  assert.equal(D.nextMonth("GBPUSD", "2025-05"), "2025-06");
+  assert.equal(D.nextMonth("GBPUSD", "2025-05", "5m"), "2025-06");
+});
+
+test("a 404 for a month the manifest does not list is an empty month; a listed one is an error", async () => {
+  const saved = global.fetch, seen = [];
+  try {
+    global.fetch = routed({}, seen);
+    assert.deepEqual(await D.loadChunk("GBPUSD", "2025-06", "1m"), []);   // past m1_end
+    assert.deepEqual(await D.loadChunk("GBPUSD", "2025-09"), []);         // past the M5 months
+    assert.deepEqual(seen, ["GBPUSD/m1/2025-06.json", "GBPUSD/2025-09.json"]);
+    await assert.rejects(D.loadChunk("GBPUSD", "2025-04", "1m"), /could not load GBPUSD\/m1\/2025-04/);
+  } finally {
+    global.fetch = saved;
+  }
+});
+
 test("loadWindow takes exactly the months asked for, at the asked timeframe", async () => {
   const saved = global.fetch, seen = [];
   try {
     global.fetch = routed({}, seen, PAYLOAD);
     await D.loadWindow("EURUSD", "2025-06", 0, 1, "1m");   // back 0: May is not asked for
     await D.loadWindow("EURUSD", "2025-02", 2, 0);         // months the instrument lacks are skipped
-    assert.deepEqual(seen, ["EURUSD/m1/2025-06.json", "EURUSD/m1/2025-07.json", "EURUSD/2025-02.json"]);
+    await D.loadWindow("GBPUSD", "2025-05", 0, 1, "1m");   // June is past GBPUSD's m1_end
+    assert.deepEqual(seen, ["EURUSD/m1/2025-06.json", "EURUSD/m1/2025-07.json", "EURUSD/2025-02.json",
+      "GBPUSD/m1/2025-05.json"]);
   } finally {
     global.fetch = saved;
   }

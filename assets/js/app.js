@@ -371,7 +371,7 @@
   function lagging(row) {
     var sym = row.order.symbol, last = row.bars[row.bars.length - 1];
     if (!O.lagging(row.bars, row.cursor, session.clockTs)) return false;
-    if (!D.nextMonth(sym, iso(last.time).slice(0, 7))) return false;
+    if (!D.nextMonth(sym, iso(last.time).slice(0, 7), D.tfOf(session.clock))) return false;
     toast("Still loading " + sym + " bars — try again in a moment.");
     if (SER[sym]) safeExtend(SER[sym], session.clockTs).then(function () { refresh(); });
     return true;
@@ -612,9 +612,10 @@
     for (var k = 0; k < 36; k++) {
       var bars = ser.bars, last = bars[bars.length - 1].time;
       if (ts == null || last >= ts + 2 * 86400) return true;
-      var nm = D.nextMonth(ser.inst.symbol, iso(last).slice(0, 7));
+      var tf = ser.base === 60 ? "1m" : "5m";   // an M1 series stops at the instrument's m1_end
+      var nm = D.nextMonth(ser.inst.symbol, iso(last).slice(0, 7), tf);
       if (!nm) return false;
-      var more = await D.loadChunk(ser.inst.symbol, nm, ser.base === 60 ? "1m" : "5m");
+      var more = await D.loadChunk(ser.inst.symbol, nm, tf);
       var end = bars[bars.length - 1].time, added = 0;
       more.forEach(function (b) { if (b.time > end) { bars.push(b); added += 1; } });
       if (!added && end === last) return false;
@@ -1157,7 +1158,7 @@
     st.open.concat(st.pending).forEach(function (x) {
       var sym = x.order.symbol, last = x.bars[x.bars.length - 1];
       if (lag || !O.lagging(x.bars, O.idxAt(x.bars, ts), ts)) return;
-      if (D.nextMonth(sym, iso(last.time).slice(0, 7))) lag = sym;   // the end of the data is not lag
+      if (D.nextMonth(sym, iso(last.time).slice(0, 7), D.tfOf(session.clock))) lag = sym;   // the end of the data is not lag
     });
     if (!lag) return false;
     stopAuto();
@@ -1256,7 +1257,7 @@
     if (idx + margin < S.bars.length) return true;
     var bars = S.bars, sym = S.inst.symbol, my = epoch;
     var lastMonth = iso(bars[bars.length - 1].time).slice(0, 7);
-    var nm = D.nextMonth(sym, lastMonth);
+    var nm = D.nextMonth(sym, lastMonth, D.tfOf(session.clock));
     if (!nm) return false;
     var more;
     try { more = await D.loadChunk(sym, nm, D.tfOf(session.clock)); }

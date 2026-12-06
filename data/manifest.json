@@ -190,7 +190,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2578705
+   "m1_bars": 2578705,
+   "m1_end": "2026-12"
   },
   {
    "name": "British Pound / US Dollar",
@@ -291,7 +292,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2579436
+   "m1_bars": 2579436,
+   "m1_end": "2026-12"
   },
   {
    "name": "Australian Dollar / US Dollar",
@@ -392,7 +394,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2574482
+   "m1_bars": 2574482,
+   "m1_end": "2026-12"
   },
   {
    "name": "US Dollar / Canadian Dollar",
@@ -493,7 +496,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2574138
+   "m1_bars": 2574138,
+   "m1_end": "2026-12"
   },
   {
    "name": "US Dollar / Japanese Yen",
@@ -594,7 +598,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2579501
+   "m1_bars": 2579501,
+   "m1_end": "2026-12"
   },
   {
    "name": "Gold / US Dollar",
@@ -695,7 +700,8 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2457568
+   "m1_bars": 2457568,
+   "m1_end": "2026-12"
   }
  ],
  "totals": {
