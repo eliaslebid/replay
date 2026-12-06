@@ -1407,7 +1407,11 @@
     if (autoTimer) return stopAuto();
     if ($("next1").disabled || staleLocked) return;
     $("play").textContent = "Pause";
-    autoTimer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
+    autoTimer = setInterval(function () {
+      // The browser's confirm() froze the page; the app's own question holds the replay the same way.
+      if (document.querySelector("dialog.ui-ask[open]")) return;
+      stepFwd();
+    }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -2116,7 +2120,7 @@
     if (!session.journal.length) { toast("The journal is already empty."); return; }
     var n = session.journal.length;
     UI.confirm({ title: "Clear all " + n + " logged " + (n === 1 ? "trade" : "trades") + "?", text: "The journal, its notes and its snapshots go with them. This cannot be undone.", ok: "Clear journal", cancel: "Keep the journal", danger: true }).then(function (yes) {
-      if (!yes) return;
+      if (!yes || checkStale() || propStarted()) return;   // another tab can change the session while the question is open
       session.journal = [];
       if (Sh) Sh.removeSession(session.id).catch(function () {});
       refresh();

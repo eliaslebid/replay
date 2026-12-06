@@ -630,7 +630,11 @@
         d.addEventListener("keydown", function (e) { e.stopPropagation(); });   // the page's shortcuts stay out
         doc.body.appendChild(d);
         d.showModal();
-        if (field) { field.focus(); field.select(); } else (o.danger ? no : yes).focus();
+        function rest() { if (field) { field.focus(); field.select(); } else (o.danger ? no : yes).focus(); }
+        rest();
+        // A question asked from a pointer event (a label just placed on the chart) loses the focus to the
+        // click's own default action, which runs after the handler: take it back once that has run.
+        setTimeout(function () { if (!done && !d.contains(doc.activeElement)) rest(); }, 0);
       });
     }
     api.confirm = function (o) { return ask(o || {}, false); };

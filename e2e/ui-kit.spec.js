@@ -410,6 +410,7 @@ test("an element removed from the page while held leaves no tip and no error", a
 });
 
 const { answerNext } = require("./ask");
+const { arm } = require("./arm");
 
 test("confirm and prompt are the app's own dialogs and resolve like the browser's did", async ({ page }) => {
   await open(page);
@@ -451,4 +452,46 @@ test("the journal reset asks in the app's dialog", async ({ page }) => {
   await expect(page.locator("dialog.ui-ask[open] h2")).toContainText("Clear all 1 logged trade");
   await page.locator('dialog.ui-ask [data-ask="cancel"]').click();
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
+});
+
+test("the replay stands still while the journal reset asks, and carries on after the answer", async ({ page }) => {
+  await open(page);
+  await R(page, () => { window.__replay.session.journal.push({ id: "t1", r: 1, pnl: 10, sym: "EURUSD", dir: "long" }); });
+  await page.selectOption("#speed", "60");
+  await page.click("#play");
+  await expect(page.locator("#play")).toHaveText("Pause");
+  await page.click("#reset");
+  await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
+  const bar = await R(page, () => window.__replay.S.cursor);
+  await page.waitForTimeout(800);
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(bar);
+  await expect(page.locator("#play")).toHaveText("Pause");
+  await page.locator('dialog.ui-ask [data-ask="cancel"]').click();
+  await expect.poll(() => R(page, () => window.__replay.S.cursor), { timeout: 3000 }).toBeGreaterThan(bar);
+  expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
+  await page.click("#play");
+  await expect(page.locator("#play")).not.toHaveText("Pause");
+});
+
+test("the replay stands still while the label prompt is open, and the label keeps the bar it was drawn on", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#speed", "60");
+  await page.click("#play");
+  await expect(page.locator("#play")).toHaveText("Pause");
+  await arm(page, "textLabel");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.3);
+  await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
+  const open_ = await R(page, () => ({ cursor: window.__replay.S.cursor, time: window.__replay.S.bars[window.__replay.S.cursor].time }));
+  await page.waitForTimeout(800);
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(open_.cursor);
+  await expect(page.locator(".ui-ask-input")).toBeFocused();   // the chart's click does not keep the focus
+  await page.keyboard.type("held");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+  const d = await R(page, () => window.__replay.drawings()[0]);
+  expect(d.extendData).toBe("held");
+  expect(d.madeAt).toBe(open_.time);
+  await page.click("#play");
+  await expect(page.locator("#play")).not.toHaveText("Pause");
 });
