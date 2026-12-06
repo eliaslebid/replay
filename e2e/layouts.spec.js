@@ -256,3 +256,20 @@ test("a drawing made on pane 1 with drawing sync off is shown after going back t
   await page.click("#next1");
   expect((await panes(page)).map((p) => p.drawings)).toEqual([1]);
 });
+
+test("the timeframe sync toggle can be pressed while a stored layout is still loading", async ({ page }) => {
+  await open(page);
+  await layout(page, "2");
+  // Hold every bar chunk back so the reload's first load is still running when the toggle is pressed.
+  await page.route(/\/data\/[A-Z]+\/.*\.json$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.locator("#veil")).toBeVisible();
+  expect(await R(page, () => window.__replay.panes().map((p) => p.symbol))).toEqual([null, null]);
+  await R(page, () => document.getElementById("syncTf").click());
+  await expect(page.locator("#syncTf")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  expect((await panes(page)).map((p) => p.symbol)).toEqual(["EURUSD", "EURUSD"]);
+});

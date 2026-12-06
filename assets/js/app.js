@@ -1048,7 +1048,8 @@
     if (key === "symbol" && on && S.inst) {
       panes.forEach(function (p) { if (p !== activePane()) setPane(p, S.inst.symbol, null); });
     } else if (key === "tf" && on) {
-      panes.forEach(function (p) { if (p !== activePane() && p.view.tf !== S.tf) setPane(p, p.view.inst.symbol, S.tf); });
+      // A pane with no series yet (the first load is still running) has nothing to re-chart: it is skipped.
+      panes.forEach(function (p) { if (p !== activePane() && p.view.inst && p.view.tf !== S.tf) setPane(p, p.view.inst.symbol, S.tf); });
     } else if (key === "crosshair" && !on) {
       panes.forEach(function (p) { p.chart.clearCrosshair(); });
     } else if (key === "drawings") {
