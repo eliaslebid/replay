@@ -242,3 +242,22 @@ test("ids are unique and stable", () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(R.run(ctx(asiaAt(1.08174, 1.08040)), vals({ in_0: true, in_37: true, in_2: "All" })).map((s) => s.id), ids);
 });
+
+test("left edge: a range whose window started before the first candle is left out", () => {
+  // the 2 December evening seen from 22:00 UTC: CBDR and Flout lost their first hour, Asia is whole
+  const cut = sizedOn("2026-12-02", 20, 25, 60).slice(12);
+  assert.equal(cut[0].time, u("2026-12-02T22:00Z"));
+  assert.deepEqual(labels(R.run(ctx(cut), vals({ in_0: true, in_37: true }))), ["Asia"]);
+  // a window that opens on the evening's first candle keeps all three
+  assert.deepEqual(labels(R.run(ctx(sizedOn("2026-12-02", 20, 25, 60)), vals({ in_0: true, in_37: true }))), ["Asia", "CBDR", "Flout"]);
+});
+
+test("left edge with prioritization: a cut evening is skipped whole, the next one still chooses", () => {
+  const cut = sizedOn("2026-12-02", 20, 25, 60).slice(12);
+  // intact, CBDR (20) would be chosen; cut, it must not hand the choice to Asia (25)
+  assert.deepEqual(labels(R.run(ctx(cut), prio({ in_0: true }))), []);
+  const cs = cut.concat(sizedOn("2026-12-03", 50, 25, 60));
+  const out = R.run(ctx(cs), prio({ in_0: true }));
+  assert.deepEqual(labels(out), ["Asia"]);
+  assert.equal(box(out, "Asia").from, u("2026-12-04T01:00Z"));
+});

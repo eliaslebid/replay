@@ -76,6 +76,8 @@
       var b = s.base;
       if (v["in_" + b] !== true) return;
       var mode = v["in_" + (b + 1)], list = instances(ctx.candles, s);
+      /* An instance a candle before the first given could belong to is partial: left out. */
+      list = list.filter(function (x) { return x.start + ctx.tfSec > ctx.candles[0].time; });
       if (v.in_1 !== true) list = list.slice(-1);
       list.forEach(function (x) {
         var id = kind + ":" + s.key + ":" + x.start;

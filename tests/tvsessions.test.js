@@ -157,7 +157,8 @@ test("History › Sessions: off draws the latest instance only, on draws one per
   assert.equal(ofKind(off, "tvbox", ":newyork:")[0].from, T("2026-10-30T12:00Z"));
   const on = S.run("sessions", ctxOf(cs, cs, H), vals("sessions", { in_1: true }));
   assert.equal(ofKind(on, "tvbox", ":newyork:").length, 5);
-  assert.equal(ofKind(on, "tvbox", ":asia:").length, 5);
+  // Monday's Asia began at 23:00 UTC on Sunday, before the first candle: left out as partial
+  assert.equal(ofKind(on, "tvbox", ":asia:").length, 4);
 });
 
 test("timeframes: no session boxes on D1, boxes on H4", () => {
@@ -301,4 +302,22 @@ test("nothing reads beyond the last bar given", () => {
     const again = opensRun(longer, { in_0: true }, tf, true, fold(longer, tf).slice(0, cs.length));
     assert.deepEqual(again, original);
   }
+});
+
+test("left edge: a session that started before the first candle is left out", () => {
+  // H1 from 14:00 UTC on Monday 26 October: New York (12:00–20:00 UTC) is two hours in
+  const cs = weekH1("2026-10-26T14:00Z", "2026-10-28T00:00Z");
+  const ny = ofKind(S.run("sessions", ctxOf(cs, cs, H), vals("sessions", { in_1: true })), "tvbox", ":newyork:");
+  assert.deepEqual(ny.map((b) => b.from), [T("2026-10-27T12:00Z")]);
+  // History off: the only New York in the window is the cut one, so none is drawn
+  const one = weekH1("2026-10-26T14:00Z", "2026-10-26T18:00Z");
+  assert.equal(ofKind(S.run("sessions", ctxOf(one, one, H), vals("sessions", { in_1: false })), "tvbox", ":newyork:").length, 0);
+});
+
+test("left edge: an H4 session that starts inside the candle before the first is still drawn", () => {
+  // Asia starts 23:00 UTC on the 26th; the window's first H4 candle is 00:00 UTC on the 27th
+  const base = weekH1("2026-10-27T00:00Z", "2026-10-28T00:00Z");
+  const cs = fold(base, 4 * H);
+  const asia = ofKind(S.run("sessions", ctxOf(cs, base, 4 * H), vals("sessions", { in_1: true })), "tvbox", ":asia:");
+  assert.ok(asia.some((b) => b.from === T("2026-10-26T23:00Z")));
 });

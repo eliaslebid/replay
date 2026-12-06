@@ -109,8 +109,15 @@
   function run(ctx, values) {
     var cs = ctx.candles || [], out = [], kept = [];
     if (!ctx.intraday || !(ctx.tfSec <= 3600) || !cs.length) return out;
+    /* A range a candle before the first given could belong to is partial: left out. Under
+       prioritization the whole evening goes, so a cut CBDR cannot hand the choice to Asia. */
+    var cut = function (start) { return start + ctx.tfSec <= cs[0].time; };
     evenings(cs).forEach(function (ev) {
-      var insts = RANGES.map(function (r) { return instance(cs, ev, r, values, ctx); });
+      if (values.in_55 && cut(Z.utc(ev.y, ev.mo, ev.d, 16, 0, NY))) return;
+      var insts = RANGES.map(function (r) {
+        var inst = instance(cs, ev, r, values, ctx);
+        return inst && cut(inst.start) ? null : inst;
+      });
       /* Once the evening's midnight has traded, prioritization chooses at most one range. */
       var settled = values.in_55 && firstAt(cs, ev.end) < cs.length, chosen = null;
       for (var i = 0; settled && !chosen && i < insts.length; i++) {
