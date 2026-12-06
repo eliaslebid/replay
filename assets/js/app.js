@@ -23,21 +23,11 @@
   /* Above this many bars in one step the chart is given the series once, not bar by bar. */
   var BULK_STEP = 60;
 
-  var S = {
-    inst: null, tf: null, tfSec: 300,
-    unit: 300,     // the fold unit: seconds (UTC-anchored) or "D"|"W"|"M" (17:00 New York)
-    chartType: "candles",
-    ha: [],        // Heikin Ashi of `display`, kept only while chartType is "ha"
-    context: [],   // M5 bars before the session start, for higher-timeframe context
-    bars: [],      // the clock's bars (M1 or M5) from the session start onward
-    display: [],   // `bars` revealed so far, folded into the display timeframe
-    cursor: 0,
-    start: null,   // the date string of the session actually loaded (not the date input)
-    timer: null,
-    lines: {},     // order id -> [price line ids] for live order lines
-    draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
-    keepId: null,  // set while keep-drawing holds a tool armed after a drawing
-  };
+  /* The chart panes (pane.js). Everything below works on the active one through two
+     aliases: S, its state (symbol, timeframe, revealed bars, order lines), and chart,
+     its ReplayChart. Both are set where the panes are made, under "chart". */
+  var panes = [], active = 0, S = null, chart = null;
+  function activePane() { return panes[active]; }
 
   var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
   var Dr = window.ReplayDrawings;
@@ -151,7 +141,7 @@
 
   /* Pixel offset of the chart canvas inside .chartwrap (the menu and button live in the wrap). */
   function chartOffset() {
-    var w = $("chart").parentNode.getBoundingClientRect(), c = $("chart").getBoundingClientRect();
+    var w = $("chart").closest(".chartwrap").getBoundingClientRect(), c = $("chart").getBoundingClientRect();
     return { x: c.left - w.left, y: c.top - w.top };
   }
   function showPlace(ov) {
@@ -177,72 +167,35 @@
     light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#6b7483", bg: "#f7f7f4" },
   };
   var zoneWarned = false;
-  var chart = window.ReplayChart.create($("chart"), {
-    pip: pip,
-    rangeText: function (name, points) {
-      return points.length < 2 ? null : { price: priceLabel(points), date: dateLabel(points) };
+  panes.push(window.ReplayPane.create(document.querySelector("#panes > .pane"), {
+    k: 0,
+    chart: {
+      pip: pip,
+      rangeText: function (name, points) {
+        return points.length < 2 ? null : { price: priceLabel(points), date: dateLabel(points) };
+      },
+      onZoneFallback: function (zone) {
+        if (zoneWarned) return;
+        zoneWarned = true;
+        toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
+      },
     },
-    onZoneFallback: function (zone) {
-      if (zoneWarned) return;
-      zoneWarned = true;
-      toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
-    },
-  });
-  chart.setTheme(PALETTES[session.prefs.theme] || PALETTES.dark);
+    // The drawings are keyed by the same unit and zone as the bars.
+    onCharted: function () { if (S.inst) mountAll(); },
+  }));
+  S = activePane().view;
+  chart = activePane().chart;
+  activePane().applyTheme(PALETTES[session.prefs.theme] || PALETTES.dark);
 
   /* The chart overlay menu and Place-order button hold prices from one viewport/session;
      they are dropped whenever the chart is redrawn or the drawings go away. */
   function hideChartPopups() { $("posPlace").hidden = true; $("ctxmenu").hidden = true; }
 
-  /* --- session shading ----------------------------------------------------- */
-  /* Only meaningful on intraday timeframes; an H4 or D1 candle spans several
-     sessions at once, so shading it would be a lie. */
-  function shadingOn() { return S.tfSec <= 900; }
-
   /* --- rendering ----------------------------------------------------------- */
-
-  /* Fold one freshly revealed clock bar into the display series, either opening a
-     new higher-timeframe candle or extending the one still forming. */
-  function foldInto(list, bar) {
-    var key = T.bucketStart(bar.time, S.unit);
-    var last = list[list.length - 1];
-    if (last && last.time === key) {
-      if (bar.high > last.high) last.high = bar.high;
-      if (bar.low < last.low) last.low = bar.low;
-      last.close = bar.close;
-      if (!last.session && bar.session) last.session = bar.session;
-      if (bar.volume != null) last.volume = (last.volume || 0) + bar.volume;
-      return { bar: last, isNew: false };
-    }
-    var fresh = {
-      time: key, open: bar.open, high: bar.high, low: bar.low,
-      close: bar.close, session: bar.session, volume: bar.volume,
-    };
-    list.push(fresh);
-    return { bar: fresh, isNew: true };
-  }
-
-  /* Chart the whole display series. D1/W1/MN candles and the display zone are a matter
-     of how the chart keys its bars, so the unit goes with the data. */
-  function applyCharted() {
-    var list = series();
-    chart.setUnit(S.unit, S.tfSec);
-    chart.setData(list);
-    chart.clearShade();
-    if (shadingOn()) list.forEach(function (b) { chart.shade(b); });
-    // The drawings are keyed by the same unit and zone as the bars.
-    if (S.inst) mountAll();
-    return list;
-  }
-
+  /* The active pane redraws its chart from the cursor; the order lines and the panel follow. */
   function render() {
     hideChartPopups();
-    S.display = T.display(S.context, S.bars.slice(0, S.cursor + 1), S.unit).map(function (b) {
-      return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session, volume: b.volume };
-    });
-    S.ha = S.chartType === "ha" ? T.heikinAshi(S.display) : [];
-    applyCharted();
-    chart.showLatest();
+    activePane().render();
     removeBracket();
     S.linesSig = null;
     refresh();
@@ -351,7 +304,7 @@
       var row = O.journalRow(x.order, x.res, x.bars, session.clock);
       session.journal.push(row);
       if (x.order.symbol === S.inst.symbol) {
-        chart.mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
+        activePane().mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
       }
       snapshot(row);   // after the exit label is drawn, so the picture carries it
       stopAuto();
@@ -692,15 +645,7 @@
 
     SER = loaded;
     session.symbols = kept;
-    S.inst = SER[chartSym].inst;
-    S.context = SER[chartSym].context;
-    S.bars = SER[chartSym].bars;
-    /* Without this the chart assumes two decimals and pads the price axis out
-       to ten 0.01 ticks — on a pair that moves 14 pips a day the candles end up
-       occupying about 5% of the pane. Precision is per instrument: 5 for the
-       FX majors, 3 for USDJPY and gold. Volume follows the feed's own decimals
-       (gold's M5 volume is a fraction, which 0 decimals rounds away). */
-    chart.setPrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    activePane().setSeries(SER[chartSym], session.clockTs);   // the cursor is placed below, once the clock is known
 
     if (restart) {
       var seq = session.book.seq;
@@ -754,8 +699,7 @@
     dropLines();
     S.linesSig = null;
 
-    chart.clearShade();
-    chart.clearMarks();
+    activePane().clearMarks();   // the session bands are redrawn by render()
     unmountAll();
     stack.clear();
     removeBracket();
@@ -806,11 +750,8 @@
     }
     stopAuto(); unmountAll(); stack.clear(); moving = {}; disarmTool(); removeBracket();
     dropLines(); S.linesSig = null; dragging = false;
-    chart.clearShade();
-    chart.clearMarks();
-    S.inst = SER[sym].inst; S.context = SER[sym].context; S.bars = SER[sym].bars;
-    S.cursor = Math.max(0, O.idxAt(S.bars, session.clockTs));
-    chart.setPrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    activePane().clearMarks();
+    activePane().setSeries(SER[sym], session.clockTs);
     session.symbol = sym;
     restoreInputs();
     syncCostSel();
@@ -919,21 +860,10 @@
       var b = curBar();
       var prevTs = session.clockTs;
       if (b.time > session.clockTs) session.clockTs = b.time;
-      var folded = foldInto(S.display, b);
-      var shown = folded.bar;
-      if (S.chartType === "ha") {
-        var len = S.ha.length;   // not `n`: that is next()'s step-count parameter
-        if (folded.isNew) S.ha.push(T.haStep(len ? S.ha[len - 1] : null, folded.bar));
-        else S.ha[len - 1] = T.haStep(len > 1 ? S.ha[len - 2] : null, folded.bar);
-        shown = S.ha[S.ha.length - 1];
-      }
-      if (!bulk) {
-        chart.update(shown);
-        if (shadingOn()) chart.shade(folded.bar);
-      }
+      activePane().step(b, bulk);
       if (propStep(prevTs)) break;
     }
-    if (bulk) applyCharted();
+    if (bulk) activePane().applyCharted();
     syncShown();
     refresh();
     ticket.refresh();
@@ -1400,9 +1330,7 @@
     // Every timeframe until the session's clock is known: openSession rebuilds the list for
     // that clock and falls back to 5m when it cannot show this one.
     tfSel.innerHTML = tfOptions(D.timeframes("m1"));
-    S.tf = tfId;
-    S.tfSec = D.timeframe(tfId).seconds;
-    S.unit = T.unitOf(D.timeframe(tfId));
+    activePane().setTimeframe(tfId);
     tfSel.value = tfId;
     function show(sym, date) {
       var i = D.instrument(sym);
@@ -1457,9 +1385,7 @@
       S.tf = "5m";
       session.tf = S.tf;
     }
-    var tf = D.timeframe(S.tf);
-    S.tfSec = tf.seconds;
-    S.unit = T.unitOf(tf);
+    activePane().setTimeframe(S.tf);
     $("tf").innerHTML = tfOptions(list);
     $("tf").value = S.tf;
     var steps = STEPS[clock];
@@ -1491,15 +1417,6 @@
   function balanceOf(st) { return window.ReplayAccount.balance(session.startBalance, session.journal, st ? st.open : []); }
   function balanceNow() { return balanceOf(lastState); }
 
-  /* --- chart type ------------------------------------------------------------------ */
-  var CANDLE_TYPES = { candles: "candle_solid", hollow: "candle_stroke", bars: "ohlc", line: "area", area: "area", ha: "candle_solid" };
-  function series() { return S.chartType === "ha" ? S.ha : S.display; }
-  function applyChartType() {
-    var t = CANDLE_TYPES[S.chartType] ? S.chartType : "candles";
-    S.chartType = t;
-    chart.setChartType(t);
-  }
-
   /* --- wiring --------------------------------------------------------------------- */
   /* The symbol select already charts its value; while that symbol is still loading, Load takes it over. */
   $("load").onclick = function () { openSession($("start").value, $("symbol").value || S.inst.symbol, null, true); };
@@ -1509,14 +1426,12 @@
   $("prev1").onclick = stepBack;
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
   $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
-  S.chartType = CANDLE_TYPES[session.prefs.chartType] ? session.prefs.chartType : "candles";
-  applyChartType();
+  activePane().applyChartType(session.prefs.chartType);
   $("ctype").value = S.chartType;
   $("ctype").onchange = function () {
-    S.chartType = this.value;
-    session.prefs.chartType = S.chartType;
+    session.prefs.chartType = this.value;
     save();
-    applyChartType();
+    activePane().applyChartType(this.value);
     if (S.bars.length) render();
   };
 
@@ -1524,7 +1439,7 @@
   function hasVolume() { var b = curBar(); return !!b && b.volume != null; }
   function applyVol() {
     var on = !!session.prefs.vol && hasVolume();
-    chart.setVolume(on);
+    activePane().applyVol(on);
     $("volBtn").setAttribute("aria-pressed", String(on));
     $("volBtn").disabled = !hasVolume();
   }
@@ -1533,7 +1448,7 @@
   function applyScale() {
     var s = ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal";
     $("scale").value = s;
-    chart.setScale(s);
+    activePane().applyScale(s);
   }
   $("scale").onchange = function () { session.prefs.scale = this.value; save(); applyScale(); };
 
@@ -1544,7 +1459,7 @@
   }
   function applyTz() {
     $("tz").value = TZS.indexOf(session.prefs.tz) >= 0 ? session.prefs.tz : "UTC";
-    chart.setTimezone(tzName());
+    activePane().applyTz(tzName());
     tick();
   }
   $("tz").onchange = function () { session.prefs.tz = this.value; save(); applyTz(); };
@@ -1578,7 +1493,7 @@
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
     $("themeBtn").setAttribute("aria-pressed", String(light));
     $("themeBtn").title = light ? "Dark theme" : "Light theme";
-    chart.setTheme(PALETTES[light ? "light" : "dark"]);
+    activePane().applyTheme(PALETTES[light ? "light" : "dark"]);
   }
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
 
@@ -1606,9 +1521,7 @@
   $("symbol").onchange = function () { chartSymbol(this.value); };
 
   $("tf").onchange = function () {
-    S.tf = this.value;
-    S.tfSec = D.timeframe(this.value).seconds;
-    S.unit = T.unitOf(D.timeframe(this.value));
+    activePane().setTimeframe(this.value);
     if (S.bars.length) { render(); tick(); }
     session.tf = S.tf;
     save();
@@ -1911,7 +1824,19 @@
     }
   });
 
-  window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
+  /* Each pane as the tests see it. `lines` counts the order lines on its chart, `drawings`
+     the drawings shown on it; `ind` lists its indicators (none yet). */
+  function paneInfo(p) {
+    var v = p.view, last = v.display[v.display.length - 1], lines = 0;
+    Object.keys(v.lines).forEach(function (id) { lines += v.lines[id].length; });
+    return { k: p.k, active: p === activePane(), symbol: v.inst ? v.inst.symbol : null, tf: v.tf, cursor: v.cursor,
+      displayLen: v.display.length, lastTime: last ? last.time : null, lines: lines,
+      drawings: v.shown ? v.shown.length : 0, ind: [] };
+  }
+  window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
+    get chart() { return activePane().chart; }, get S() { return activePane().view; },
+    panes: function () { return panes.map(paneInfo); },
+    D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     base: function () { return D.baseSeconds(session.clock); },
     SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,

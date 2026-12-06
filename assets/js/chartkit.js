@@ -251,7 +251,35 @@
       legendEl.textContent = keyLabel(b.time, unit) + "  O " + f(b.open) + "  H " + f(b.high) + "  L " + f(b.low) + "  C " + f(b.close) +
         (b.volume != null ? "  V " + Number(b.volume).toFixed(precision.volume) : "");
     }
-    chart.subscribeCrosshairMove(function (p) { legend(p && p.time !== undefined ? p.time : null); });
+    /* --- crosshair: reported in real time, and set from another chart's ----------- */
+    var crossFn = null, echo = 0;
+    chart.subscribeCrosshairMove(function (p) {
+      legend(p && p.time !== undefined ? p.time : null);
+      if (!crossFn || echo) return;
+      if (!p || p.time === undefined || !p.point) { crossFn(null, null); return; }
+      // The price is read only over the candle pane; over the volume pane there is none.
+      crossFn(k.fromKey(p.time), p.paneIndex ? null : priceAtY(p.point.y));
+    });
+    function clearCrosshair() {
+      echo += 1;
+      try { chart.clearCrosshairPosition(); } finally { echo -= 1; }
+      legend(null);
+    }
+    /* Put the crosshair on the candle holding real time `ts` (seconds), at `price` (the
+       candle's close when null). No candle there, or one scrolled out of view: none at all.
+       Setting it does not fire this chart's own crosshair event (Lightweight Charts 5.3);
+       the guard keeps it that way should a later version start to. */
+    function setCrosshair(ts, price) {
+      if (ts == null) { clearCrosshair(); return; }
+      var key = k.toKey(T.bucketStart(ts, unit)), b = null;
+      for (var i = keyed.length - 1; i >= 0 && keyed[i].time >= key; i--) if (keyed[i].time === key) { b = keyed[i]; break; }
+      var x = b ? chart.timeScale().timeToCoordinate(key) : null;
+      if (x == null || x < 0 || x > chart.timeScale().width()) { clearCrosshair(); return; }
+      echo += 1;
+      try { chart.setCrosshairPosition(price != null && isFinite(price) ? price : b.close, key, candle); }
+      finally { echo -= 1; }
+      legend(key);
+    }
 
     /* --- session shading: bands behind the candles --------------------------------- */
     var requestZones = null;
@@ -512,7 +540,7 @@
     /* Runs before the drawing library (which listens on a child element):
        - a press on a draggable order line starts dragging it and goes no further;
        - a press on an unselected drawing selects it first, so one press-and-drag moves it. */
-    el.addEventListener("pointerdown", function (e) {
+    function onPointerDown(e) {
       if (e.button !== 0 || dm.tool()) return;
       var pt = panePoint(e);
       if (!pt) return;
@@ -528,22 +556,43 @@
       if (e.pointerType !== "mouse" || e.shiftKey || e.ctrlKey || e.metaKey) return;
       var d = drawingAt(pt);
       if (d && dm.selection().indexOf(d.id) < 0) dm.select([d.id]);
-    }, true);
-    window.addEventListener("pointermove", function (e) {
+    }
+    function onDragMove(e) {
       if (!drag) return;
       var paneEl = candle.getPane().getHTMLElement();
       var v = paneEl ? priceAtY(e.clientY - paneEl.getBoundingClientRect().top) : null;
       if (v == null) return;
       drag.line.value = v;
       drag.line.ref.applyOptions({ price: v });
-    });
-    window.addEventListener("pointerup", function () { endDrag(true); });
-    window.addEventListener("pointercancel", function () { endDrag(false); });
+    }
+    function onDragUp() { endDrag(true); }
+    function onDragCancel() { endDrag(false); }
     /* A click on the drawing that is already selected changes no selection: say so anyway. */
-    el.addEventListener("pointerup", function () {
+    function onPointerUp() {
       var ids = dm.selection();
       if (ids.length === 1 && handlers.selected && !dm.tool()) handlers.selected(getOverlayById(ids[0]));
-    });
+    }
+    el.addEventListener("pointerdown", onPointerDown, true);
+    el.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", onDragUp);
+    window.addEventListener("pointercancel", onDragCancel);
+
+    /* Remove the chart, its drawing layer, its legend and every listener added here. */
+    var destroyed = false;
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      el.removeEventListener("pointerdown", onPointerDown, true);
+      el.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointermove", onDragMove);
+      window.removeEventListener("pointerup", onDragUp);
+      window.removeEventListener("pointercancel", onDragCancel);
+      drag = null; crossFn = null; handlers = {};
+      quiet(function () { dm.destroy(); });
+      chart.remove();
+      if (legendEl.parentNode) legendEl.parentNode.removeChild(legendEl);
+    }
 
     return {
       setUnit: function (u, sec) { unit = u; barSec = sec || 300; },
@@ -609,6 +658,11 @@
         return { top: r.top - box.top, height: r.height };
       },
       redraw: function () { dm.redraw(); },
+      /* fn(tsSeconds, price) as the pointer moves over the candles; both null when it leaves. */
+      onCrosshair: function (fn) { crossFn = fn || null; },
+      setCrosshair: setCrosshair,
+      clearCrosshair: clearCrosshair,
+      destroy: destroy,
     };
   }
 

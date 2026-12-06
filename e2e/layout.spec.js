@@ -18,3 +18,19 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1000, height: 900 }]) {
     expect(m.chart).toBeGreaterThan(300);
   });
 }
+
+test("the chart is pane 0 of one", async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await expect(page.locator("#panes.n1 > .pane.active > #chart")).toHaveCount(1);
+  const p = await page.evaluate(() => {
+    const r = window.__replay, list = r.panes();
+    return { n: list.length, first: list[0], same: r.S === window.__replay.S && r.S.cursor === list[0].cursor,
+      chart: typeof r.chart.getDataList === "function" };
+  });
+  expect(p.n).toBe(1);
+  expect(p.first).toMatchObject({ k: 0, active: true, symbol: "EURUSD", tf: "5m", cursor: 600 });
+  expect(p.same).toBe(true);
+  expect(p.chart).toBe(true);
+});

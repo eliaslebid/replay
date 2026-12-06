@@ -101,6 +101,8 @@ test("R1: a drawing is shown only from the bar it was made on", async ({ page })
 test("I2/M1: the volume pane and the time axis sit above the positions panel; the clock is readable", async ({ page }) => {
   await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600");
   await page.click("#volBtn");
+  // Lightweight Charts lays a new pane out on its next animation frame; until then it has no element.
+  await expect.poll(() => R(page, () => window.__replay.chart.getSize("vol"))).not.toBeNull();
   const g = await R(page, () => {
     const c = document.getElementById("chart").getBoundingClientRect();
     const ch = window.__replay.chart, vol = ch.getSize("vol"), x = ch.getSize("x_axis_pane");

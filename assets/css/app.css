@@ -110,7 +110,11 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   height: calc(100vh - var(--bar-h)); height: calc(100dvh - var(--bar-h));
 }
 .chartwrap { position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0; }
-#chart { position: absolute; inset: 0 0 0 var(--rail-w); }
+#panes { position: absolute; inset: 0 0 0 var(--rail-w); }
+/* One pane per chart; a chart fills its pane. */
+#panes { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.pane { position: relative; min-width: 0; min-height: 0; }
+.pane > div:first-child { position: absolute; inset: 0; }
 
 .rail {
   position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 5;
@@ -216,7 +220,7 @@ tbody tr:hover { background: var(--ink-3); }
   .bar-group.right > button { flex: 1 1 auto; }
   .rail { flex-direction: row; width: auto; right: 0; bottom: auto; height: 42px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
   .rail hr { width: 1px; height: 100%; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
-  #chart { inset: 42px 0 0 0; }
+  #panes { inset: 42px 0 0 0; }
   .fields { grid-template-columns: 1fr; }
   .statgrid { grid-template-columns: repeat(2, 1fr); }
 }
@@ -226,8 +230,8 @@ tbody tr:hover { background: var(--ink-3); }
 /* The chart and the rail are ordinary items of grid row 1, so the positions panel
    and the quick bar sit below the chart (its volume pane and time axis included)
    instead of over it. The veil still covers the whole workspace. */
-.chartwrap > #chart, .chartwrap > .rail, .chartwrap > .veil { grid-row: 1; grid-column: 1; }
-.chartwrap > #chart { position: relative; inset: auto; margin-left: var(--rail-w); min-width: 0; min-height: 0; }
+.chartwrap > #panes, .chartwrap > .rail, .chartwrap > .veil { grid-row: 1; grid-column: 1; }
+.chartwrap > #panes { position: relative; inset: auto; margin-left: var(--rail-w); min-width: 0; min-height: 0; }
 .chartwrap > .rail { position: relative; top: auto; bottom: auto; justify-self: start; align-self: stretch; min-height: 0; }
 .chartwrap > .veil { grid-row: 1 / -1; }
 .positions { grid-row: 2; grid-column: 1; position: relative; z-index: 6; background: var(--ink-2);
@@ -336,7 +340,7 @@ tbody tr:hover { background: var(--ink-3); }
   .chartbar { justify-self: start; margin: 48px 74px 0 4px; max-width: calc(100% - 78px); overflow-x: auto; }
   .chartbar > * { flex: 0 0 auto; }
   .favbar { margin: 84px 0 0 4px; }
-  .chartwrap > #chart { margin: 42px 0 0 0; }
+  .chartwrap > #panes { margin: 42px 0 0 0; }
   .chartwrap > .rail { justify-self: stretch; align-self: start; }
 }
 
