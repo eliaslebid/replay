@@ -20,11 +20,20 @@
   }
 
   /* d/m/yyyy of the last candle's close in New York; inside the weekend closure,
-     the Sunday that reopens the market (TradingView's time_close there). */
+     the Sunday that reopens the market (TradingView's time_close there). An MN candle
+     (time: 17:00 on the previous month's last day) closes 17:00 on its own month's last day. */
   function closeDate(ctx) {
-    var c = ctx.candles[ctx.candles.length - 1], t = c.time + ctx.tfSec;
-    var p = K.etParts(t), m = K.etMinutes(t);
-    var day = Date.UTC(+p.y, +p.mo - 1, +p.d) / 86400000, dow = (day + 4) % 7;
+    var c = ctx.candles[ctx.candles.length - 1], t = c.time + ctx.tfSec, day, m;
+    if (!ctx.intraday && ctx.tfSec > 604800) {
+      var q = K.etParts(c.time + 7 * 86400);
+      day = Date.UTC(+q.y, +q.mo, 0) / 86400000;
+      m = FRI_CLOSE;
+    } else {
+      var p = K.etParts(t);
+      day = Date.UTC(+p.y, +p.mo - 1, +p.d) / 86400000;
+      m = K.etMinutes(t);
+    }
+    var dow = (day + 4) % 7;
     if ((dow === 5 && m >= FRI_CLOSE) || dow === 6 || (dow === 0 && m < FRI_CLOSE)) day += (7 - dow) % 7;
     var d = new Date(day * 86400000);
     return d.getUTCDate() + "/" + (d.getUTCMonth() + 1) + "/" + d.getUTCFullYear();

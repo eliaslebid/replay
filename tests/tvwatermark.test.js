@@ -74,6 +74,15 @@ test("date: the last candle's close in New York, the weekend closure shown as th
   assert.equal(date("2026-12-06T23:00:00Z"), "6/12/2026");   // closes Sunday 19:00 NY
 });
 
+test("date on MN: 17:00 New York on the last day of the candle's own month, then the weekend rule", () => {
+  // an MN candle's time is 17:00 New York on the previous month's last day
+  const date = (iso) => W.model(ctx(iso, 2592000, { intraday: false }), vals()).tables[1].cells[0].text;
+  assert.equal(date("2026-11-30T22:00:00Z"), "31/12/2026");   // December 2026: Thursday 31st
+  assert.equal(date("2028-01-31T22:00:00Z"), "29/2/2028");    // February 2028 (leap): Tuesday 29th
+  assert.equal(date("2027-01-31T22:00:00Z"), "28/2/2027");    // February 2027: Sunday 28th, the reopen itself
+  assert.equal(date("2026-09-30T21:00:00Z"), "1/11/2026");    // October 2026 ends on a Saturday: the Sunday reopen
+});
+
 test("no candles gives no tables", () => {
   assert.deepEqual(W.model({ candles: [], tfSec: 3600, intraday: true, symbol: "EURUSD" }, vals()), { tables: [] });
 });
