@@ -472,3 +472,12 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .trade .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .trade .actions form { margin-left: auto; }
 .trade img[hidden] { display: none; }
+
+/* --- chart legend: the bar under the crosshair ------------------------------ */
+.chartlegend {
+  position: absolute; left: 10px; top: 6px; z-index: 3; pointer-events: none; white-space: pre;
+  font: 11px/1.5 var(--mono); color: var(--text-2);
+}
+.chartlegend.up { color: var(--up); }
+.chartlegend.down { color: var(--down); }
+#chart.hasfav .chartlegend { top: 40px; }

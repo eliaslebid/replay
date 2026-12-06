@@ -18,7 +18,7 @@ async function open(page, sym) {
   await page.goto("/app/?sym=" + (sym || "EURUSD") + "&tf=5m&from=2025-03-03&at=200");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
 }
-// klinecharts swallows a click inside its ~500 ms double-click window: space the clicks.
+// Space the clicks the way a person would; a finished drawing is recorded a tick after its last click.
 async function draw(page, tool, pts) {
   await page.click('.rail button[data-tool="' + tool + '"]');
   const box = await page.locator("#chart").boundingBox();

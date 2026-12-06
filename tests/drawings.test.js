@@ -5,7 +5,7 @@ const Dr = require("../assets/js/drawings.js");
 const ov = { id: "d1", name: "segment", points: [{ timestamp: 1000, value: 1.1, dataIndex: 3 }, { timestamp: 2000, value: 1.2 }],
   styles: null, lock: false, visible: true, extendData: null, extra: "ignored" };
 
-test("serialize keeps only the persisted fields and drops dataIndex", () => {
+test("serialize keeps only the persisted fields of a point and of the drawing", () => {
   assert.deepEqual(Dr.serialize(ov), { id: "d1", name: "segment",
     points: [{ timestamp: 1000, value: 1.1 }, { timestamp: 2000, value: 1.2 }],
     styles: null, lock: false, visible: true, extendData: null, madeAt: null });
@@ -14,28 +14,6 @@ test("serialize keeps only the persisted fields and drops dataIndex", () => {
 test("serialize keeps madeAt (the replay bar time the drawing was made at)", () => {
   assert.equal(Dr.serialize(Object.assign({}, ov, { madeAt: 1741000000 })).madeAt, 1741000000);
   assert.equal(JSON.parse(JSON.stringify(Dr.serialize(ov))).madeAt, null);
-});
-
-// The chart holds bars 0..9, the last at t = 10 000 000 ms, 5m bars.
-const REF = { firstTs: 10000000 - 9 * 300000, lastTs: 10000000, lastIdx: 9, barMs: 300000 };
-
-test("serialize gives a point right of the last bar an extrapolated timestamp", () => {
-  const live = { id: "d2", name: "rectBox", points: [{ timestamp: 9700000, value: 1.1, dataIndex: 8 }, { dataIndex: 13, value: 1.2 }] };
-  assert.deepEqual(Dr.serialize(live, REF).points, [{ timestamp: 9700000, value: 1.1 }, { timestamp: 11200000, value: 1.2 }]);
-  // Left of the first bar extrapolates backwards the same way.
-  assert.deepEqual(Dr.serialize({ points: [{ dataIndex: -2, value: 1 }] }, REF).points, [{ timestamp: REF.firstTs - 600000, value: 1 }]);
-  // Without a reference an index-only point keeps no x, as before.
-  assert.deepEqual(Dr.serialize(live).points[1], { timestamp: undefined, value: 1.2 });
-});
-
-test("mountPoints turns a stored time beyond the data back into a bar index", () => {
-  const pts = [{ timestamp: 9700000, value: 1.1 }, { timestamp: 11200000, value: 1.2 }, { timestamp: REF.firstTs - 600000, value: 1 }];
-  assert.deepEqual(Dr.mountPoints(pts, REF), [{ timestamp: 9700000, value: 1.1 }, { dataIndex: 13, value: 1.2 }, { dataIndex: -2, value: 1 }]);
-  // The round trip is stable.
-  const back = Dr.serialize({ points: Dr.mountPoints(pts, REF) }, REF).points;
-  assert.deepEqual(back, pts);
-  // An empty chart leaves points alone.
-  assert.deepEqual(Dr.mountPoints(pts, null), pts);
 });
 
 test("apply(remove) drops only that drawing; an unknown op throws", () => {

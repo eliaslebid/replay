@@ -52,6 +52,36 @@ test("the timezone changes labels, not data", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a display zone moves the axis, not the drawings: they stay on their bars and keep their stored times", async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await page.click('.rail button[data-tool="segment"]');
+  const box = await page.locator("#chart").boundingBox();
+  for (const [fx, fy] of [[0.4, 0.4], [0.6, 0.3]]) {
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+    await page.waitForTimeout(300);
+  }
+  const snap = () => R(page, () => {
+    const r = window.__replay, d = r.drawings()[0], ov = r.chart.getOverlayById(d.id), list = r.chart.getDataList();
+    return { stored: d.points, live: ov.points, x: r.chart.convertToPixel(ov.points).map((p) => Math.round(p.x)),
+      label: r.chart.labelOf(list[list.length - 1].timestamp), last: list[list.length - 1].timestamp };
+  });
+  const utc = await snap();
+  expect(utc.label).toBe(new Date(utc.last).toISOString().slice(0, 16).replace("T", " "));
+  for (const zone of ["America/New_York", "Europe/Prague"]) {
+    await page.selectOption("#tz", zone);
+    const z = await snap();
+    expect(z.stored).toEqual(utc.stored);
+    expect(z.live).toEqual(utc.stored);
+    expect(z.x).toEqual(utc.x);
+    expect(z.label).not.toBe(utc.label);        // the same candle, read on another wall clock
+  }
+  // 2025-03-03 is winter: New York is UTC-5.
+  await page.selectOption("#tz", "America/New_York");
+  expect((await snap()).label).toBe(new Date(utc.last - 5 * 3600 * 1000).toISOString().slice(0, 16).replace("T", " "));
+  expect(errors).toEqual([]);
+});
+
 test("zone abbreviations read GMT/BST and CET/CEST, not GMT+N", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);   // 2025-03-03 is winter in both zones

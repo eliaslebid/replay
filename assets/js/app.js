@@ -20,12 +20,8 @@
   var K = window.ReplayCalendar;
   var $ = function (id) { return document.getElementById(id); };
 
-  /* klinecharts 9.8.10 fits the price axis to every bar it holds, not to the
-     visible window, so handing it the whole history squashes the candles into
-     a few percent of the pane. Keep the charted series to a scroll-back window
-     and trim it as replay advances; `S.display` still holds the full fold. */
-  var CHART_BARS = 340;
-  var CHART_SLACK = 160;
+  /* Above this many bars in one step the chart is given the series once, not bar by bar. */
+  var BULK_STEP = 60;
 
   var S = {
     inst: null, tf: null, tfSec: 300,
@@ -38,11 +34,9 @@
     cursor: 0,
     start: null,   // the date string of the session actually loaded (not the date input)
     timer: null,
-    overlays: { zones: [], marks: [] },
-    lines: {},     // order id -> [overlay ids] for live order lines
+    lines: {},     // order id -> [price line ids] for live order lines
     draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
-    lastZone: null,
-    keepId: null,  // id of the re-armed (still empty) tool while keep-drawing is on
+    keepId: null,  // set while keep-drawing holds a tool armed after a drawing
   };
 
   var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
@@ -117,9 +111,6 @@
   function digits() { return S.inst ? S.inst.digits : 5; }
   function pip() { return S.inst ? S.inst.pip : 0.0001; }
   function fmt(p) { return Number(p).toFixed(digits()); }
-  function kbar(b) {
-    return { timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume };
-  }
   function curBar() { return S.bars[S.cursor]; }
   function iso(ts) { return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 16); }
 
@@ -133,124 +124,27 @@
   }
 
   /* --- chart -------------------------------------------------------------- */
-  klinecharts.registerOverlay({
-    name: "sessionZone", totalStep: 3, lock: true,
-    needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
-    createPointFigures: function (o) {
-      if (o.coordinates.length < 2) return [];
-      var x0 = Math.min(o.coordinates[0].x, o.coordinates[1].x);
-      var x1 = Math.max(o.coordinates[0].x, o.coordinates[1].x);
-      var color = o.overlay.extendData === 2 ? "rgba(80,140,220,.075)" : "rgba(217,164,65,.075)";
-      return [{
-        type: "rect",
-        attrs: { x: x0, y: 0, width: Math.max(x1 - x0, 1), height: o.bounding.height },
-        styles: { style: "fill", color: color }, ignoreEvent: true,
-      }];
-    },
-  });
-  klinecharts.registerOverlay({
-    name: "fvgBox", totalStep: 3,
-    createPointFigures: function (o) {
-      if (o.coordinates.length < 2) return [];
-      var a = o.coordinates[0], b = o.coordinates[1];
-      return [{
-        type: "rect",
-        attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
-        styles: { style: "stroke_fill", color: "rgba(217,164,65,.13)", borderColor: "#d9a441", borderSize: 1 },
-      }];
-    },
-  });
-
-  function boxFigure(a, b, fill, border) {
-    return { type: "rect",
-      attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
-      styles: { style: "stroke_fill", color: fill, borderColor: border, borderSize: 1 } };
+  /* The text of the range tools, from a drawing's stored points. */
+  function priceLabel(points) {
+    return Dr.priceRangeText(points[0].value, points[1].value, pip(), S.inst ? D.pipValue(S.inst, points[1].value) : 10);
   }
-  function labelFigure(x, y, text) {
-    return { type: "text", attrs: { x: x, y: y, text: text, align: "center", baseline: "bottom" },
-      styles: { color: "#e8eaef", backgroundColor: "rgba(35,42,55,.9)", size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 },
-      ignoreEvent: true };
-  }
-  function priceLabel(o) {
-    var p = o.overlay.points;
-    return Dr.priceRangeText(p[0].value, p[1].value, pip(), S.inst ? D.pipValue(S.inst, p[1].value) : 10);
-  }
-  /* A live point right of the last bar has only a dataIndex: resolve it the way it is saved.
-     D1/W1/MN candles are not a fixed length, so there the bars are counted, not divided. */
-  function dateLabel(o) {
-    var p = Dr.serialize({ points: o.overlay.points }, chartRef()).points;
-    var t0 = p[0].timestamp / 1000, t1 = p[1].timestamp / 1000;
+  /* D1/W1/MN candles are not a fixed length, so there the bars are counted, not divided. */
+  function dateLabel(points) {
+    var t0 = points[0].timestamp / 1000, t1 = points[1].timestamp / 1000;
     var n = typeof S.unit === "number" ? null
       : Dr.countCandles(S.display.map(function (b) { return b.time; }), t0, t1, S.tfSec);
     return Dr.dateRangeText(t0, t1, S.tfSec, n);
   }
-  function rangeOverlay(name, label) {
-    return {
-      name: name, totalStep: 3,
-      createPointFigures: function (o) {
-        if (o.coordinates.length < 2) return [];
-        var a = o.coordinates[0], b = o.coordinates[1];
-        return [boxFigure(a, b, "rgba(80,140,220,.10)", "#508cdc"),
-          labelFigure((a.x + b.x) / 2, Math.min(a.y, b.y) - 4, label(o))];
-      },
-    };
-  }
-  klinecharts.registerOverlay({
-    name: "rectBox", totalStep: 3,
-    createPointFigures: function (o) {
-      if (o.coordinates.length < 2) return [];
-      return [boxFigure(o.coordinates[0], o.coordinates[1], "rgba(152,160,173,.10)", "#98a0ad")];
-    },
-  });
-  klinecharts.registerOverlay(rangeOverlay("priceRange", priceLabel));
-  klinecharts.registerOverlay(rangeOverlay("dateRange", dateLabel));
-  klinecharts.registerOverlay(rangeOverlay("datePriceRange", function (o) { return priceLabel(o) + " · " + dateLabel(o); }));
-  klinecharts.registerOverlay({
-    name: "textLabel", totalStep: 2,
-    createPointFigures: function (o) {
-      var c = o.coordinates[0];
-      if (!c) return [];
-      return [{ type: "text", attrs: { x: c.x, y: c.y, text: String(o.overlay.extendData || "Text"), align: "left", baseline: "middle" },
-        styles: { color: "#14100a", backgroundColor: "#d9a441", size: 12, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 } }];
-    },
-  });
-
 
   /* --- long / short position tool ---------------------------------------------
-     Three clicks: entry, stop, target. "Place order" prefills the ticket (never places). */
+     One click places it; the stop and target handles are dragged from there.
+     "Place order" prefills the ticket (never places). */
   /* Signed reward and risk: both must be positive for the stop to lose and the target to win. */
   function positionLevels(dir, p) {
     var sign = dir === "long" ? 1 : -1;
     var reward = sign * (p[2].value - p[0].value), risk = sign * (p[0].value - p[1].value);
     return { ok: reward > 0 && risk > 0, reward: reward, risk: risk };
   }
-  function positionOverlay(dir) {
-    var sign = dir === "long" ? 1 : -1;
-    return {
-      name: dir + "Position", totalStep: 4, needDefaultPointFigure: true,
-      createPointFigures: function (o) {
-        var c = o.coordinates;
-        if (c.length < 2) return [];
-        var x0 = c[0].x, x1 = Math.max(c[1].x, (c[2] || c[1]).x, x0 + 60);
-        var pts = o.overlay.points, lv = pts[2] ? positionLevels(dir, pts) : null;
-        var bad = lv && !lv.ok, grey = "rgba(152,160,173,.18)";
-        var figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: x1 - x0, height: Math.abs(c[1].y - c[0].y) },
-          styles: { style: "fill", color: bad ? grey : "rgba(224,104,122,.18)" } }];
-        if (c[2]) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: x1 - x0, height: Math.abs(c[2].y - c[0].y) },
-          styles: { style: "fill", color: bad ? grey : "rgba(76,194,134,.18)" } });
-        if (lv) {
-          figs.push({ type: "text", attrs: { x: x0 + 4, y: c[0].y - 4,
-            text: bad ? "invalid" : (sign > 0 ? "Long" : "Short") + " " + (lv.reward / lv.risk).toFixed(2) + "R" } });
-        }
-        return figs;
-      },
-      onDrawEnd: function (e) { showPlace(e.overlay); return false; },
-      onSelected: function (e) { showPlace(e.overlay); return false; },
-      onPressedMoveEnd: function (e) { showPlace(e.overlay); return false; },
-    };
-  }
-  klinecharts.registerOverlay(positionOverlay("long"));
-  klinecharts.registerOverlay(positionOverlay("short"));
 
   /* Pixel offset of the chart canvas inside .chartwrap (the menu and button live in the wrap). */
   function chartOffset() {
@@ -262,8 +156,8 @@
     if (!p || p.length < 3) return;
     var dir = ov.name === "longPosition" ? "long" : "short";
     if (!positionLevels(dir, p).ok) { $("posPlace").hidden = true; return; }
-    var px = chart.convertToPixel([{ timestamp: p[0].timestamp, dataIndex: p[0].dataIndex, value: p[0].value }], { paneId: "candle_pane" })[0];
-    if (!px || !isFinite(px.x) || !isFinite(px.y)) return;
+    var px = chart.convertToPixel([p[0]])[0];
+    if (!px || px.x == null || px.y == null || !isFinite(px.x) || !isFinite(px.y)) return;
     var off = chartOffset(), btn = $("posPlace");
     btn.style.left = (off.x + px.x) + "px";
     btn.style.top = Math.max(0, off.y + px.y - 28) + "px";
@@ -275,86 +169,32 @@
     };
   }
 
-  var chart = klinecharts.init("chart", { timezone: "UTC" });
   var PALETTES = {
-    dark: { grid: "#181e28", axis: "#232a37", text: "#98a0ad", cross: "#3c4653", crossBg: "#232a37", crossText: "#e8eaef", bg: "#0b0e13" },
-    light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#d4d4cc", crossText: "#14171c", bg: "#f7f7f4" },
+    dark: { grid: "#181e28", axis: "#232a37", text: "#98a0ad", cross: "#3c4653", crossBg: "#232a37", bg: "#0b0e13" },
+    light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#6b7483", bg: "#f7f7f4" },
   };
-  /* Colours only: candle.type and candle.area belong to applyChartType, so a theme switch keeps the chart type. */
-  function chartStyles(theme) {
-    var p = PALETTES[theme] || PALETTES.dark;
-    return {
-      grid: { horizontal: { color: p.grid }, vertical: { color: p.grid } },
-      candle: {
-        bar: { upColor: "#4cc286", downColor: "#e0687a", upBorderColor: "#4cc286", downBorderColor: "#e0687a",
-          upWickColor: "#4cc286", downWickColor: "#e0687a" },
-        priceMark: { high: { color: p.text }, low: { color: p.text } },
-        tooltip: { showRule: "follow_cross", showType: "standard" },
-      },
-      xAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
-      yAxis: { axisLine: { color: p.axis }, tickText: { color: p.text }, tickLine: { color: p.axis } },
-      crosshair: {
-        horizontal: { line: { color: p.cross }, text: { color: p.crossText, backgroundColor: p.crossBg, borderColor: p.crossBg } },
-        vertical: { line: { color: p.cross }, text: { color: p.crossText, backgroundColor: p.crossBg, borderColor: p.crossBg } },
-      },
-      overlay: {
-        point: { color: "#d9a441", borderColor: "rgba(217,164,65,.35)" },
-        line: { color: "#d9a441" },
-        text: { color: "#14100a", backgroundColor: "#d9a441" },
-      },
-    };
-  }
-  chart.setStyles(chartStyles(session.prefs.theme));
-
-  /* A D1/W1/MN candle's time is the 17:00 New York boundary that opens it, i.e. the
-     evening before its first trading day; label it with the FX day (or month) it
-     trades instead. Intraday keeps klinecharts' formatter and the display timezone. */
-  var baseFormatDate = chart.getChartStore().getCustomApi().formatDate;
-  chart.setCustomApi({
-    formatDate: function (dateTimeFormat, timestamp, format, type) {
-      var label = T.foldLabel(timestamp, S.unit, format);
-      return label != null ? label : baseFormatDate(dateTimeFormat, timestamp, format, type);
+  var zoneWarned = false;
+  var chart = window.ReplayChart.create($("chart"), {
+    pip: pip,
+    rangeText: function (name, points) {
+      return points.length < 2 ? null : { price: priceLabel(points), date: dateLabel(points) };
+    },
+    onZoneFallback: function (zone) {
+      if (zoneWarned) return;
+      zoneWarned = true;
+      toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
     },
   });
+  chart.setTheme(PALETTES[session.prefs.theme] || PALETTES.dark);
 
   /* The chart overlay menu and Place-order button hold prices from one viewport/session;
      they are dropped whenever the chart is redrawn or the drawings go away. */
   function hideChartPopups() { $("posPlace").hidden = true; $("ctxmenu").hidden = true; }
 
-  function clearOverlays(kinds) {
-    kinds.forEach(function (kind) {
-      S.overlays[kind].forEach(function (id) { chart.removeOverlay(id); });
-      S.overlays[kind] = [];
-    });
-  }
-
   /* --- session shading ----------------------------------------------------- */
   /* Only meaningful on intraday timeframes; an H4 or D1 candle spans several
      sessions at once, so shading it would be a lie. */
   function shadingOn() { return S.tfSec <= 900; }
-
-  function zoneAdd(bar) {
-    if (!shadingOn() || !bar.session) { S.lastZone = null; return; }
-    var ts = bar.time * 1000;
-    if (S.lastZone && S.lastZone.session === bar.session) {
-      chart.overrideOverlay({
-        id: S.lastZone.id,
-        points: [
-          { timestamp: S.lastZone.start, value: bar.close },
-          { timestamp: ts, value: bar.close },
-        ],
-      });
-      return;
-    }
-    var id = chart.createOverlay({
-      name: "sessionZone", lock: true, extendData: bar.session,
-      points: [{ timestamp: ts, value: bar.close }, { timestamp: ts, value: bar.close }],
-    });
-    if (id) {
-      S.lastZone = { id: id, session: bar.session, start: ts };
-      S.overlays.zones.push(id);
-    }
-  }
 
   /* --- rendering ----------------------------------------------------------- */
 
@@ -379,20 +219,17 @@
     return { bar: fresh, isNew: true };
   }
 
-  /* The tail of `S.display` that the chart is actually holding. */
-  function charted() {
-    return series().slice(-CHART_BARS);
-  }
-
+  /* Chart the whole display series. D1/W1/MN candles and the display zone are a matter
+     of how the chart keys its bars, so the unit goes with the data. */
   function applyCharted() {
-    var slice = charted();
-    chart.applyNewData(slice.map(kbar));
-    clearOverlays(["zones"]);
-    S.lastZone = null;
-    if (shadingOn()) slice.forEach(zoneAdd);
-    // Points beyond the bars are mounted by index, and the indices just moved.
+    var list = series();
+    chart.setUnit(S.unit, S.tfSec);
+    chart.setData(list);
+    chart.clearShade();
+    if (shadingOn()) list.forEach(function (b) { chart.shade(b); });
+    // The drawings are keyed by the same unit and zone as the bars.
     if (S.inst) mountAll();
-    return slice;
+    return list;
   }
 
   function render() {
@@ -403,6 +240,7 @@
     });
     S.ha = S.chartType === "ha" ? T.heikinAshi(S.display) : [];
     applyCharted();
+    chart.showLatest();
     removeBracket();
     S.linesSig = null;
     refresh();
@@ -412,19 +250,15 @@
   /* --- draft bracket (the ticket) -------------------------------------------- */
   function removeBracket() {
     ["entry", "sl"].forEach(function (k) {
-      if (S.draft[k]) chart.removeOverlay(S.draft[k]);
+      if (S.draft[k]) chart.removePriceLine(S.draft[k]);
     });
-    (S.draft.tp || []).forEach(function (id) { if (id) chart.removeOverlay(id); });
+    (S.draft.tp || []).forEach(function (id) { if (id) chart.removePriceLine(id); });
     S.draft = {};
     S.draftSig = null;
   }
 
   function priceLineDraft(v, color) {
-    return chart.createOverlay({
-      name: "priceLine", lock: true,
-      points: [{ timestamp: curBar().time * 1000, value: v }],
-      styles: { line: { color: color, style: "dotted" }, text: { backgroundColor: color, color: "#0b0e13" } },
-    });
+    return chart.addPriceLine({ value: v, color: color, style: "dotted" });
   }
 
   /* The ticket's preview lines. Rebuilt only when a level or the bar changed, so
@@ -440,14 +274,6 @@
     S.draft.tp = o.targets.map(function (t) { return priceLineDraft(t.price, "#4cc286"); });
   }
 
-  function mark(ts, value, text) {
-    var id = chart.createOverlay({
-      name: "simpleAnnotation", lock: true,
-      points: [{ timestamp: T.bucketStart(ts, S.unit) * 1000, value: value }],
-      extendData: text,
-    });
-    if (id) S.overlays.marks.push(id);
-  }
 
   /* --- order book ------------------------------------------------------------- */
   function place(o) {
@@ -509,7 +335,7 @@
   function snapshot(row) {
     if (!S.inst || row.symbol !== S.inst.symbol) return;
     var url;
-    try { url = chart.getConvertPictureUrl(true, "png", (PALETTES[session.prefs.theme] || PALETTES.dark).bg); }
+    try { url = chart.picture(); }
     catch (e) { return; }
     Sh.shrink(url).then(function (blob) { return Sh.put(Sh.key(session.id, row), blob); }).catch(function () {});
   }
@@ -523,7 +349,7 @@
       var row = O.journalRow(x.order, x.res, x.bars);
       session.journal.push(row);
       if (x.order.symbol === S.inst.symbol) {
-        mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
+        chart.mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
       }
       snapshot(row);   // after the exit label is drawn, so the picture carries it
       stopAuto();
@@ -631,22 +457,22 @@
     var sig = specs.map(function (c) { return [c.id, c.key, c.value, c.draggable].join(":"); }).join("|");
     if (sig === S.linesSig) return;
     S.linesSig = sig;
-    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
-    S.lines = {};
+    dropLines();
     specs.forEach(function (c) {
       var ov = liveLine(c.id, c.key, c.value, c.color, c.draggable);
       if (ov) (S.lines[c.id] = S.lines[c.id] || []).push(ov);
     });
   }
 
+  function dropLines() {
+    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removePriceLine(id); }); });
+    S.lines = {};
+  }
   function liveLine(id, key, value, color, draggable) {
-    var b = curBar();
-    return chart.createOverlay({
-      name: "priceLine", lock: !draggable,
-      points: [{ timestamp: b.time * 1000, value: value }],
-      styles: { line: { color: color, style: draggable ? "dashed" : "solid" }, text: { backgroundColor: color, color: "#0b0e13" } },
-      onPressedMoveStart: function () { dragging = true; return false; },
-      onPressedMoveEnd: function (e) { dragging = false; onLineDrag(id, key, e.overlay.points[0].value); return false; },
+    return chart.addPriceLine({
+      value: value, color: color, style: draggable ? "dashed" : "solid", draggable: draggable,
+      onMoveStart: function () { dragging = true; },
+      onMoveEnd: function (v) { dragging = false; onLineDrag(id, key, v); },
     });
   }
 
@@ -851,7 +677,7 @@
        occupying about 5% of the pane. Precision is per instrument: 5 for the
        FX majors, 3 for USDJPY and gold. Volume follows the feed's own decimals
        (gold's M5 volume is a fraction, which 0 decimals rounds away). */
-    chart.setPriceVolumePrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    chart.setPrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
     var given = at != null && isFinite(at);
 
     if (restart) {
@@ -899,11 +725,11 @@
     session.symbol = chartSym;
     lastState = null;
     dragging = false;
-    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
-    S.lines = {};
+    dropLines();
     S.linesSig = null;
 
-    clearOverlays(["zones", "marks"]);
+    chart.clearShade();
+    chart.clearMarks();
     unmountAll();
     stack.clear();
     removeBracket();
@@ -946,12 +772,12 @@
       if (S.inst && sym === S.inst.symbol) return;
     }
     stopAuto(); unmountAll(); stack.clear(); moving = {}; disarmTool(); removeBracket();
-    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removeOverlay(id); }); });
-    S.lines = {}; S.linesSig = null; dragging = false;
-    clearOverlays(["zones", "marks"]);
+    dropLines(); S.linesSig = null; dragging = false;
+    chart.clearShade();
+    chart.clearMarks();
     S.inst = SER[sym].inst; S.context = SER[sym].context; S.bars = SER[sym].bars;
     S.cursor = Math.max(0, O.idxAt(S.bars, session.clockTs));
-    chart.setPriceVolumePrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
+    chart.setPrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
     session.symbol = sym;
     restoreInputs();
     syncCostSel();
@@ -1049,6 +875,8 @@
     hideChartPopups();
     ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
     extendOthers(session.clockTs + (n + 1) * 300);   // fire and forget: the other symbols keep up with the clock
+    // A long run (a jump, go-to-closed) charts once at the end instead of bar by bar.
+    var bulk = n > BULK_STEP;
     for (var k = 0; k < n; k++) {
       if (S.cursor >= S.bars.length - 1) { stopAuto(); break; }
       if (session.prop && holdForLag(S.bars[S.cursor + 1].time)) break;
@@ -1064,16 +892,13 @@
         else S.ha[len - 1] = T.haStep(len > 1 ? S.ha[len - 2] : null, folded.bar);
         shown = S.ha[S.ha.length - 1];
       }
-      // Let the charted window drift past the cap, then trim in one go, so we
-      // are not re-applying the whole series on every single bar.
-      if (folded.isNew && chart.getDataList().length >= CHART_BARS + CHART_SLACK) {
-        applyCharted();
-      } else {
-        chart.updateData(kbar(shown));
-        if (shadingOn()) zoneAdd(folded.bar);
+      if (!bulk) {
+        chart.update(shown);
+        if (shadingOn()) chart.shade(folded.bar);
       }
       if (propStep(prevTs)) break;
     }
+    if (bulk) applyCharted();
     syncShown();
     refresh();
     ticket.refresh();
@@ -1604,8 +1429,7 @@
   function applyChartType() {
     var t = CANDLE_TYPES[S.chartType] ? S.chartType : "candles";
     S.chartType = t;
-    var fill = t === "line" ? "rgba(0,0,0,0)" : [{ offset: 0, color: "rgba(217,164,65,.01)" }, { offset: 1, color: "rgba(217,164,65,.2)" }];
-    chart.setStyles({ candle: { type: CANDLE_TYPES[t], area: { lineColor: "#d9a441", lineSize: 1.5, backgroundColor: fill } } });
+    chart.setChartType(t);
   }
 
   /* --- wiring --------------------------------------------------------------------- */
@@ -1633,9 +1457,7 @@
   function hasVolume() { var b = curBar(); return !!b && b.volume != null; }
   function applyVol() {
     var on = !!session.prefs.vol && hasVolume();
-    var has = !!chart.getIndicatorByPaneId("vol", "VOL");
-    if (on && !has) chart.createIndicator("VOL", false, { id: "vol", height: 90 });
-    if (!on && has) chart.removeIndicator("vol", "VOL");
+    chart.setVolume(on);
     $("volBtn").setAttribute("aria-pressed", String(on));
     $("volBtn").disabled = !hasVolume();
   }
@@ -1644,7 +1466,7 @@
   function applyScale() {
     var s = ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal";
     $("scale").value = s;
-    chart.setStyles({ yAxis: { type: s } });
+    chart.setScale(s);
   }
   $("scale").onchange = function () { session.prefs.scale = this.value; save(); applyScale(); };
 
@@ -1677,7 +1499,7 @@
   }
   $("snap").onclick = function () {
     var a = document.createElement("a");
-    a.href = chart.getConvertPictureUrl(true, "png", (PALETTES[session.prefs.theme] || PALETTES.dark).bg);
+    a.href = chart.picture();
     a.download = snapshotName();
     document.body.appendChild(a);
     a.click();
@@ -1689,7 +1511,7 @@
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
     $("themeBtn").setAttribute("aria-pressed", String(light));
     $("themeBtn").title = light ? "Dark theme" : "Light theme";
-    chart.setStyles(chartStyles(light ? "light" : "dark"));
+    chart.setTheme(PALETTES[light ? "light" : "dark"]);
   }
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
 
@@ -1730,15 +1552,6 @@
   };
 
   /* --- drawings: persisted per symbol, undoable ---------------------------------- */
-  /* The charted window, for Dr.serialize / Dr.mountPoints: a point right of the last
-     bar is index-only in klinecharts, so it is saved as a time at the nominal bar
-     length and mounted back as an index. */
-  function chartRef() {
-    var list = chart.getDataList();
-    if (!list.length) return null;
-    return { firstTs: list[0].timestamp, lastTs: list[list.length - 1].timestamp,
-      lastIdx: list.length - 1, barMs: S.tfSec * 1000 };
-  }
   /* A drawing appears only from the replay bar it was made on (madeAt, seconds), so an
      earlier date of the same symbol never shows a level drawn with later bars in view. */
   function shownAt(d) { var b = curBar(); return d.madeAt == null || !b || d.madeAt <= b.time; }
@@ -1755,34 +1568,45 @@
     renderTree();
   }
 
-  function drawingHandlers(name) {
-    var h = {
-      onDrawEnd: function (e) { onDrawn(e.overlay); return false; },
-      onPressedMoveStart: function (e) { moving[e.overlay.id] = findDrawing(e.overlay.id); return false; },
-      onPressedMoveEnd: function (e) {
-        var before = moving[e.overlay.id];
-        delete moving[e.overlay.id];
-        var after = Dr.serialize(e.overlay, chartRef());
-        if (before) after.madeAt = before.madeAt;
-        if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
-          stack.push({ op: "modify", before: before, after: after });
-          setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
-        }
-        if (/Position$/.test(name)) showPlace(e.overlay);
-        return false;
-      },
-    };
-    if (/Position$/.test(name)) h.onSelected = function (e) { showPlace(e.overlay); return false; };
-    return h;
-  }
+  var CURSOR_BTN = document.querySelector('.rail button[data-tool="cursor"]');
+  function isPositionTool(name) { return /Position$/.test(name); }
+  chart.on({
+    drawn: function (ov) { onDrawn(ov); },
+    moveStart: function (ov) { moving[ov.id] = findDrawing(ov.id); },
+    moveEnd: function (ov) {
+      var before = moving[ov.id];
+      delete moving[ov.id];
+      var after = Dr.serialize(ov);
+      if (before) { after.madeAt = before.madeAt; after.styles = before.styles; }
+      if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
+        stack.push({ op: "modify", before: before, after: after });
+        setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
+      }
+      if (isPositionTool(ov.name)) showPlace(ov);
+    },
+    selected: function (ov) {
+      if (ov && isPositionTool(ov.name)) showPlace(ov);
+      else $("posPlace").hidden = true;
+    },
+    /* The chart dropped its tool (a drawing was finished, or Esc): the rail follows. */
+    tool: function (name) {
+      if (name) return;
+      S.keepId = null;
+      armTool(CURSOR_BTN);
+    },
+    /* A double-click on a label: edit its text, as one undoable change. */
+    textEdit: function (ov) {
+      var d = findDrawing(ov.id);
+      if (!d || d.lock) return;
+      var txt = window.prompt("Label text", d.extendData || "");
+      if (txt == null || !String(txt).trim() || String(txt).trim() === d.extendData) return;
+      var after = JSON.parse(JSON.stringify(d));
+      after.extendData = String(txt).trim().slice(0, 80);
+      doCmd({ op: "modify", before: d, after: after });
+    },
+  });
   function overlaySpec(d) {
-    var spec = { id: d.id, name: d.name, groupId: "drawings", points: Dr.mountPoints(d.points, chartRef()), lock: !!d.lock, visible: d.visible !== false };
-    if (d.styles) spec.styles = d.styles;
-    if (d.extendData != null) spec.extendData = d.extendData;
-    spec.mode = magnetMode();
-    var h = drawingHandlers(d.name);
-    Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
-    return spec;
+    return { id: d.id, name: d.name, points: d.points, lock: !!d.lock, visible: d.visible !== false, extendData: d.extendData };
   }
   /* (Re)mount the drawings shown at the cursor. Runs after every redraw of the charted
      window, since index-mounted points must be recomputed. When a drawing drops out
@@ -1806,7 +1630,8 @@
   function unmountAll() { hideChartPopups(); chart.removeOverlay({ groupId: "drawings" }); S.shown = null; }
   function disarmTool() {
     S.keepId = null;
-    armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+    chart.cancelTool();
+    armTool(CURSOR_BTN);
   }
 
   /* Apply a command to the chart and the list without touching history (undo/redo use this). */
@@ -1814,7 +1639,7 @@
     hideChartPopups();
     if (cmd.op === "create") { if (shownAt(cmd.after)) chart.createOverlay(overlaySpec(cmd.after)); }
     else if (cmd.op === "remove") chart.removeOverlay(cmd.before.id);
-    else chart.overrideOverlay({ id: cmd.after.id, points: Dr.mountPoints(cmd.after.points, chartRef()), lock: cmd.after.lock,
+    else chart.overrideOverlay({ id: cmd.after.id, points: cmd.after.points, lock: cmd.after.lock,
       visible: cmd.after.visible, extendData: cmd.after.extendData });
     setList(Dr.apply(drawList(), cmd));
   }
@@ -1823,37 +1648,41 @@
   function undo() { if (loading()) return; var c = stack.undo(); if (c) applyCmd(c); }
   function redo() { if (loading()) return; var c = stack.redo(); if (c) applyCmd(c); }
 
+  /* A drawing the user just finished on the chart. */
   function onDrawn(ov) {
     if (ov.name === "textLabel") {
       var txt = window.prompt("Label text", "Note");
-      if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); armTool(document.querySelector('.rail button[data-tool="cursor"]')); return; }
+      if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); disarmTool(); return; }
       chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
       ov = chart.getOverlayById(ov.id);
     }
-    var d = Dr.serialize(ov, chartRef());
+    var d = Dr.serialize(ov);
     d.madeAt = curBar() ? curBar().time : null;
     stack.push({ op: "create", before: null, after: d });
     setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
-    if (/Position$/.test(ov.name)) { armTool(document.querySelector('.rail button[data-tool="cursor"]')); showPlace(ov); return; }
-    if (session.prefs.keepDrawing) { S.keepId = Dr.newId(); startTool(ov.name, S.keepId); }
-    else armTool(document.querySelector('.rail button[data-tool="cursor"]'));
+    // A position always hands back to the cursor, so its Place-order button can be used.
+    if (isPositionTool(ov.name)) { disarmTool(); showPlace(ov); return; }
+    // With keep-drawing on, the chart holds the tool armed for the next drawing.
+    if (session.prefs.keepDrawing && chart.armed()) S.keepId = Dr.newId();
   }
 
-  function startTool(tool, id) {
-    var spec = { id: id || Dr.newId(), name: tool, groupId: "drawings", mode: magnetMode() };
-    var h = drawingHandlers(tool);
-    Object.keys(h).forEach(function (k) { spec[k] = h[k]; });
-    chart.createOverlay(spec);
-  }
+  function startTool(tool) { chart.startTool(tool); }
 
   document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
     btn.onclick = function () {
-      if (S.keepId && !findDrawing(S.keepId)) chart.removeOverlay(S.keepId);
-      S.keepId = null;
+      disarmTool();
       armTool(btn);
       if (btn.dataset.tool !== "cursor") startTool(btn.dataset.tool);
     };
   });
+
+  /* Delete / Backspace: every selected, unlocked drawing goes, each as an undoable command. */
+  function removeSelected() {
+    if (loading()) return false;
+    var list = chart.selection().map(findDrawing).filter(function (d) { return d && !d.lock; });
+    list.forEach(function (d) { doCmd({ op: "remove", before: d, after: null }); });
+    return list.length > 0;
+  }
 
   /* --- magnet, keep-drawing, favourites --------------------------------------------- */
   var MAGNETS = ["normal", "weak_magnet", "strong_magnet"];
@@ -1866,15 +1695,18 @@
   }
   $("magnet").onclick = function () {
     session.prefs.magnet = MAGNETS[(MAGNETS.indexOf(magnetMode()) + 1) % 3];
-    chart.overrideOverlay({ groupId: "drawings", mode: magnetMode() });
+    chart.setMagnet(magnetMode());
     save(); renderMagnet();
   };
   $("keepDraw").onclick = function () {
     session.prefs.keepDrawing = !session.prefs.keepDrawing;
     this.setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
+    chart.setKeepDrawing(session.prefs.keepDrawing);
     save();
   };
   $("keepDraw").setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
+  chart.setKeepDrawing(session.prefs.keepDrawing);
+  chart.setMagnet(magnetMode());
   renderMagnet();
 
   var FAV_KEY = "smcreplay.favtools";
@@ -1886,6 +1718,7 @@
       return src ? "<button data-fav='" + esc(t) + "' title='" + esc(src.title) + "' aria-label='" + esc(src.title) + "'>" + src.textContent + "</button>" : "";
     }).join("");
     $("favbar").hidden = !list.length;
+    $("chart").classList.toggle("hasfav", list.length > 0);   // the chart legend moves under the bar
     document.querySelectorAll(".rail button[data-tool]").forEach(function (b) {
       b.classList.toggle("fav", list.indexOf(b.dataset.tool) >= 0);
     });
@@ -1947,15 +1780,10 @@
   });
 
   /* --- right-click at a price: prefill a limit/stop ticket (never places) -------- */
-  function priceAtY(y) {
-    var p = chart.convertFromPixel([{ x: 0, y: y }], { paneId: "candle_pane" });
-    p = p && p[0];
-    return p && isFinite(p.value) ? p.value : null;
-  }
   $("chart").addEventListener("contextmenu", function (e) {
     e.preventDefault();
     var rect = $("chart").getBoundingClientRect();
-    var price = priceAtY(e.clientY - rect.top);
+    var price = chart.priceAtY(e.clientY - rect.top);
     if (!price || !curBar()) return;
     var below = price < curBar().close;
     var items = below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
@@ -1982,14 +1810,12 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     $("ctxmenu").hidden = true;
-    if (S.keepId) {                    // drop the re-armed, still-empty tool and stop the loop
-      if (!findDrawing(S.keepId)) chart.removeOverlay(S.keepId);
-      S.keepId = null;
-      armTool(document.querySelector('.rail button[data-tool="cursor"]'));
-    }
+    // First the armed tool (and any half-placed drawing), then the selection.
+    if (chart.armed()) disarmTool();
+    else { chart.clearSelection(); $("posPlace").hidden = true; }
   });
   // A stale Place-order button must not outlive the position it belongs to.
-  $("chart").addEventListener("mousedown", function () { $("posPlace").hidden = true; }, true);
+  $("chart").addEventListener("pointerdown", function () { $("posPlace").hidden = true; }, true);
   $("chart").addEventListener("wheel", hideChartPopups, { passive: true });
 
 
@@ -2009,6 +1835,7 @@
     else if (k === "r") { randomDate(); }
     else if (k === "j") { jump("session"); }
     else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
+    else if (e.key === "Delete" || e.key === "Backspace") { if (removeSelected()) e.preventDefault(); }
     else if (k === "enter") {
       // On a focused button or link Enter already activates it natively (the Place button included);
       // acting here as well would fire its handler twice, or press a second button's action.
@@ -2017,10 +1844,6 @@
     }
   });
 
-  window.addEventListener("resize", function () { chart.resize(); });
-
-  if (window.ResizeObserver) new ResizeObserver(function () { chart.resize(); }).observe($("chart"));
-
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
@@ -2028,9 +1851,8 @@
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions
       var ov = chart.getOverlayById(id);
       if (!ov) return null;
-      var o = { overlay: ov };
-      return ov.name === "dateRange" ? dateLabel(o)
-        : ov.name === "datePriceRange" ? priceLabel(o) + " · " + dateLabel(o) : priceLabel(o);
+      return ov.name === "dateRange" ? dateLabel(ov.points)
+        : ov.name === "datePriceRange" ? priceLabel(ov.points) + " · " + dateLabel(ov.points) : priceLabel(ov.points);
     } };
   boot();
 })();

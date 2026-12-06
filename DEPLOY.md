@@ -93,8 +93,7 @@ people use it, and reapply with real numbers. The current build is a genuine
 product — six instruments, nearly seven years, thirteen timeframes, a journal — but it has
 been public for a day.
 
-Meanwhile the tool works fine on KLineChart. Advanced Charts would buy the
-TradingView-familiar UX, the full drawing toolkit and built-in indicators; it is
-an upgrade, not a prerequisite. Ignore the suggestion to fall back to
-Lightweight Charts — it has no drawing tools, which is a downgrade from what is
-already here.
+The tool now runs on TradingView Lightweight Charts (open source, Apache-2.0) with the
+lightweight-charts-drawing plugin for the drawing tools. Advanced Charts would still buy
+the complete TradingView toolbar, built-in indicators and layouts; it is an upgrade, not
+a prerequisite.
