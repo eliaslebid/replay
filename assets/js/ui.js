@@ -491,34 +491,50 @@
     extend("input[type=color]", color);
     api.date = date;
     api.color = color;
-    /* ---- tooltips ----------------------------------------------------------- */
-    var tip = null, tipFor = null, tipTimer = null, tipWatch = null;
-    function hold(t) {   // the title comes off so the system bubble never shows; release() puts it back
+    /* ---- tooltips -----------------------------------------------------------
+       While the pointer is inside an element its title is moved to data-tip, so the system bubble
+       cannot show: every titled element on the chain from the pointer up is held, the tip is the
+       nearest one's, and a title goes back only when the pointer has left that element. */
+    var tip = null, tipFor = null, tipShown = "", tipTimer = null, tipWatch = null, pointer = null;
+    var held = [], chain = [];
+    var rm = root.Element.prototype.removeAttribute;
+    function hold(t) {
       var s = t.getAttribute("title");
       if (!s) return;
       t.setAttribute("data-tip", s);
       t.setAttribute("data-tip-held", "1");
-      t.removeAttribute("title");
+      rm.call(t, "title");
+      if (held.indexOf(t) < 0) held.push(t);
+      /* Removing an attribute that is not there is no mutation, so a page that clears a held title
+         with removeAttribute can only be heard by listening on the element itself. */
+      if (!Object.prototype.hasOwnProperty.call(t, "removeAttribute")) t.removeAttribute = function (name) {
+        var r = rm.apply(this, arguments);
+        if (String(name).toLowerCase() === "title") { unhold(this); retarget(); watch(); }
+        return r;
+      };
+    }
+    function unhold(t) {
+      var i = held.indexOf(t);
+      if (i >= 0) held.splice(i, 1);
+      delete t.removeAttribute;
+      rm.call(t, "data-tip-held");
+      rm.call(t, "data-tip");
+    }
+    function restore(t) {   // the pointer has left t: its title comes back
+      var s = t.getAttribute("data-tip");
+      if (t.hasAttribute("data-tip-held") && !t.getAttribute("title")) t.setAttribute("title", s);
+      unhold(t);
     }
     function dropTip() {
       clearTimeout(tipTimer);
       if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
       tip = null;
     }
-    function release() {
-      var t = tipFor;
-      dropTip();
-      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
-      tipFor = null;
-      if (!t || !t.hasAttribute("data-tip-held")) return;
-      if (!t.getAttribute("title")) t.setAttribute("title", t.getAttribute("data-tip"));
-      t.removeAttribute("data-tip-held");
-      t.removeAttribute("data-tip");
-    }
     function showTip() {
       var t = tipFor, s = t && t.getAttribute("data-tip"), parts, r, at;
       if (!s || !doc.body.contains(t)) return;
       parts = api.splitKey(s);
+      tipShown = s;
       tip = el("div", "ui-tip");
       tip.setAttribute("role", "tooltip");
       tip.appendChild(el("span", null, parts.text));
@@ -529,23 +545,52 @@
       tip.style.left = at.left + "px";
       tip.style.top = at.top + "px";
     }
-    doc.addEventListener("mouseover", function (e) {
-      var t = e.target.closest ? e.target.closest("[title], [data-tip]") : null;
-      if (t === tipFor) return;
-      release();
-      if (!t) return;
-      hold(t);
-      if (!t.getAttribute("data-tip")) return;
-      tipFor = t;
-      tipWatch = new MutationObserver(function () {   // the page set a new title while the pointer is here
-        if (!t.getAttribute("title")) return;
-        hold(t);
-        if (tip) { dropTip(); showTip(); }
+    function retarget() {   // the tip belongs to the nearest held element above the pointer
+      var n = pointer && pointer.isConnected ? pointer.closest("[data-tip]") : null;
+      if (n !== tipFor) {
+        dropTip();
+        tipFor = n;
+        if (n) tipTimer = setTimeout(showTip, 350);
+      } else if (tip && n && n.getAttribute("data-tip") !== tipShown) {
+        dropTip();
+        showTip();
+      }
+    }
+    /* One observer, alive only while something is held. Our own writes are discarded by the
+       disconnect, so whatever it reports is the page's: a new title is held, a cleared one is let go. */
+    function watch() {
+      var i;
+      if (tipWatch) tipWatch.disconnect();
+      if (!held.length && !tipFor) { tipWatch = null; chain = []; return; }
+      if (!tipWatch) tipWatch = new MutationObserver(function (records) {
+        var seen = [], k, t;
+        for (k = 0; k < records.length; k++) {
+          t = records[k].target;
+          if (seen.indexOf(t) >= 0) continue;
+          seen.push(t);
+          if (t.getAttribute("title")) hold(t);
+          else if (t.hasAttribute("data-tip-held")) unhold(t);
+        }
+        retarget();
+        watch();
       });
-      tipWatch.observe(t, { attributes: true, attributeFilter: ["title"] });
-      tipTimer = setTimeout(showTip, 350);
+      for (i = 0; i < chain.length; i++) tipWatch.observe(chain[i], { attributes: true, attributeFilter: ["title"] });
+    }
+    doc.addEventListener("mouseover", function (e) {
+      var a, i;
+      pointer = e.target;
+      for (i = held.length - 1; i >= 0; i--) if (!held[i].contains(pointer)) restore(held[i]);   // also drops what left the page
+      chain = [];
+      for (a = pointer; a && a.nodeType === 1; a = a.parentNode) { chain.push(a); hold(a); }
+      retarget();
+      watch();
     });
-    doc.addEventListener("mouseout", function (e) { if (tipFor && !tipFor.contains(e.relatedTarget)) release(); });
+    doc.addEventListener("mouseout", function (e) {
+      var r = e.relatedTarget, i;
+      for (i = held.length - 1; i >= 0; i--) if (!r || !held[i].contains(r)) restore(held[i]);
+      if (tipFor && (!r || !tipFor.contains(r))) { dropTip(); tipFor = null; }
+      watch();
+    });
     doc.addEventListener("pointerdown", dropTip, true);
     doc.addEventListener("keydown", dropTip, true);
 

@@ -358,3 +358,53 @@ test("checkboxes, sliders and the file button wear the app's styles", async ({ p
   expect(await R(page, () => getComputedStyle(document.getElementById("newProp")).appearance)).toBe("none");
   expect(await R(page, () => getComputedStyle(document.getElementById("importFile")).fontFamily)).toMatch(/JetBrains Mono/);
 });
+
+test("nested titles: every titled ancestor is held, the nearest one's text shows, each comes back when the pointer leaves it", async ({ page }) => {
+  await open(page);
+  const btn = page.locator("#hideBal"), acct = page.locator("#acct"), tip = page.locator(".ui-tip");
+  const btnTitle = await btn.getAttribute("title"), acctTitle = await acct.getAttribute("title");
+  expect(acctTitle).toMatch(/^equity \$/);
+  await btn.hover();
+  await expect(tip).toHaveText(btnTitle);
+  expect(await btn.getAttribute("title")).toBeNull();
+  expect(await acct.getAttribute("title")).toBeNull();
+  await page.locator("#acct .bal").hover();
+  await expect(tip).toHaveText(acctTitle);
+  expect(await btn.getAttribute("title")).toBe(btnTitle);
+  expect(await acct.getAttribute("title")).toBeNull();
+  expect(await tipOf(acct)).toBe(acctTitle);
+  await page.mouse.move(700, 400);
+  await expect(tip).toHaveCount(0);
+  expect(await btn.getAttribute("title")).toBe(btnTitle);
+  expect(await acct.getAttribute("title")).toBe(acctTitle);
+});
+
+test("a title the page clears while the element is held is not brought back", async ({ page }) => {
+  await open(page);
+  const tip = page.locator(".ui-tip");
+  for (const clear of [(n) => n.removeAttribute("title"), (n) => { n.title = ""; }]) {
+    const btn = page.locator("#undoBtn");
+    await btn.hover();
+    await expect(tip).toBeVisible();
+    await btn.evaluate(clear);
+    await expect(tip).toHaveCount(0);
+    await expect.poll(() => btn.evaluate((n) => n.hasAttribute("data-tip") || n.hasAttribute("data-tip-held"))).toBe(false);
+    await page.mouse.move(700, 400);
+    expect(await btn.evaluate((n) => n.getAttribute("title") || "")).toBe("");
+    await page.mouse.move(700, 400);
+    await btn.evaluate((n) => n.setAttribute("title", "Undo the last drawing change (⌘Z)"));   // for the next round
+  }
+});
+
+test("an element removed from the page while held leaves no tip and no error", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await open(page);
+  await page.locator("#undoBtn").hover();
+  await expect(page.locator(".ui-tip")).toBeVisible();
+  await page.locator("#undoBtn").evaluate((n) => n.remove());
+  await page.mouse.move(700, 400);
+  await page.mouse.move(710, 410);
+  await expect(page.locator(".ui-tip")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
