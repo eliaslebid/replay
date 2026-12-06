@@ -148,3 +148,32 @@ test("rows follow TradingView's inline groups", async ({ page }) => {
   // the same inline id in a later group is a new row
   expect(rowOf("in_24").inputs).toEqual(["in_24", "in_25"]);
 });
+
+test("the ranges Level field is limited to 0–10", async ({ page }) => {
+  await open(page);
+  await settings(page, "ranges");
+  await expect(page.locator("#tv-ranges-in_12")).toHaveAttribute("min", "0");
+  await expect(page.locator("#tv-ranges-in_12")).toHaveAttribute("max", "10");
+  await page.fill("#tv-ranges-in_12", "1000000000000000");
+  expect((await last(page)).in_12).toBe(10);
+  await page.fill("#tv-ranges-in_30", "-3");
+  expect((await last(page)).in_30).toBe(0);
+  await page.click("#tvCancel");
+});
+
+test("an Opens row breaks only between sets, never inside one", async ({ page }) => {
+  await open(page);
+  await settings(page, "sessions");
+  const top = async (sel) => (await page.locator(sel).boundingBox()).y;
+  const t4 = await top("#tv-sessions-in_4");
+  // the Weekly Open checkbox, its colour and its opacity on one line
+  expect(Math.abs((await top("#tv-sessions-in_5")) - t4)).toBeLessThan(12);
+  expect(Math.abs((await top("#tv-sessions-in_5-a")) - t4)).toBeLessThan(12);
+  for (const k of ["in_10", "in_12"]) {
+    const tk = await top("#tv-sessions-" + k);
+    const n = String(Number(k.slice(3)) + 1);
+    expect(Math.abs((await top("#tv-sessions-in_" + n)) - tk)).toBeLessThan(12);
+    expect(Math.abs((await top("#tv-sessions-in_" + n + "-a")) - tk)).toBeLessThan(12);
+  }
+  await page.click("#tvCancel");
+});

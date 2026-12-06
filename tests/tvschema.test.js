@@ -125,3 +125,18 @@ test("colour helpers", () => {
   assert.equal(S.parseColor("rgba(1,2,3,1.5)"), null);
   assert.equal(S.rgba(217, 4, 181, 0.4), "rgba(217,4,181,0.4)");
 });
+
+test("the ranges Level inputs are capped at 0–10, the watermark cell size at 0–100", () => {
+  ["in_12", "in_30", "in_48"].forEach((k) => {
+    assert.equal(inp("ranges", k).min, 0, k);
+    assert.equal(inp("ranges", k).max, 10, k);
+    assert.equal(S.clean("ranges", { [k]: 1e15 })[k], 10, k);
+    assert.equal(S.clean("ranges", { [k]: -3 })[k], 0, k);
+    assert.equal(S.clean("ranges", { [k]: 7 })[k], 7, k);
+  });
+  assert.equal(S.prefs({ ranges: { on: true, v: { in_12: 1e15 } } }).ranges.v.in_12, 10);
+  ["in_7", "in_8"].forEach((k) => {
+    assert.equal(S.clean("watermark", { [k]: 1e9 })[k], 100, k);
+    assert.equal(S.clean("watermark", { [k]: -1 })[k], 0, k);
+  });
+});

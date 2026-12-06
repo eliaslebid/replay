@@ -238,6 +238,14 @@
     { id: "in_60", name: "Flout", type: "float", defval: 40, group: "Prioritization", inline: "RANGE_SETTINGS_LINE_4" }
   ];
 
+  /* Bounds TradingView's metainfo leaves open, applied over the generated lists so a regeneration
+     keeps them: a ranges Level draws 8 lines per step, so an unbounded one can hang the page. */
+  var BOUNDS = { in_12: [0, 10], in_30: [0, 10], in_48: [0, 10] };
+  RANGES.forEach(function (x) {
+    var b = BOUNDS[x.id];
+    if (b) { x.min = b[0]; x.max = b[1]; }
+  });
+
   var BTA = "https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts";
   var BTA_NOTE = "Reimplemented from the indicator's observed behaviour; not the author's code.";
   var LIST = [

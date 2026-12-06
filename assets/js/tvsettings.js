@@ -155,9 +155,11 @@
       group = r.group;
       var row = el("div", { "class": "srow" }), xs = r.inputs.map(function (k) { return byKey[k]; });
       var base = r.group;   // an unnamed input is named after the named input before it ("Weekly Open colour")
+      var set = null;       // a named input and the unnamed ones after it stay on one line: a row wraps between sets
       xs.forEach(function (x) {
         if (x.name && x.name !== "-") base = x.name;
-        addInput(row, x, base);
+        if (!set || (x.name && x.name !== "-")) row.appendChild(set = el("span", { "class": "tvset" }));
+        addInput(set, x, base);
       });
       body.appendChild(row);
     });

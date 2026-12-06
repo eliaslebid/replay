@@ -7,6 +7,8 @@
 
    Hidden inputs are dropped, names trimmed (spaces, U+2002, U+00A0 at both ends),
    and only id, name, type, defval, options, group, inline, tooltip, min, max kept.
+   tvschema.js's BOUNDS adds the min/max the metainfo lacks (the ranges Level, 0–10)
+   after the pasted lists, so keep it when pasting a new output.
    ========================================================================== */
 "use strict";
 var fs = require("fs");
