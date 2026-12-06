@@ -3,6 +3,7 @@
 // selected drawing.
 const { test, expect } = require("@playwright/test");
 const { arm } = require("./arm");
+const { chartsReady } = require("./ready");
 
 function watchErrors(page) {
   const errors = [];
@@ -20,6 +21,7 @@ async function open(page) {
   });
   await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=200");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);
 }
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 const stored = (page) => R(page, () => window.__replay.drawings());
@@ -68,6 +70,7 @@ for (const group of GROUPS) {
     }
     await page.reload();
     await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+    await chartsReady(page);
     const after = await stored(page);
     expect(after).toEqual(before);
     // Every one is back on the chart, at the points it was stored with.
@@ -102,6 +105,7 @@ test("a flyout lists its group; picking a tool puts it on the rail and it is sti
   await expect(page.locator('.rail button[data-tool="cursor"]')).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);   // a cached reload drops the veil before the chart has painted
   await expect(page.locator('.rail .rgroup[data-group="lines"] button[data-tool]')).toHaveAttribute("data-tool", "pitchfork");
   // A click outside closes an open flyout without arming anything.
   await page.click('.rail button[data-flyout="fib"]');
@@ -122,6 +126,7 @@ test("a star in the flyout makes a favourite: a named chip that arms the tool an
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);   // a cached reload drops the veil before the chart has painted
   await page.click('#favbar button[data-fav="abcd-pattern"]');
   await expect(page.locator('.rail .rgroup[data-group="patterns"] button[data-tool]')).toHaveAttribute("data-tool", "abcd-pattern");
   await expect(page.locator('.rail .rgroup[data-group="patterns"] button[data-tool]')).toHaveAttribute("aria-pressed", "true");
@@ -168,6 +173,7 @@ test("the selected drawing's toolbar changes its colour, width and line style; e
 
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);   // a cached reload drops the veil before the chart has painted
   expect((await look(page)).stored).toEqual({ color: "#f23645", width: 3, lineStyle: "dashed" });
   expect((await look(page)).live).toMatchObject({ color: "#f23645", width: 3, lineStyle: "dashed" });
 
@@ -231,6 +237,7 @@ test("a stored drawing with a hostile look, extra data or an unknown tool is lis
   }, [pts]);
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);   // a cached reload drops the veil before the chart has painted
   await expect(page.locator("#tree li")).toHaveCount(5);
   const r = await R(page, () => {
     const c = window.__replay.chart, on = (id) => !!c.getOverlayById(id);

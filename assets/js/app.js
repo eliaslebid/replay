@@ -1258,7 +1258,12 @@
     var lastMonth = iso(bars[bars.length - 1].time).slice(0, 7);
     var nm = D.nextMonth(sym, lastMonth);
     if (!nm) return false;
-    var more = await D.loadChunk(sym, nm, D.tfOf(session.clock));
+    var more;
+    try { more = await D.loadChunk(sym, nm, D.tfOf(session.clock)); }
+    catch (err) {   // a month that would not load: said once, and the clock stops at the bars it has
+      if (my === epoch) toast("Could not load more " + sym + " bars: " + err.message);
+      return false;
+    }
     if (S.bars !== bars || my !== epoch) return false;
     var lastT = bars[bars.length - 1].time;
     more.forEach(function (b) { if (b.time > lastT) bars.push(b); });
@@ -2288,13 +2293,15 @@
 
   /* Each pane as the tests see it. `lines` counts the order lines on its chart, `drawings`
      the drawings shown on it, `ind` its indicator overlays; `crosshairTs` is the time under
-     its crosshair (null when it has none). */
+     its crosshair (null when it has none); `ready` is true once its chart has its size and
+     has painted its bars (a test must not act on a chart before that). */
   function paneInfo(p) {
     var v = p.view, last = v.display[v.display.length - 1], lines = 0;
     Object.keys(v.lines).forEach(function (id) { lines += v.lines[id].length; });
     return { k: p.k, active: p === activePane(), symbol: v.inst ? v.inst.symbol : null, tf: v.tf, cursor: v.cursor,
       displayLen: v.display.length, lastTime: last ? last.time : null, lines: lines,
-      drawings: v.shown ? v.shown.length : 0, ind: v.ind.length, crosshairTs: p.chart.crosshairTime() };
+      drawings: v.shown ? v.shown.length : 0, ind: v.ind.length, crosshairTs: p.chart.crosshairTime(),
+      ready: v.display.length > 0 && p.chart.ready() };
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
     get chart() { return activePane().chart; }, get S() { return activePane().view; },

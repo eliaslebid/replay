@@ -89,30 +89,46 @@
     return symbol + "/" + (tf === "1m" ? "m1/" : "") + month;
   }
 
-  /* `tf` is "1m" for the M1 months; anything else is M5. */
+  /* Whether the manifest lists `month` for the symbol at `tf` (true while it is not loaded). */
+  function listed(symbol, month, tf) {
+    if (!manifest) return true;
+    var inst = instrument(symbol);
+    if (!inst || inst.months.indexOf(month) === -1) return false;
+    return tf !== "1m" || (!!inst.m1 && !!inst.m1_start && month >= inst.m1_start.slice(0, 7));
+  }
+
+  var RETRY_MS = 400;
+  function wait(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
+
+  /* `tf` is "1m" for the M1 months; anything else is M5. A month the manifest does not list
+     that is not there (404) is an empty month. Any other failure is fetched once more after
+     a short wait, then rejects: a session never opens or runs on with a silent hole in its
+     bars. Only a successful decode is cached, so a later call tries again. */
   async function loadChunk(symbol, month, tf) {
     var key = monthKey(symbol, month, tf);
     if (chunks.has(key)) return chunks.get(key);
     if (inflight.has(key)) return inflight.get(key);
 
-    // Only a successful decode is cached; a failed fetch returns [] this time and
-    // is retried on the next call instead of hiding the month for the whole visit.
-    var job = fetch(BASE + key + ".json")
-      .then(function (res) {
-        if (!res.ok) return null;
+    function attempt() {
+      return fetch(BASE + key + ".json").then(function (res) {
+        if (res.status === 404 && !listed(symbol, month, tf)) return null;
+        if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json().then(function (payload) {
           vdigits[symbol] = payload.vd || 0;
           return decodeMonth(payload);
         });
-      })
-      .catch(function () {
-        return null;
-      })
+      });
+    }
+    var job = attempt()
+      .catch(function () { return wait(RETRY_MS).then(attempt); })
       .then(function (bars) {
         inflight.delete(key);
         if (!bars) return [];
         chunks.set(key, bars);
         return bars;
+      }, function (err) {
+        inflight.delete(key);
+        throw new Error("could not load " + key + " (" + (err && err.message ? err.message : err) + ")");
       });
     inflight.set(key, job);
     return job;

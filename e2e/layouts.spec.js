@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { arm } = require("./arm");
+const { chartsReady } = require("./ready");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 let errors;
 test.beforeEach(({ page }) => {
@@ -15,10 +16,17 @@ async function open(page, query) {
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
 }
 const panes = (page) => R(page, () => window.__replay.panes());
+/* Choose a layout and wait until every chart has its size and has painted: a new pane sizes
+   itself on a later frame while the others shrink, so acting at once reads a settling scale. */
+async function layout(page, n) {
+  await page.selectOption("#layoutSel", n);
+  await expect(page.locator("#panes.n" + n + " .pane")).toHaveCount(+n);
+  await chartsReady(page);
+}
 
 test("two charts on one clock: a step moves both", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
   await page.selectOption("#paneTf1", "1h");
   const before = await panes(page);
@@ -33,7 +41,7 @@ test("two charts on one clock: a step moves both", async ({ page }) => {
 
 test("an order line shows in every pane that charts its symbol", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   await R(page, () => {
     const r = window.__replay, p = r.S.bars[r.S.cursor].close;
     r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 });
@@ -51,7 +59,7 @@ test("an order line shows in every pane that charts its symbol", async ({ page }
 
 test("a drawing shows on the other pane only while drawing sync is on", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   // A horizontal line on pane 0, placed the way e2e/drawings.spec.js places one: the
   // drawing is recorded a tick after its click.
   await arm(page, "horizontalStraightLine");
@@ -68,7 +76,7 @@ test("a drawing shows on the other pane only while drawing sync is on", async ({
 
 test("clicking a pane makes it active and the top bar follows it", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   await page.selectOption("#paneTf1", "15m");
   await page.locator("#chart1").click({ position: { x: 80, y: 80 } });
   await expect(page.locator('.pane[data-k="1"]')).toHaveClass(/active/);
@@ -80,7 +88,7 @@ test("clicking a pane makes it active and the top bar follows it", async ({ page
 
 test("timeframe sync and symbol sync drive every pane", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   await page.click("#syncTf");
   expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "5m"]);
   await page.selectOption("#tf", "1h");
@@ -94,7 +102,7 @@ test("timeframe sync and symbol sync drive every pane", async ({ page }) => {
 
 test("four charts render, and the layout survives a reload", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "4");
+  await layout(page, "4");
   await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
   const list = await panes(page);
   expect(list.map((p) => p.tf)).toEqual(["5m", "15m", "1h", "4h"]);
@@ -102,15 +110,16 @@ test("four charts render, and the layout survives a reload", async ({ page }) =>
   await page.click("#next10");
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await chartsReady(page);
   await expect(page.locator("#layoutSel")).toHaveValue("4");
   expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "15m", "1h", "4h"]);
 });
 
 test("going back to one chart disposes the others", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "4");
+  await layout(page, "4");
   await page.locator("#chart2").click({ position: { x: 80, y: 80 } });
-  await page.selectOption("#layoutSel", "1");
+  await layout(page, "1");
   await expect(page.locator("#panes.n1 .pane")).toHaveCount(1);
   expect(await R(page, () => [window.__replay.panes().length, window.__replay.session.layout.active])).toEqual([1, 0]);
   await page.click("#next1");
@@ -119,7 +128,7 @@ test("going back to one chart disposes the others", async ({ page }) => {
 
 test("indicators are drawn in each pane from its own candles", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   await page.selectOption("#paneTf1", "15m");
   await page.click("#indBtn");
   await page.check("#indFvg");
@@ -139,10 +148,15 @@ test("on a narrow screen there is one chart and no layout selector", async ({ pa
 
 test("the crosshair is mirrored on the other pane while crosshair sync is on", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   const box = await page.locator("#chart").boundingBox();
-  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
-  await expect.poll(() => R(page, () => window.__replay.panes()[1].crosshairTs)).not.toBeNull();
+  // The pointer moves inside the poll: each move sends the mirror again.
+  let nudge = 0;
+  await expect.poll(async () => {
+    nudge = 1 - nudge;
+    await page.mouse.move(box.x + box.width * 0.6 + nudge, box.y + box.height * 0.5);
+    return R(page, () => window.__replay.panes()[1].crosshairTs);
+  }).not.toBeNull();
   await page.click("#syncCross");
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
   await page.mouse.move(5, 5);
@@ -176,7 +190,7 @@ async function press(page, pt) {
 
 test("the press that makes a pane active never moves an order line", async ({ page }) => {
   await open(page);
-  await page.selectOption("#layoutSel", "2");
+  await layout(page, "2");
   const levels = await pendingOrder(page), before = await book(page);
   for (const v of levels) {
     await R(page, () => window.__replay.activate(0));

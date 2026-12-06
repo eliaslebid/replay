@@ -5,17 +5,38 @@ const D = require("../assets/js/data.js");
 
 const PAYLOAD = { bars: 1, tf: 300, digits: 5, t: [1], o: [110000], h: [110010], l: [109990], c: [110005], z: "1" };
 
-test("loadChunk does not cache a failed fetch", async () => {
+test("a failed month is fetched once more, then rejects, and is never cached", async () => {
   const saved = global.fetch;
+  let calls = 0;
   try {
-    global.fetch = () => Promise.reject(new Error("offline"));
-    assert.deepEqual(await D.loadChunk("EURUSD", "2025-03"), []);
-    global.fetch = () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) });
-    assert.deepEqual(await D.loadChunk("EURUSD", "2025-03"), []);
+    global.fetch = () => { calls += 1; return Promise.reject(new Error("offline")); };
+    await assert.rejects(D.loadChunk("EURUSD", "2025-03"), /could not load EURUSD\/2025-03/);
+    assert.equal(calls, 2);
+    calls = 0;
+    global.fetch = () => { calls += 1; return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) }); };
+    await assert.rejects(D.loadChunk("EURUSD", "2025-03"), /could not load/);
+    assert.equal(calls, 2);
     global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve(PAYLOAD) });
     const bars = await D.loadChunk("EURUSD", "2025-03");
     assert.equal(bars.length, 1);
     assert.equal(bars[0].close, 1.10005);
+  } finally {
+    global.fetch = saved;
+  }
+});
+
+test("a month whose first fetch fails loads on the retry", async () => {
+  const saved = global.fetch;
+  let calls = 0;
+  try {
+    global.fetch = () => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error("connection reset"))
+        : Promise.resolve({ ok: true, json: () => Promise.resolve(PAYLOAD) });
+    };
+    const bars = await D.loadChunk("GBPUSD", "2025-03");
+    assert.equal(calls, 2);
+    assert.equal(bars.length, 1);
   } finally {
     global.fetch = saved;
   }
@@ -60,11 +81,12 @@ const MANIFEST = {
     { symbol: "XAUUSD", months: ["2025-03"] },
   ],
 };
-function routed(routes, seen) {
+function routed(routes, seen, fallback) {
   return (url) => {
     if (seen) seen.push(url.replace(/^.*data\//, ""));
     const hit = Object.keys(routes).find((k) => url.endsWith(k));
-    return Promise.resolve(hit ? { ok: true, json: () => Promise.resolve(routes[hit]) } : { ok: false, json: () => Promise.resolve({}) });
+    const body = hit ? routes[hit] : fallback;
+    return Promise.resolve(body ? { ok: true, json: () => Promise.resolve(body) } : { ok: false, status: 404, json: () => Promise.resolve({}) });
   };
 }
 
@@ -112,7 +134,7 @@ test("the clock is M1 only when every symbol has M1 from the start date", async 
 test("loadWindow takes exactly the months asked for, at the asked timeframe", async () => {
   const saved = global.fetch, seen = [];
   try {
-    global.fetch = routed({}, seen);
+    global.fetch = routed({}, seen, PAYLOAD);
     await D.loadWindow("EURUSD", "2025-06", 0, 1, "1m");   // back 0: May is not asked for
     await D.loadWindow("EURUSD", "2025-02", 2, 0);         // months the instrument lacks are skipped
     assert.deepEqual(seen, ["EURUSD/m1/2025-06.json", "EURUSD/m1/2025-07.json", "EURUSD/2025-02.json"]);

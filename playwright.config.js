@@ -7,7 +7,7 @@ module.exports = defineConfig({
   timeout: 60000,
   use: { baseURL: "http://localhost:" + port, viewport: { width: 1440, height: 900 } },
   webServer: {
-    command: "python3 -m http.server " + port,
+    command: "python3 e2e/serve.py " + port,   // http.server with a listen queue deep enough for every worker
     url: "http://localhost:" + port + "/app/",
     reuseExistingServer: true,
   },

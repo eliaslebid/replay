@@ -307,6 +307,7 @@
       if (env.onZoneFallback) env.onZoneFallback(zone);
     }
     function setData(list) {
+      stale += 1;
       raw = list.slice();
       k = keys(unit, zone);
       rekey();
@@ -317,6 +318,7 @@
       syncMarks();
       layoutComp();   // the indicators are keyed by the same unit and zone as the bars
       legend(null);
+      if (wanted) applyCrosshair();   // a mirror asked for before these bars stays on them
     }
     function update(bar) {
       var kb = keyBar(bar), last = keyed[keyed.length - 1];
@@ -351,15 +353,22 @@
     }
     /* --- crosshair: reported in real time, and set from another chart's ----------- */
     var crossFn = null, echo = 0, crossKey = null;   // the key under this chart's crosshair, or null
+    var wanted = null;   // the last setCrosshair request { ts, price }, until cleared or the pointer moves here
     chart.subscribeCrosshairMove(function (p) {
       crossKey = p && p.time !== undefined && p.point ? p.time : null;
       legend(p && p.time !== undefined ? p.time : null);
-      if (!crossFn || echo) return;
+      if (echo) return;
+      wanted = null;   // the pointer is over this chart now
+      if (!crossFn) return;
       if (!p || p.time === undefined || !p.point) { crossFn(null, null); return; }
       // The price is read only over the candle pane; over the volume pane there is none.
       crossFn(k.fromKey(p.time), p.paneIndex ? null : priceAtY(p.point.y));
     });
     function clearCrosshair() {
+      wanted = null;
+      hideCrosshair();
+    }
+    function hideCrosshair() {
       echo += 1;
       try { chart.clearCrosshairPosition(); } finally { echo -= 1; }
       crossKey = null;
@@ -368,13 +377,20 @@
     /* Put the crosshair on the candle holding real time `ts` (seconds), at `price` (the
        candle's close when null). No candle there, or one scrolled out of view: none at all.
        Setting it does not fire this chart's own crosshair event (Lightweight Charts 5.3);
-       the guard keeps it that way should a later version start to. */
+       the guard keeps it that way should a later version start to. The request is kept and
+       applied again when the chart is next resized or given bars, so one sent before the
+       chart has its size (a pane just added) is not lost. */
     function setCrosshair(ts, price) {
       if (ts == null) { clearCrosshair(); return; }
+      wanted = { ts: ts, price: price };
+      applyCrosshair();
+    }
+    function applyCrosshair() {
+      var ts = wanted.ts, price = wanted.price;
       var key = k.toKey(T.bucketStart(ts, unit)), b = null;
       for (var i = keyed.length - 1; i >= 0 && keyed[i].time >= key; i--) if (keyed[i].time === key) { b = keyed[i]; break; }
       var x = b ? chart.timeScale().timeToCoordinate(key) : null;
-      if (x == null || x < 0 || x > chart.timeScale().width()) { clearCrosshair(); return; }
+      if (x == null || x < 0 || x > chart.timeScale().width()) { hideCrosshair(); return; }
       echo += 1;
       try { chart.setCrosshairPosition(price != null && isFinite(price) ? price : b.close, key, candle); }
       finally { echo -= 1; }
@@ -392,6 +408,7 @@
           zOrder: function () { return "bottom"; },
           renderer: function () {
             return { draw: function (target) {
+              painted = stale;   // this paint shows the latest bars at the latest size
               target.useMediaCoordinateSpace(function (scope) {
                 var ts = chart.timeScale(), half = ts.options().barSpacing / 2, ctx = scope.context;
                 zones.forEach(function (z) {
@@ -407,6 +424,21 @@
       },
     };
     candle.attachPrimitive(zonePrimitive);
+
+    /* --- readiness: laid out and painted since the last bars or resize ----------------
+       The chart sizes itself on a later resize-observer callback, and the drawings' hit
+       tests and convertToPixel are only right once that size and the bars have been painted. */
+    var stale = 0, painted = -1;
+    chart.timeScale().subscribeSizeChange(function () {
+      stale += 1;
+      if (requestZones) requestZones();   // make sure a paint follows
+      if (wanted) applyCrosshair();
+    });
+    function ready() {
+      if (!keyed.length || painted !== stale) return false;
+      var paneEl = candle.getPane() ? candle.getPane().getHTMLElement() : null;
+      return !!paneEl && paneEl.getBoundingClientRect().height > 0 && chart.timeScale().width() > 0;
+    }
     /* One revealed bar: extends the band of its session, or opens a new one. */
     function shade(bar) {
       if (!bar.session) { lastZone = null; return; }
@@ -936,6 +968,8 @@
       onCrosshair: function (fn) { crossFn = fn || null; },
       setCrosshair: setCrosshair,
       clearCrosshair: clearCrosshair,
+      /* True once the chart has its size and has painted its bars since they last changed. */
+      ready: ready,
       /* The real time (seconds) of the candle under this chart's crosshair, whether the
          pointer put it there or setCrosshair did; null when there is none. */
       crosshairTime: function () { return crossKey == null ? null : k.fromKey(crossKey); },

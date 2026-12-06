@@ -140,3 +140,24 @@ test("the sub-M5 timeframes show the M5 context before the session start as it i
   });
   expect(s).toEqual({ ctx: true, even: true });
 });
+
+// A month that does not load is an error, not an empty month: one retry, then the open fails
+// with its "could not load" path instead of running on a hole in the bars.
+test("an M1 month that fails twice stops the open; one that fails once loads on the retry", async ({ page }) => {
+  let fails = 2;
+  await page.route("**/data/EURUSD/m1/2025-03.json", (route) => (fails-- > 0 ? route.abort() : route.continue()));
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto("/app/?sym=EURUSD&from=2025-03-03");
+  await expect(page.locator("#veil")).toHaveText("could not load bars", { timeout: 30000 });
+  await expect(page.locator("#toast")).toContainText("could not load EURUSD/m1/2025-03");
+  // The third request goes through: a reload opens the session on M1 with no gap.
+  fails = 1;
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  const s = await R(page, () => ({ clock: window.__replay.session.clock, first: window.__replay.S.bars[0].time }));
+  expect(s.clock).toBe("m1");
+  expect(s.first).toBe(Date.UTC(2025, 2, 3) / 1000);
+  // The aborted requests are the only errors on the page.
+  expect(errors.every((e) => /Failed to load resource/.test(e))).toBe(true);
+  errors.length = 0;
+});
