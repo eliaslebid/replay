@@ -23,8 +23,8 @@
   --sans:  "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --mono:  "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --bar-h: 52px;
-  --rail-w: 46px;
+  --bar-h: 44px;
+  --rail-w: 52px;
   --panel-w: 336px;
 }
 
@@ -50,27 +50,49 @@ body {
 }
 .skip:focus { left: 0; }
 
-/* --- top bar -------------------------------------------------------------- */
-.appbar {
-  height: var(--bar-h); display: flex; align-items: center; gap: 14px;
-  padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--ink-2);
+/* --- the chart toolbar: symbol, timeframes, chart settings ---------------------- */
+.topbar {
+  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: var(--bar-h); padding: 4px 10px;
+  border-bottom: 1px solid var(--line); background: var(--ink-2); min-width: 0;
 }
-.appbar .brand {
-  display: flex; align-items: baseline; gap: 8px; text-decoration: none;
+.brand {
+  display: flex; align-items: baseline; gap: 7px; text-decoration: none;
   color: var(--text); font-family: var(--serif); font-size: 1.1rem; white-space: nowrap;
 }
-.appbar .brand:hover { color: var(--amber); }
-.appbar .brand span {
-  font-family: var(--mono); font-size: .58rem; letter-spacing: .14em; text-transform: uppercase;
+.brand:hover { color: var(--amber); }
+.brand span {
+  font-family: var(--mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
   color: var(--amber); border: 1px solid var(--amber); border-radius: 3px; padding: 1px 4px;
 }
-.bar-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
-.bar-group.right { margin-left: auto; }
-.bar-group > * { flex-shrink: 1; min-width: 0; }
-.appbar label {
-  font-family: var(--mono); font-size: .63rem; letter-spacing: .12em;
-  text-transform: uppercase; color: var(--text-3);
+.tsep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+.grow { flex: 1 1 0; min-width: 0; }
+/* Controls on the bars are flat until hovered or on. */
+.topbar select, .topbar button, .rangebar select, .rangebar button:not(.btn-amber) {
+  background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--text-2); white-space: nowrap;
 }
+.topbar select:hover, .topbar button:hover:not(:disabled), .rangebar select:hover, .rangebar button:hover:not(:disabled):not(.btn-amber) {
+  background: var(--ink-3); border-color: transparent; color: var(--text);
+}
+.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
+.rangebar button[aria-pressed="true"] { background: var(--ink-3); color: var(--amber); }
+.topbar #symbol { font-weight: 600; font-size: .9rem; color: var(--text); }
+.tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.tfbar button { padding: 5px 5px; font-size: .77rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tfbar button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+/* The full list of timeframes sits behind the arrow after the buttons. */
+.topbar #tf { width: 26px; padding: 5px 0; text-indent: -200px; flex: 0 0 auto; }
+.chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.topbar .chartbar select, .topbar .chartbar button { padding: 5px 6px; }
+.topbar .tsep { margin: 0 4px; }
+.topbar > button { padding: 5px 6px; }
+.topbar #undoBtn, .topbar #redoBtn { font-size: 1rem; padding: 3px 5px; }
+.synclabel { display: none; }
+.sesslink {
+  font-family: var(--mono); font-size: .72rem; color: var(--text-2); text-decoration: none; white-space: nowrap;
+  max-width: 16ch; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto;
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; background: var(--ink-3); margin-left: 3px;
+}
+.sesslink:hover { color: var(--amber); border-color: var(--amber); }
 
 select, input, button {
   font-family: var(--sans); font-size: .82rem; color: var(--text);
@@ -102,35 +124,57 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .tag.ny { color: #74a9e8; border-color: rgba(116,169,232,.45); }
 
 /* --- layout --------------------------------------------------------------- */
+/* Chart column and side panel. The chart column is, top to bottom: toolbar, rail and
+   charts, range bar, positions, replay bar. */
 .appmain {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w);
   /* The row must be allowed to shrink below its content, or the rail's height pushes
-     the quick bar and the bottom of the side panel under the window. */
+     the replay bar and the bottom of the side panel under the window. */
   grid-template-rows: minmax(0, 1fr);
-  height: calc(100vh - var(--bar-h)); height: calc(100dvh - var(--bar-h));
+  height: 100vh; height: 100dvh;
 }
-.chartwrap { position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0; }
-#panes { position: absolute; inset: 0 0 0 var(--rail-w); }
+.chartwrap {
+  position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0;
+  display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas: "top top" "rail chart" "range range" "pos pos" "play play";
+}
+#panes { grid-area: chart; position: relative; min-width: 0; min-height: 0; }
 /* One pane per chart; a chart fills its pane. */
 #panes { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .pane { position: relative; min-width: 0; min-height: 0; }
 .pane > div:first-child { position: absolute; inset: 0; }
 
 .rail {
-  position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 5;
-  display: flex; flex-direction: column; gap: 2px; padding: 7px 5px;
+  grid-area: rail; position: relative; z-index: 5; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0;
   border-right: 1px solid var(--line); background: var(--ink-2);
 }
 .rail button {
-  width: 36px; height: 32px; padding: 0; font-size: 14px; line-height: 1;
-  background: transparent; border: 1px solid transparent; color: var(--text-3);
+  width: 40px; height: 36px; padding: 0; font-size: 17px; line-height: 1;
+  background: transparent; border: 1px solid transparent; color: var(--text-2);
 }
-.rail button:hover { color: var(--text); border-color: var(--line); }
+.rail button:hover { color: var(--text); background: var(--ink-3); border-color: transparent; }
 .rail button[aria-pressed="true"] { background: var(--ink-3); border-color: var(--amber); color: var(--amber); }
-.rail hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+.rail hr { width: 30px; border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+
+/* --- range bar: visible range, session date, clock, price scale ------------------ */
+.rangebar {
+  grid-area: range; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 36px; padding: 3px 10px; min-width: 0;
+  border-top: 1px solid var(--line); background: var(--ink-2); font-size: .78rem; color: var(--text-2);
+}
+.rangebar label { font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-right: 3px; }
+.rangebar .ranges, .rangebar .scalebtns { display: flex; gap: 1px; flex: 0 0 auto; }
+.rangebar button, .rangebar select, .rangebar input { padding: 4px 7px; font-size: .76rem; }
+.rangebar input[type="date"] { background: var(--ink-3); }
+.rangebar .btn-amber { padding: 4px 11px; }
+.rangebar .clock { margin: 0 6px 0 0; flex: 0 0 auto; }
+.rangebar input[type="date"] { font-size: .72rem; padding: 4px 6px; }
+.rangebar .ranges button { padding: 4px 6px; }
+.rangebar #tz { padding: 4px 2px; }
 
 /* --- side panel ----------------------------------------------------------- */
 .panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
+.panelhead { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; min-height: 28px; }
 .box {
   background: var(--ink); border: 1px solid var(--line);
   border-radius: 9px; padding: 13px; margin-bottom: 12px;
@@ -202,39 +246,59 @@ tbody tr:hover { background: var(--ink-3); }
 .veil[hidden] { display: none; }
 
 /* --- responsive ----------------------------------------------------------- */
+@media (max-width: 1500px) {
+  /* Sixteen timeframes (a session on the M1 clock) are three too many for this width. */
+  .tfbar:has(button[data-tf="1m"]) button[data-tf="2m"], .tfbar:has(button[data-tf="1m"]) button[data-tf="3m"],
+  .tfbar:has(button[data-tf="1m"]) button[data-tf="45m"] { display: none; }
+  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
+}
+@media (max-width: 1700px) {
+  /* With more than one chart the sync switches join the toolbar. */
+  .chartwrap.multi .tfbar button[data-tf="2m"], .chartwrap.multi .tfbar button[data-tf="3m"], .chartwrap.multi .tfbar button[data-tf="10m"],
+  .chartwrap.multi .tfbar button[data-tf="45m"], .chartwrap.multi .tfbar button[data-tf="2h"], .chartwrap.multi .tfbar button[data-tf="3h"],
+  .chartwrap.multi .tfbar button[data-tf="12h"] { display: none; }
+  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
+}
+@media (max-width: 1400px) {
+  /* A narrower chart column keeps the bars on one row: the less used timeframes and ranges
+     step back into the list (the timeframe in use always keeps its button). */
+  .tfbar button[data-tf="2m"], .tfbar button[data-tf="3m"], .tfbar button[data-tf="10m"], .tfbar button[data-tf="45m"],
+  .tfbar button[data-tf="2h"], .tfbar button[data-tf="3h"], .tfbar button[data-tf="12h"] { display: none; }
+  .ranges button[data-range="91"], .ranges button[data-range="182"] { display: none; }
+  .rangebar .clkbadge { display: none; }
+  .quickbar { gap: 8px; }
+  .quickbar .pgroup { gap: 4px; }
+  .quickbar select, .quickbar button { padding: 5px 6px; }
+}
 @media (max-width: 900px) {
   body { overflow: auto; }
   .appmain { grid-template-columns: 1fr; height: auto; }
-  .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); height: 58vh; min-height: 340px; }
+  .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto; }
   .panel { max-height: none; overflow: visible; }
-  .appbar { height: auto; flex-wrap: wrap; gap: 8px 12px; padding: 9px 12px; }
-  .bar-group.right { margin-left: 0; width: 100%; }
-  .clock { width: 100%; }
+  /* No room for a row of timeframes: the list takes its place. */
+  .tfbar { display: none; }
+  .topbar #tf { width: auto; padding: 5px 8px; text-indent: 0; }
+  .rangebar .clock { flex-basis: 100%; order: 9; }
 }
 @media (max-width: 560px) {
   /* Date pickers and selects have wide intrinsic minimums; let them shrink
-     rather than pushing the whole bar past the viewport. */
-  .appbar input[type="date"] { width: 100%; max-width: 150px; }
-  .appbar select { max-width: 108px; }
-  .bar-group { width: 100%; }
-  .bar-group.right > button { flex: 1 1 auto; }
-  .rail { flex-direction: row; width: auto; right: 0; bottom: auto; height: 42px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
-  .rail hr { width: 1px; height: 100%; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
-  #panes { inset: 42px 0 0 0; }
+     rather than pushing a bar past the viewport. */
+  .rangebar input[type="date"] { max-width: 150px; }
+  .topbar select { max-width: 108px; }
+  /* The rail lies along the top of the chart and scrolls sideways. */
+  .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto;
+    grid-template-areas: "top" "rail" "chart" "range" "pos" "play"; }
+  .rail { flex-direction: row; height: 44px; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  .rail button { flex: 0 0 auto; }
+  .rail hr { width: 1px; height: 24px; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
   .fields { grid-template-columns: 1fr; }
   .statgrid { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* --- positions panel and account bar (multi-order book) ------------------- */
-.chartwrap { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; }
-/* The chart and the rail are ordinary items of grid row 1, so the positions panel
-   and the quick bar sit below the chart (its volume pane and time axis included)
-   instead of over it. The veil still covers the whole workspace. */
-.chartwrap > #panes, .chartwrap > .rail, .chartwrap > .veil { grid-row: 1; grid-column: 1; }
-.chartwrap > #panes { position: relative; inset: auto; margin-left: var(--rail-w); min-width: 0; min-height: 0; }
-.chartwrap > .rail { position: relative; top: auto; bottom: auto; justify-self: start; align-self: stretch; min-height: 0; }
-.chartwrap > .veil { grid-row: 1 / -1; }
-.positions { grid-row: 2; grid-column: 1; position: relative; z-index: 6; background: var(--ink-2);
+/* The veil covers the whole chart column; the favourites strip floats over the chart. */
+.chartwrap > .veil { grid-row: 1 / -1; grid-column: 1 / -1; }
+.positions { grid-area: pos; position: relative; z-index: 6; background: var(--ink-2);
   border-top: 1px solid var(--line, #232a37); max-height: 34vh; overflow: auto; font-size: .78rem; }
 .ptabs { display: flex; gap: 4px; padding: 4px 8px; position: sticky; top: 0; background: inherit; }
 .ptabs button[aria-selected="true"] { background: #232a37; }
@@ -248,19 +312,11 @@ tbody tr:hover { background: var(--ink-3); }
 .acct .bal { color: var(--text); }
 .acct .eq { color: var(--text-2); }
 .acct button { padding: 1px 6px; }
-@media (max-width: 900px) {
-  .chartwrap { height: auto; grid-template-rows: 58vh auto auto; }
-}
 @media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } }
 .acct { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 901px) {
-  /* The bar wraps instead of squeezing: the clock (and on narrower desktops a
-     control group) moves to a second line, and the workspace takes what is left. */
   body { display: flex; flex-direction: column; }
-  .appbar { flex: 0 0 auto; height: auto; min-height: var(--bar-h); flex-wrap: wrap; row-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
-  .appmain { flex: 1 1 0; min-height: 0; height: auto; }
-  .appbar .bar-group { flex-shrink: 0; flex-wrap: nowrap; }
-  .appbar .clock { flex: 0 0 auto; min-width: max-content; margin: 0 0 0 auto; }
+  .appmain { flex: 1 1 0; min-height: 0; }
 }
 
 /* --- order ticket and quick bar --------------------------------------------- */
@@ -289,10 +345,17 @@ tbody tr:hover { background: var(--ink-3); }
 .error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--down); }
 .btn-sell { background: #331c24; border-color: #6a3340; color: var(--down); }
 .btn-sell:hover:not(:disabled) { border-color: var(--down); }
-.quickbar { grid-row: 3; grid-column: 1; position: relative; z-index: 6; display: flex; align-items: center; gap: 8px;
-  padding: 5px 10px; background: var(--ink-2); border-top: 1px solid var(--line); font-size: .76rem; color: var(--text-2); }
-.quickbar .chk { margin: 0 0 0 6px; }
+/* --- replay bar: quick orders, the replay controls, the balance ----------------- */
+.quickbar { grid-area: play; position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
+  min-height: var(--bar-h); padding: 5px 10px; background: var(--ink-2); border-top: 1px solid var(--line); font-size: .76rem; color: var(--text-2); }
+.quickbar .pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.quickbar .pgroup.replay { flex: 0 1 auto; }
+.quickbar .chk { margin: 0 0 0 6px; white-space: nowrap; }
 .quickbar input[inputmode] { width: 3.4rem; }
+.quickbar select, .quickbar button { padding: 5px 8px; }
+.quickbar #stepSel { width: 6.6rem; }
+.quickbar #jumpSel { width: 5.6rem; }
+.quickbar .acct { margin-left: 0; }
 
 /* --- ordering from the chart ---------------------------------------------- */
 .ctxmenu, .posplace { position: absolute; z-index: 20; }
@@ -312,7 +375,6 @@ tbody tr:hover { background: var(--ink-3); }
 .indmenu input[type="number"] { width: 3.6rem; padding: 1px 4px; font-size: .72rem; }
 .indmenu label:has(input:disabled) { color: var(--text-3); }
 .indmenu .hint { margin: 8px 0 0; font-size: .64rem; }
-.chartbar button[aria-expanded="true"] { border-color: var(--amber); color: var(--amber); }
 #riskQuick { grid-column: 1 / -1; }
 #riskQuick button { font-size: .68rem; padding: 2px 4px; }
 
@@ -331,31 +393,14 @@ tbody tr:hover { background: var(--ink-3); }
 .tree button { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
 .tree button:hover { border-color: var(--line); color: var(--text); }
 
-.rail { overflow-y: auto; }
 .rail button.fav { box-shadow: inset 2px 0 0 var(--amber); }
 .rail button[data-mode="weak_magnet"] { color: var(--amber); }
 .rail button[data-mode="strong_magnet"] { color: var(--amber-lift); background: var(--ink-3); }
-.favbar { grid-row: 1; grid-column: 1; align-self: start; justify-self: start; margin: 6px 0 0 calc(var(--rail-w) + 6px);
+.favbar { grid-area: chart; align-self: start; justify-self: start; margin: 6px 0 0 8px;
   position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; }
 .favbar[hidden] { display: none; }
 .favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--text-2); }
 .favbar button:hover { border-color: var(--line); color: var(--text); }
-
-.chartbar { grid-row: 1; grid-column: 1; align-self: start; justify-self: end; position: relative; z-index: 6;
-  display: flex; align-items: center; gap: 4px; margin: 6px 70px 0 0; padding: 2px 4px;
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; font-size: .74rem; }
-.chartbar select, .chartbar button { font-size: .72rem; padding: 2px 6px; }
-@media (max-width: 560px) {
-  /* The rail is a 42px strip along the top here: keep it scrollable, and drop the
-     chart settings and favourites below it, clear of the price axis. */
-  .rail { padding: 4px 5px; }
-  .rail button { flex: 0 0 auto; }
-  .chartbar { justify-self: start; margin: 48px 74px 0 4px; max-width: calc(100% - 78px); overflow-x: auto; }
-  .chartbar > * { flex: 0 0 auto; }
-  .favbar { margin: 84px 0 0 4px; }
-  .chartwrap > #panes { margin: 42px 0 0 0; }
-  .chartwrap > .rail { justify-self: stretch; align-self: start; }
-}
 
 /* --- light theme ------------------------------------------------------------- */
 :root[data-theme="light"] {
@@ -365,7 +410,6 @@ tbody tr:hover { background: var(--ink-3); }
 }
 :root[data-theme="light"] .veil { background: rgba(247, 247, 244, .86); }
 :root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
-.chartbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
 /* --- shortcuts sheet --------------------------------------------------------- */
 .keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
   box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
@@ -377,14 +421,6 @@ tbody tr:hover { background: var(--ink-3); }
 .keys h2 { font-family: var(--mono); font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 10px; }
 .keys td { padding: 3px 10px 3px 0; font-size: .8rem; vertical-align: top; }
 .keys kbd { font-family: var(--mono); font-size: .72rem; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
-
-/* --- session link in the app bar --------------------------------------------- */
-.appbar .sesslink {
-  font-family: var(--mono); font-size: .72rem; color: var(--text-2); text-decoration: none; white-space: nowrap;
-  max-width: 16ch; overflow: hidden; text-overflow: ellipsis;
-  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; background: var(--ink-3);
-}
-.appbar .sesslink:hover { color: var(--amber); border-color: var(--amber); }
 
 /* --- full-page layouts (sessions, analytics): they scroll like a document ----- */
 body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
@@ -496,10 +532,12 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* --- chart legend: the bar under the crosshair ------------------------------ */
 .chartlegend {
   position: absolute; left: 10px; top: 6px; z-index: 3; pointer-events: none; white-space: pre;
+  max-width: calc(100% - 84px); overflow: hidden; text-overflow: ellipsis;
   font: 11px/1.5 var(--mono); color: var(--text-2);
 }
-.chartlegend.up { color: var(--up); }
-.chartlegend.down { color: var(--down); }
+.chartlegend .ltitle { color: var(--text); font: 600 12.5px/1.5 var(--sans); margin-right: 10px; }
+.chartlegend .lbar.up { color: var(--up); }
+.chartlegend .lbar.down { color: var(--down); }
 #chart.hasfav .chartlegend { top: 40px; }
 
 /* --- layouts: 1, 2 or 4 charts on one clock --------------------------------- */
@@ -516,20 +554,11 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* The active chart is outlined above its canvases, which never take the outline's clicks. */
 #panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
   pointer-events: none; z-index: 4; }
-#panes:not(.n1) #chart.hasfav .chartlegend { top: 6px; }
-.syncbox { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; border-left: 1px solid var(--line); }
+.syncbox { display: inline-flex; align-items: center; gap: 1px; padding-left: 6px; margin-left: 3px; border-left: 1px solid var(--line); }
 .syncbox[hidden] { display: none; }
 .synclabel { font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); padding: 0 3px; }
-/* With more than one chart the chart settings are a strip above the panes, out of their way. */
-.chartwrap.multi { grid-template-rows: auto minmax(0, 1fr) auto auto; }
-.chartwrap.multi > .chartbar { grid-row: 1; justify-self: stretch; justify-content: flex-end; margin: 0 0 0 var(--rail-w);
-  border-radius: 0; border-width: 0 0 1px 0; padding: 3px 8px; }
-.chartwrap.multi > .favbar { grid-row: 1; align-self: center; margin: 0 0 0 calc(var(--rail-w) + 4px); padding: 0; border: 0; z-index: 7; }
-.chartwrap.multi > .favbar button { height: 24px; }
-.chartwrap.multi > #panes { grid-row: 2; }
-.chartwrap.multi > .rail { grid-row: 1 / 3; }
-.chartwrap.multi > .positions { grid-row: 3; }
-.chartwrap.multi > .quickbar { grid-row: 4; }
+/* With more than one chart each pane has a head: the favourites strip sits under the first one. */
+.chartwrap.multi > .favbar { margin-top: 34px; }
 @media (max-width: 900px) {
   /* One chart on a small screen; the stored layout waits for a wider window. */
   #layoutSel, .syncbox { display: none; }
@@ -539,8 +568,9 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .rgroups { display: contents; }
 .rgroup { position: relative; flex: 0 0 auto; }
 .rail button svg { display: block; margin: auto; }
+.rail button svg { width: 24px; height: 24px; }
 .rail .rgroup .rmore {
-  position: absolute; right: -5px; top: 0; width: 10px; height: 32px; padding: 0; font-size: 8px;
+  position: absolute; right: -6px; top: 0; width: 11px; height: 36px; padding: 0; font-size: 8px;
   border: 0; background: transparent; color: var(--text-3);
 }
 .rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--amber); border: 0; }

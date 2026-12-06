@@ -15,66 +15,24 @@
 
 <h1 class="visually-hidden">SMC Replay — replay workspace</h1>
 
-<header class="appbar">
-  <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
-  <a id="sessLink" class="sesslink" href="sessions/" title="Sessions">Default</a>
-  <a class="sesslink" href="analytics/" title="Journal statistics">Stats</a>
-
-  <div class="bar-group">
-    <label for="symbol">Symbol</label>
-    <select id="symbol" aria-label="Instrument"></select>
-
-    <label for="tf">TF</label>
-    <select id="tf" aria-label="Chart timeframe"></select>
-
-    <label for="start">From</label>
-    <input type="date" id="start" aria-label="Session start date" />
-
-    <button id="load" class="btn-amber">Load</button>
-    <button id="random" class="btn-ghost" title="Jump to a random date (R)">Random</button>
-  </div>
-
-  <div class="bar-group right">
-    <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
-    <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
-    <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
-    <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
-    <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
-    <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
-    <label for="speed" class="visually-hidden">Playback speed</label>
-    <select id="speed" aria-label="Playback speed">
-      <option value="700">0.5×</option>
-      <option value="350" selected>1×</option>
-      <option value="150">2×</option>
-      <option value="60">5×</option>
-    </select>
-  </div>
-
-  <div class="acct" id="acct" aria-live="polite">
-    <span class="bal">—</span><span class="eq"></span>
-    <button id="hideBal" class="btn-ghost" title="Hide balances" aria-label="Hide balances">◐</button>
-  </div>
-
-  <p class="clock" id="clock" role="status" aria-live="polite">Loading instruments…</p>
-  <span class="tag clkbadge" id="clockBadge"></span>
-</header>
-
 <main class="appmain">
   <div class="chartwrap">
-    <div class="rail" role="toolbar" aria-label="Drawing tools">
-      <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor">✛</button>
-      <hr />
-      <div id="railGroups" class="rgroups"></div>
-      <hr />
-      <button id="magnet" aria-pressed="false" title="Magnet: off (click to cycle)" aria-label="Magnet">🧲</button>
-      <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing">∞</button>
-      <hr />
-      <button id="clearDrawings" title="Remove all drawings" aria-label="Remove all drawings">🗑</button>
-    </div>
-    <div id="panes" class="n1"><div class="pane active" data-k="0"><div id="chart" tabindex="-1"></div></div></div>
-    <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
-    <div class="flyout" id="flyout" hidden role="menu" aria-label="Drawing tools"></div>
-    <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
+    <header class="topbar" aria-label="Chart toolbar">
+      <label for="symbol" class="visually-hidden">Symbol</label>
+      <select id="symbol" aria-label="Instrument"></select>
+      <i class="tsep" aria-hidden="true"></i>
+      <div id="tfbar" class="tfbar" role="group" aria-label="Chart timeframe"></div>
+      <label for="tf" class="visually-hidden">TF</label>
+      <select id="tf" aria-label="Chart timeframe" title="Every timeframe"></select>
+      <i class="tsep" aria-hidden="true"></i>
+      <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
+      <label for="ctype" class="visually-hidden">Chart type</label>
+      <select id="ctype" aria-label="Chart type">
+        <option value="candles">Candles</option><option value="hollow">Hollow</option><option value="bars">Bars</option>
+        <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
+      </select>
+      <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
+      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
       <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
         <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
       </select>
@@ -85,22 +43,27 @@
         <button id="syncCross" aria-pressed="true" title="Sync crosshair: show the crosshair at the same time on every chart">Cross</button>
         <button id="syncDraw" aria-pressed="true" title="Sync drawings: show a symbol's drawings on every chart of that symbol">Draw</button>
       </span>
-      <label for="ctype" class="visually-hidden">Chart type</label>
-      <select id="ctype" aria-label="Chart type">
-        <option value="candles">Candles</option><option value="hollow">Hollow</option><option value="bars">Bars</option>
-        <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
-      </select>
-      <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
-      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
-      <select id="scale" aria-label="Price scale"><option value="normal">Linear</option><option value="log">Log</option><option value="percentage">%</option></select>
-      <select id="tz" aria-label="Display timezone">
-        <option value="UTC">UTC</option><option value="America/New_York">New York</option><option value="Europe/London">London</option>
-        <option value="Europe/Prague">Prague</option><option value="local">Local</option>
-      </select>
-      <button id="snap" title="Download a PNG of the chart">⤓ PNG</button>
+      </div>
+      <span class="grow"></span>
+      <button id="undoBtn" title="Undo the last drawing change (⌘Z)" aria-label="Undo">↶</button>
+      <button id="redoBtn" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
+      <button id="snap" title="Download a PNG of the chart" aria-label="Download a PNG of the chart">⤓</button>
       <button id="themeBtn" aria-pressed="false" title="Light theme">☼</button>
       <button id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+    </header>
+    <div class="rail" role="toolbar" aria-label="Drawing tools">
+      <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v8M14 16v8M4 14h8M16 14h8"/></svg></button>
+      <hr />
+      <div id="railGroups" class="rgroups"></div>
+      <hr />
+      <button id="magnet" aria-pressed="false" title="Magnet: off (click to cycle)" aria-label="Magnet"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v9a6 6 0 0012 0V5h-4.5v9a1.5 1.5 0 01-3 0V5z"/><path d="M8 9.5h4.5M15.5 9.5H20"/></svg></button>
+      <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22l1.2-5L17 6.2l3.8 3.8L10 20.8z"/><rect x="15.5" y="18" width="8" height="6" rx="1.2" fill="var(--ink-2)"/><path d="M17.3 18v-1.6a2.2 2.2 0 014.4 0V18"/></svg></button>
+      <hr />
+      <button id="clearDrawings" title="Remove all drawings" aria-label="Remove all drawings"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9h16M11 9V6h6v3M8 9l1 14h10l1-14M12 13v6M16 13v6"/></svg></button>
     </div>
+    <div id="panes" class="n1"><div class="pane active" data-k="0"><div id="chart" tabindex="-1"></div></div></div>
+    <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
+    <div class="flyout" id="flyout" hidden role="menu" aria-label="Drawing tools"></div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
     <div id="indMenu" class="indmenu" hidden role="dialog" aria-label="Indicators">
@@ -119,6 +82,27 @@
       <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
+    <div class="rangebar" id="rangebar" role="toolbar" aria-label="Visible range, session date and price scale">
+      <div id="ranges" class="ranges" role="group" aria-label="Visible range">
+        <button data-range="1" title="Show the last day">1D</button><button data-range="5" title="Show the last 5 days">5D</button><button data-range="30" title="Show the last month">1M</button><button data-range="91" title="Show the last 3 months">3M</button><button data-range="182" title="Show the last 6 months">6M</button><button data-range="365" title="Show the last year">1Y</button><button data-range="0" title="Show every bar">All</button>
+      </div>
+      <i class="tsep" aria-hidden="true"></i>
+      <label for="start" class="visually-hidden">From</label>
+      <input type="date" id="start" aria-label="Session start date" title="Session start date" />
+      <button id="load" class="btn-amber">Load</button>
+      <button id="random" class="btn-ghost" title="Jump to a random date (R)">Random</button>
+      <span class="grow"></span>
+      <p class="clock" id="clock" role="status" aria-live="polite">Loading instruments…</p>
+      <span class="tag clkbadge" id="clockBadge"></span>
+      <select id="tz" aria-label="Display timezone">
+        <option value="UTC">UTC</option><option value="America/New_York">New York</option><option value="Europe/London">London</option>
+        <option value="Europe/Prague">Prague</option><option value="local">Local</option>
+      </select>
+      <i class="tsep" aria-hidden="true"></i>
+      <div id="scaleBtns" class="scalebtns" role="group" aria-label="Price scale">
+        <button data-scale="percentage" aria-pressed="false" title="Percent scale">%</button><button data-scale="log" aria-pressed="false" title="Logarithmic scale">log</button><button id="autoBtn" title="Fit the price scale to the bars on screen">auto</button>
+      </div>
+    </div>
     <section id="positions" class="positions" aria-label="Positions and orders">
       <nav class="ptabs" role="tablist">
         <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
@@ -127,14 +111,41 @@
       </nav>
       <div class="ptable" id="ptable"></div>
     </section>
-    <div class="quickbar" id="quickbar">
-      <button id="qBuy" class="btn-go" disabled>Buy</button><button id="qSell" class="btn-sell" disabled>Sell</button>
-      <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" size="4" /> lots
-      <label class="chk"><input type="checkbox" id="qBrackets" checked /> default stop/2R</label>
-    </div>
+    <footer class="quickbar" id="quickbar">
+      <div class="pgroup">
+        <button id="qBuy" class="btn-go" disabled>Buy</button><button id="qSell" class="btn-sell" disabled>Sell</button>
+        <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" size="4" /> lots
+        <label class="chk"><input type="checkbox" id="qBrackets" checked /> default stop/2R</label>
+      </div>
+      <div class="pgroup replay" role="group" aria-label="Replay">
+        <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
+        <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
+        <label for="speed" class="visually-hidden">Playback speed</label>
+        <select id="speed" aria-label="Playback speed">
+          <option value="700">0.5×</option>
+          <option value="350" selected>1×</option>
+          <option value="150">2×</option>
+          <option value="60">5×</option>
+        </select>
+        <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
+        <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
+        <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
+        <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
+      </div>
+      <div class="acct" id="acct" aria-live="polite">
+        <span class="bal">—</span><span class="eq"></span>
+        <button id="hideBal" class="btn-ghost" title="Hide balances" aria-label="Hide balances">◐</button>
+      </div>
+    </footer>
   </div>
 
   <aside class="panel" aria-label="Trading panel">
+    <div class="panelhead">
+      <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
+      <span class="grow"></span>
+      <a id="sessLink" class="sesslink" href="sessions/" title="Sessions">Default</a>
+      <a class="sesslink" href="analytics/" title="Journal statistics">Stats</a>
+    </div>
     <p class="banner bad" id="staleBanner" role="alert" hidden>This session was changed or deleted in another tab. Reload to continue.</p>
     <p class="banner" id="propBanner" role="status" hidden></p>
     <section class="box" id="propBox" hidden>
@@ -150,7 +161,7 @@
     <section class="box" id="watchBox">
       <h2>Watchlist</h2>
       <ul class="watch" id="watch" aria-label="Symbols in this session"></ul>
-      <p class="hint"><kbd>Space</kbd> / <kbd>⇧</kbd><kbd>Space</kbd> switch symbol. Pick another symbol in the header to add it.</p>
+      <p class="hint"><kbd>Space</kbd> / <kbd>⇧</kbd><kbd>Space</kbd> switch symbol. Pick another symbol in the toolbar to add it.</p>
     </section>
 
     <section class="box">

@@ -897,6 +897,7 @@
       syncCostSel();
     }
     $("tf").value = S.tf;
+    paintTf();
     session.tf = S.tf;
     render();
     tick();
@@ -979,6 +980,7 @@
     session.layout.active = k;
     restoreInputs();
     $("tf").value = S.tf;
+    paintTf();
     syncCostSel();
     applyVol();
     syncIndMenu();
@@ -1669,6 +1671,7 @@
     tfSel.innerHTML = tfOptions(D.timeframes("m1"));
     activePane().setTimeframe(tfId);
     tfSel.value = tfId;
+    paintTf();
     // The other panes' timeframes; their symbols are charted once the session has loaded.
     panes.forEach(function (p) {
       if (p !== activePane()) p.setTimeframe((session.layout.panes[slotOf(p)] || {}).tf || "5m");
@@ -1711,6 +1714,28 @@
     ticket.drawChecklist();
   }
 
+  /* The row of timeframe buttons mirrors the list behind it: same timeframes, same choice. */
+  var TF_SHORT = { "1d": "D", "1w": "W", "1M": "M" };
+  var tfSig = null;
+  function paintTf() {
+    var sel = $("tf"), bar = $("tfbar"), ids = [], k;
+    for (k = 0; k < sel.options.length; k++) ids.push(sel.options[k].value);
+    if (ids.join("|") !== tfSig) {
+      tfSig = ids.join("|");
+      bar.innerHTML = ids.map(function (id, n) {
+        return '<button data-tf="' + esc(id) + '" title="' + esc(sel.options[n].textContent) + '" aria-pressed="false">' + esc(TF_SHORT[id] || id) + "</button>";
+      }).join("");
+    }
+    for (k = 0; k < bar.children.length; k++) {
+      bar.children[k].setAttribute("aria-pressed", String(bar.children[k].dataset.tf === sel.value));
+    }
+  }
+  $("tfbar").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-tf]"), sel = $("tf");
+    if (!b || loading() || sel.value === b.dataset.tf) return;
+    sel.value = b.dataset.tf;
+    sel.onchange.call(sel);
+  });
   function tfOptions(list) {
     return list.map(function (t) { return '<option value="' + t.id + '">' + t.label + "</option>"; }).join("");
   }
@@ -1729,6 +1754,7 @@
     activePane().setTimeframe(S.tf);
     $("tf").innerHTML = tfOptions(list);
     $("tf").value = S.tf;
+    paintTf();
     fillHeads();
     var steps = STEPS[clock];
     $("stepSel").innerHTML = steps.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + "</option>"; }).join("");
@@ -1878,10 +1904,25 @@
   function scaleName() { return ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal"; }
   function applyScale() {
     var s = scaleName();
-    $("scale").value = s;
+    $("scaleBtns").querySelectorAll("button[data-scale]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.scale === s));
+    });
     panes.forEach(function (p) { p.applyScale(s); });
   }
-  $("scale").onchange = function () { session.prefs.scale = this.value; save(); applyScale(); };
+  /* % and log are toggles: pressing the one that is on goes back to the linear scale. */
+  $("scaleBtns").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-scale]");
+    if (!b) return;
+    session.prefs.scale = scaleName() === b.dataset.scale ? "normal" : b.dataset.scale;
+    save();
+    applyScale();
+  });
+  $("autoBtn").onclick = function () { panes.forEach(function (p) { p.chart.autoScale(); }); };
+  /* 1D … All: how much of the charted series is on screen, on the active chart. */
+  $("ranges").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-range]");
+    if (b && S.inst) chart.showRange(+b.dataset.range);
+  });
 
   var TZS = ["UTC", "America/New_York", "Europe/London", "Europe/Prague", "local"];
   function tzName() {
@@ -1952,7 +1993,7 @@
 
   $("symbol").onchange = function () { chartSymbol(this.value); };
 
-  $("tf").onchange = function () { paneTimeframe(activePane(), this.value); };
+  $("tf").onchange = function () { paneTimeframe(activePane(), this.value); paintTf(); };
 
   $("speed").onchange = function () {
     if (autoTimer) { stopAuto(); toggleAuto(); }
@@ -2100,6 +2141,8 @@
   function loading() { return !$("veil").hidden; }
   function undo() { if (loading()) return; var c = stack.undo(); if (c) applyCmd(c); }
   function redo() { if (loading()) return; var c = stack.redo(); if (c) applyCmd(c); }
+  $("undoBtn").onclick = undo;
+  $("redoBtn").onclick = redo;
 
   /* A drawing the user just finished on the chart. */
   function onDrawn(ov) {

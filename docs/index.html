@@ -70,7 +70,7 @@
         <p>Open <a href="../app/">the replay workspace</a>. It loads an instrument and a date
         immediately — there is nothing to configure first.</p>
         <ol>
-          <li>Pick an <strong>instrument</strong> in the header and it is charted at once, without
+          <li>Pick an <strong>instrument</strong> in the toolbar above the chart and it is charted at once, without
               restarting anything. To start at another date, set the <strong>start date</strong> and
               press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
               to be dropped somewhere arbitrary in the nearly seven years of history. A session with
@@ -180,15 +180,26 @@
         session. Before 0.5.0 a D1 candle was a UTC day.</p>
         <p>D1, W1 and MN candles are labelled with the trading day or month they belong to (a week
         with its Monday), not with the 17:00 New York time the evening before that opens them.</p>
-        <p>Switching timeframe does not move the clock. You can drop to M5 to time an entry and
+        <p>The timeframes are a row of buttons in the toolbar above the chart, with the whole list
+        behind the arrow at the end of the row; on a narrow screen the less used ones wait in that
+        list. Switching timeframe does not move the clock. You can drop to M5 to time an entry and
         step back up to H4 without losing your position in the replay.</p>
+        <p><strong>The workspace.</strong> The chart column reads top to bottom: the toolbar (symbol,
+        timeframes, chart type, volume, indicators, layout, undo and redo, snapshot, theme), the chart
+        with the drawing rail on its left, the range bar (how much of the chart is on screen, the
+        session's start date, the clock, the time zone and the price scale), the positions panel, and
+        the replay bar (quick buy and sell, step back, play, step forward, jumps, and the balance).
+        The order ticket, the watchlist, the journal and the links to Sessions and Stats are in the
+        side panel.</p>
         <p>The chart can draw <strong>candles</strong>, <strong>hollow</strong> candles,
         <strong>bars</strong>, a <strong>line</strong>, an <strong>area</strong> or
         <strong>Heikin Ashi</strong>. Heikin Ashi candles are computed only from bars already
         revealed, so they carry no future, and fills always use the real prices, never Heikin Ashi
         values.</p>
-        <p><strong>Chart settings.</strong> The price scale can be linear, logarithmic or in
-        percent. The display timezone can be UTC, New York, London, Prague or your local time; only
+        <p><strong>Chart settings.</strong> The range buttons (1D, 5D, 1M, 3M, 6M, 1Y, All) show that
+        much of the chart up to the newest bar. The price scale is linear until <strong>%</strong> or
+        <strong>log</strong> is pressed, and <strong>auto</strong> fits it to the bars on screen again
+        after you have dragged it. The display timezone can be UTC, New York, London, Prague or your local time; only
         the labels change, and the killzones and jumps always run on New York time. A PNG
         snapshot saves the chart as symbol_timeframe_bar-time, using the UTC time of the replay bar.
         The theme can be dark or light, and an optional volume pane sits under the price.</p>
@@ -241,7 +252,7 @@
         </ul>
         
         <h2 id="indicators">Indicators</h2>
-        <p>The <strong>Indicators</strong> button on the chart bar opens a panel of seven overlays, all
+        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays, all
         off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
         Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
@@ -296,13 +307,13 @@
         drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
         
         <h2 id="layouts">Layouts: one, two or four charts</h2>
-        <p>The layout menu on the chart bar shows <strong>1, 2 or 4 charts</strong> side by side. They
+        <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
         all read the session's one <a href="#timeframes">clock</a>, so stepping reveals the same time on
         every chart. Each chart has its own symbol and timeframe, chosen in its header.</p>
         <ul>
           <li><strong>The active chart.</strong> The chart you last clicked is outlined in amber. The
               drawing tools, the order ticket, order lines and the keyboard act on it, and the symbol and
-              timeframe in the top bar are its. A click on another chart only makes that chart active;
+              timeframe in the toolbar are its. A click on another chart only makes that chart active;
               it never moves an order line.</li>
           <li><strong>New charts.</strong> A chart you add starts on the active chart's symbol at one of
               5m, 15m, 1h or 4h, the first not already shown.</li>
@@ -447,7 +458,7 @@
         </ul>
         <p>Quick buttons set 0.25, 0.5, 1 or 2% risk in one click. A <strong>$ stop requires lots
         sizing</strong>: a dollar stop's distance depends on the size, so sizing by risk from it would
-        be circular. The current balance used for sizing is the balance shown in the header.</p>
+        be circular. The current balance used for sizing is the balance shown in the replay bar.</p>
         <p>The stop can be entered as a price, in pips, or in dollars. Results are shown as
         <strong>R first, with the dollar figure next to it</strong>. Lot size is computed from the real
         pip value of the instrument, which is not the same across the board:</p>
@@ -556,7 +567,7 @@
         chart, the replay clock and whether it runs on one-minute or five-minute bars, every order, the
         journal with its notes and tags, your drawings, any prop-firm limits, the checklist it uses, and
         its cost, chart, layout and indicator preferences. The
-        workspace opens the current session, and the session name in its header links to the
+        workspace opens the current session, and the session name at the top of its side panel links to the
         <strong>Sessions</strong> page. Work from earlier versions is in the session called
         <em>Default</em>. Balance, orders, journal and drawings are separate for each session; the
         <a href="#analytics">Analytics</a> page is the one place that reads across them.</p>
@@ -600,7 +611,7 @@
         applies from the next bar of that order's symbol. There is one account balance across all
         symbols, and journal rows carry their symbol.</p>
         <ul>
-          <li><strong>Choosing a symbol never restarts the session.</strong> Pick one in the header,
+          <li><strong>Choosing a symbol never restarts the session.</strong> Pick one in the toolbar,
               or click it in the watchlist, and it goes on the chart; the clock, the orders and the
               other symbols stay as they were. A symbol that is new to the session is added to the
               watchlist, and its bars are loaded up to the clock. Drawings, and their undo history,
@@ -718,7 +729,7 @@
         deleting a session remove their snapshots.</p>
         
         <h2 id="analytics">Analytics</h2>
-        <p>The <strong>Analytics</strong> page (the Stats link in the workspace header) reads the
+        <p>The <strong>Analytics</strong> page (the Stats link at the top of the workspace's side panel) reads the
         journals of every session in this browser. Filters narrow the trades by session, symbol,
         side, model, tag, killzone, weekday, hour and cost preset, and every section follows them.
         The numbers come from the same code as the journal panel, with one difference: the panel

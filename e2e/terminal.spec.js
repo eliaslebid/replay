@@ -1,0 +1,155 @@
+// The workspace laid out as a trading terminal: a toolbar with the symbol, a row of
+// timeframes and the chart settings; the chart; a range bar; positions; a replay bar.
+const { test, expect } = require("@playwright/test");
+const { arm } = require("./arm");
+
+function watchErrors(page) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  return errors;
+}
+let errors;
+test.beforeEach(({ page }) => { errors = watchErrors(page); });
+test.afterEach(() => { expect(errors).toEqual([]); });
+
+async function open(page, q) {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("e2e")) { localStorage.clear(); sessionStorage.setItem("e2e", "1"); }
+  });
+  await page.goto("/app/?" + (q || "sym=EURUSD&tf=5m&from=2025-03-03&at=600"));
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+}
+const R = (page, fn, arg) => page.evaluate(fn, arg);
+const tfButtons = (page) => R(page, () => [...document.querySelectorAll("#tfbar button")].map((b) => ({
+  id: b.dataset.tf, text: b.textContent, on: b.getAttribute("aria-pressed") === "true", shown: b.offsetWidth > 0 })));
+
+test("the timeframes are a row of buttons: every timeframe of the session, the one in use pressed", async ({ page }) => {
+  await open(page);
+  const list = await tfButtons(page);
+  expect(list.map((b) => b.text)).toEqual(["5m", "10m", "15m", "30m", "45m", "1h", "2h", "3h", "4h", "12h", "D", "W", "M"]);
+  expect(list.filter((b) => b.on).map((b) => b.id)).toEqual(["5m"]);
+  expect(list.every((b) => b.shown)).toBe(true);
+  // The same list sits behind the arrow after the buttons.
+  expect(await R(page, () => [...document.getElementById("tf").options].map((o) => o.value))).toEqual(list.map((b) => b.id));
+
+  await page.click('#tfbar button[data-tf="1h"]');
+  expect(await R(page, () => window.__replay.S.tf)).toBe("1h");
+  await expect(page.locator('#tfbar button[data-tf="1h"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('#tfbar button[data-tf="5m"]')).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#tf")).toHaveValue("1h");
+  await expect(page.locator("#chart .chartlegend .ltitle")).toHaveText("EURUSD · H1");
+  // An hour of M5 bars is one candle: the series got shorter.
+  const bars = await R(page, () => ({ charted: window.__replay.chart.getDataList().length, m5: window.__replay.S.context.length + window.__replay.S.cursor + 1 }));
+  expect(bars.charted).toBeLessThan(bars.m5 / 6);
+
+  // The list drives the buttons too, and the choice is kept across a reload.
+  await page.selectOption("#tf", "1d");
+  await expect(page.locator('#tfbar button[data-tf="1d"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#chart .chartlegend .ltitle")).toHaveText("EURUSD · D1");
+  await page.goto("/app/");   // no ?tf= in the link: the session's own timeframe
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator('#tfbar button[data-tf="1d"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a session on the M1 clock has the 1, 2 and 3 minute buttons as well", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
+  const list = await tfButtons(page);
+  expect(list.map((b) => b.text).slice(0, 4)).toEqual(["1m", "2m", "3m", "5m"]);
+  expect(list.length).toBe(16);
+  // At this width three of the sixteen wait in the list.
+  expect(list.filter((b) => !b.shown).map((b) => b.id)).toEqual(["2m", "3m", "45m"]);
+  await page.click('#tfbar button[data-tf="1m"]');
+  expect(await R(page, () => window.__replay.S.tf)).toBe("1m");
+  await expect(page.locator("#chart .chartlegend .ltitle")).toHaveText("EURUSD · M1");
+});
+
+test("at 1440 wide the three bars are one row each and the chart column reads top to bottom: toolbar, chart, range, positions, replay", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");   // the M1 clock: the widest toolbar
+  const g = await R(page, () => {
+    const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, left: r.left, right: r.right }; };
+    const inside = (sel, bar) => [...document.querySelectorAll(sel)].every((el) => {
+      const r = el.getBoundingClientRect(), b = document.querySelector(bar).getBoundingClientRect();
+      return r.width === 0 || (r.left >= b.left - 0.5 && r.right <= b.right + 0.5);
+    });
+    return { top: box(".topbar"), rail: box(".rail"), chart: box("#panes"), range: box("#rangebar"), pos: box("#positions"), play: box("#quickbar"),
+      panel: box(".panel"), h: window.innerHeight,
+      fit: inside(".topbar > *", ".topbar") && inside("#rangebar > *", "#rangebar") && inside("#quickbar > *", "#quickbar") };
+  });
+  expect(g.top.h).toBeLessThanOrEqual(46);
+  expect(g.range.h).toBeLessThanOrEqual(38);
+  expect(g.play.h).toBeLessThanOrEqual(46);
+  expect(g.fit).toBe(true);
+  expect(g.top.top).toBe(0);
+  expect(g.chart.top).toBeGreaterThanOrEqual(g.top.bottom - 0.5);
+  expect(g.rail.top).toBeGreaterThanOrEqual(g.top.bottom - 0.5);
+  expect(g.rail.right).toBeLessThanOrEqual(g.chart.left + 0.5);
+  expect(g.range.top).toBeGreaterThanOrEqual(g.chart.bottom - 0.5);
+  expect(g.pos.top).toBeGreaterThanOrEqual(g.range.bottom - 0.5);
+  expect(g.play.top).toBeGreaterThanOrEqual(g.pos.bottom - 0.5);
+  expect(g.play.bottom).toBeLessThanOrEqual(g.h + 0.5);
+  expect(g.panel.left).toBeGreaterThanOrEqual(g.chart.right - 0.5);
+  expect(g.chart.h).toBeGreaterThan(500);
+});
+
+test("on a narrower screen the less used timeframes step back into the list, never the one in use", async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await open(page);
+  let shown = (await tfButtons(page)).filter((b) => b.shown).map((b) => b.id);
+  expect(shown).toEqual(["5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"]);
+  await page.selectOption("#tf", "45m");
+  shown = (await tfButtons(page)).filter((b) => b.shown).map((b) => b.id);
+  expect(shown).toContain("45m");
+  await expect(page.locator('#tfbar button[data-tf="45m"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the range buttons set how much of the chart is on screen", async ({ page }) => {
+  await open(page);
+  const span = () => R(page, () => {
+    const c = window.__replay.chart, v = c.visibleBars(), list = c.getDataList();
+    return { first: v[0], last: v[1], n: list.length, hours: (list[v[1]].timestamp - list[v[0]].timestamp) / 3600000 };
+  });
+  // The chart applies a new range on its next frame.
+  await page.click('#ranges button[data-range="1"]');
+  await expect.poll(async () => (await span()).hours).toBeGreaterThan(20);
+  const day = await span();
+  expect(day.last).toBe(day.n - 1);
+  expect(day.hours).toBeLessThanOrEqual(24);
+  await page.click('#ranges button[data-range="5"]');
+  await expect.poll(async () => (await span()).hours).toBeGreaterThan(4 * 24);
+  expect((await span()).hours).toBeLessThanOrEqual(5 * 24);
+  // All: as many bars as the narrowest candle allows (here more than the 1,440 of five days).
+  await page.click('#ranges button[data-range="0"]');
+  await expect.poll(async () => { const v = await span(); return v.last - v.first; }).toBeGreaterThan(1600);
+  expect((await span()).last).toBe((await span()).n - 1);
+});
+
+test("the toolbar's undo and redo buttons do what ⌘Z and ⇧⌘Z do", async ({ page }) => {
+  await open(page);
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.waitForTimeout(250);
+  const count = () => R(page, () => window.__replay.drawings().length);
+  expect(await count()).toBe(1);
+  await page.click("#undoBtn");
+  expect(await count()).toBe(0);
+  await page.click("#redoBtn");
+  expect(await count()).toBe(1);
+});
+
+test("the replay controls sit in the bottom bar and still drive the clock; the date, Load and the clock are in the range bar", async ({ page }) => {
+  await open(page);
+  for (const id of ["prev1", "play", "speed", "next1", "next10", "stepSel", "jumpSel", "qBuy", "qSell", "acct"]) {
+    expect(await R(page, (i) => !!document.getElementById(i).closest("#quickbar"), id), id).toBe(true);
+  }
+  for (const id of ["ranges", "start", "load", "random", "clock", "tz", "scaleBtns"]) {
+    expect(await R(page, (i) => !!document.getElementById(i).closest("#rangebar"), id), id).toBe(true);
+  }
+  const c0 = await R(page, () => window.__replay.S.cursor);
+  await page.click("#next1");
+  await page.click("#next10");
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(c0 + 11);
+  await expect(page.locator("#clock")).toContainText("bar " + (c0 + 12));
+});

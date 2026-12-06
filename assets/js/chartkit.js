@@ -337,18 +337,25 @@
       });
     }
 
-    /* --- legend: the bar under the crosshair, else the last one ------------------- */
-    var legendEl = document.createElement("div");
+    /* --- legend: what is charted, and the bar under the crosshair (else the last one) --- */
+    var legendEl = document.createElement("div"), legendTitle = document.createElement("span"), legendBar = document.createElement("span");
     legendEl.className = "chartlegend";
+    legendTitle.className = "ltitle";
+    legendBar.className = "lbar";
+    legendEl.appendChild(legendTitle);
+    legendEl.appendChild(legendBar);
     el.appendChild(legendEl);
     function legend(key) {
-      var b = null;
-      if (key != null) for (var i = keyed.length - 1; i >= 0; i--) if (keyed[i].time === key) { b = keyed[i]; break; }
-      if (!b) b = keyed[keyed.length - 1];
-      if (!b) { legendEl.textContent = ""; return; }
+      var b = null, at = -1;
+      if (key != null) for (var i = keyed.length - 1; i >= 0; i--) if (keyed[i].time === key) { b = keyed[i]; at = i; break; }
+      if (!b) { at = keyed.length - 1; b = keyed[at]; }
+      if (!b) { legendBar.textContent = ""; return; }
       var f = function (v) { return Number(v).toFixed(precision.price); };
-      legendEl.className = "chartlegend " + (b.close >= b.open ? "up" : "down");
-      legendEl.textContent = keyLabel(b.time, unit) + "  O " + f(b.open) + "  H " + f(b.high) + "  L " + f(b.low) + "  C " + f(b.close) +
+      // The change is against the close before it, as a price and a percentage.
+      var prev = at > 0 ? keyed[at - 1].close : b.open, chg = b.close - prev;
+      legendBar.className = "lbar " + (b.close >= b.open ? "up" : "down");
+      legendBar.textContent = keyLabel(b.time, unit) + "  O " + f(b.open) + "  H " + f(b.high) + "  L " + f(b.low) + "  C " + f(b.close) +
+        "  " + (chg >= 0 ? "+" : "\u2212") + f(Math.abs(chg)) + " (" + (chg >= 0 ? "+" : "\u2212") + (prev ? Math.abs(chg / prev * 100) : 0).toFixed(2) + "%)" +
         (b.volume != null ? "  V " + Number(b.volume).toFixed(precision.volume) : "");
     }
     /* --- crosshair: reported in real time, and set from another chart's ----------- */
@@ -908,6 +915,25 @@
       update: update,
       getDataList: getDataList,
       showLatest: function () { chart.timeScale().scrollToRealTime(); },
+      /* What the legend names: the symbol and timeframe on this chart. */
+      setTitle: function (text) { legendTitle.textContent = text || ""; },
+      /* Show the last `days` days of bars up to the newest one (0: every bar). */
+      showRange: function (days) {
+        var n = keyed.length, ts = chart.timeScale();
+        if (!n) return;
+        if (!days) { ts.fitContent(); return; }
+        var from = keyed[n - 1].time - days * 86400, lo = 0, hi = n - 1;
+        while (lo < hi) { var mid = (lo + hi) >> 1; if (keyed[mid].time < from) lo = mid + 1; else hi = mid; }
+        // By bar index, so the newest bar keeps the usual room to its right.
+        ts.setVisibleLogicalRange({ from: lo - 0.5, to: n - 1 + ts.options().rightOffset });
+      },
+      /* The bars on screen, as [first index, last index] into the charted series. */
+      visibleBars: function () {
+        var r = chart.timeScale().getVisibleLogicalRange();
+        return r ? [Math.max(0, Math.ceil(r.from)), Math.min(keyed.length - 1, Math.floor(r.to))] : null;
+      },
+      /* Fit the price scale to the bars on screen again after it was dragged. */
+      autoScale: function () { candle.priceScale().applyOptions({ autoScale: true }); },
       setChartType: function (t) { type = SERIES_TYPE[t] ? t : "candles"; syncSeries(); },
       setScale: function (s) {
         scale = s;

@@ -76,6 +76,7 @@
     function applyCharted() {
       var list = series();
       chart.setUnit(view.unit, view.tfSec);
+      chart.setTitle(view.inst ? view.inst.symbol + " \u00b7 " + D.timeframe(view.tf).label : "");
       chart.setData(list);
       chart.clearShade();
       if (shadingOn()) list.forEach(function (b) { chart.shade(b); });

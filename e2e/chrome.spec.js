@@ -103,23 +103,33 @@ test("timezone and scale survive a reload", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await page.selectOption("#tz", "Europe/London");
-  await page.selectOption("#scale", "log");
+  await page.click('#scaleBtns button[data-scale="log"]');
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await expect(page.locator("#tz")).toHaveValue("Europe/London");
   expect(await R(page, () => window.__replay.chart.getTimezone())).toBe("Europe/London");
-  await expect(page.locator("#scale")).toHaveValue("log");
+  await expect(page.locator('#scaleBtns button[data-scale="log"]')).toHaveAttribute("aria-pressed", "true");
   expect(await R(page, () => window.__replay.chart.getStyles().yAxis.type)).toBe("log");
   expect(errors).toEqual([]);
 });
 
-test("log and percent scales apply", async ({ page }) => {
+test("log and percent scales are toggles: one at a time, and pressing the one that is on goes back to linear", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
-  await page.selectOption("#scale", "log");
-  expect(await R(page, () => window.__replay.chart.getStyles().yAxis.type)).toBe("log");
-  await page.selectOption("#scale", "percentage");
-  expect(await R(page, () => window.__replay.chart.getStyles().yAxis.type)).toBe("percentage");
+  const scale = () => R(page, () => window.__replay.chart.getStyles().yAxis.type);
+  const log = page.locator('#scaleBtns button[data-scale="log"]'), pct = page.locator('#scaleBtns button[data-scale="percentage"]');
+  expect(await scale()).toBe("normal");
+  await log.click();
+  expect(await scale()).toBe("log");
+  await expect(log).toHaveAttribute("aria-pressed", "true");
+  await pct.click();
+  expect(await scale()).toBe("percentage");
+  await expect(log).toHaveAttribute("aria-pressed", "false");
+  await expect(pct).toHaveAttribute("aria-pressed", "true");
+  await pct.click();
+  expect(await scale()).toBe("normal");
+  await expect(pct).toHaveAttribute("aria-pressed", "false");
+  await page.click("#autoBtn");
   expect(errors).toEqual([]);
 });
 

@@ -12,23 +12,38 @@
   var FAV_KEY = "smcreplay.favtools", HELD_KEY = "smcreplay.railtools";
 
   function svg(body) {
-    return '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+    return '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
   }
-  function dot(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="1.9" fill="currentColor" stroke="none"/>'; }
-  /* A group's picture, used for every tool that has no glyph of its own. */
-  var ICON = {
-    lines: svg('<path d="M7.5 20.5l13-13"/>' + dot(6, 22) + dot(22, 6)),
-    fib: svg('<path d="M5 7h18M5 12h18M5 17h18M5 22h18" stroke-width="1"/><path d="M8 21l12-13"/>'),
-    shapes: svg('<rect x="6" y="8" width="16" height="12"/>' + dot(6, 8) + dot(22, 20)),
-    text: svg('<path d="M8 8h12M14 8v13M11 21h6"/>'),
-    patterns: svg('<path d="M5 20l5-10 5 7 4-10 4 6"/>' + dot(5, 20) + dot(10, 10) + dot(15, 17) + dot(19, 7) + dot(23, 13)),
-    measure: svg('<path d="M5 19L19 5l4 4L9 23z"/><path d="M9 15l2 2M12 12l2 2M15 9l2 2"/>'),
-    position: svg('<rect x="6" y="6" width="16" height="7" fill="currentColor" fill-opacity=".25"/><rect x="6" y="13" width="16" height="9"/><path d="M4 13h20"/>'),
+  /* An anchor point: a ring whose inside is the bar behind it. */
+  function ring(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="2.2" fill="var(--ink-2)"/>'; }
+  var SHADE = ' fill="currentColor" fill-opacity=".22" stroke="none"';
+  /* The tools that have a picture of their own; every other tool shows its group's. */
+  var TOOL_ICON = {
+    segment: svg('<path d="M7.6 20.4L20.4 7.6"/>' + ring(6, 22) + ring(22, 6)),
+    rayLine: svg('<path d="M7.6 20.4L23 5"/><path d="M17.5 5H23v5.5"/>' + ring(6, 22)),
+    horizontalStraightLine: svg('<path d="M3 14h8.8M16.2 14H25"/>' + ring(14, 14)),
+    verticalStraightLine: svg('<path d="M14 3v8.8M14 16.2V25"/>' + ring(14, 14)),
+    rectBox: svg('<path d="M8.2 8h11.6M8.2 20h11.6M6 10.2v7.6M22 10.2v7.6"/>' + ring(6, 8) + ring(22, 8) + ring(6, 20) + ring(22, 20)),
+    fvgBox: svg('<rect x="4" y="10" width="20" height="8"' + SHADE + '/><path d="M4 10h20M4 18h20"/>'),
+    fibonacciLine: svg('<path d="M4 6h20M4 11.5h20M4 17h20M4 22.5h20" stroke-width="1.1"/><path d="M7.5 21L20.5 7.5" stroke-dasharray="2 2.4"/>'),
+    textLabel: svg('<path d="M7 8V6.5h14V8M14 6.5v15M10.5 21.5h7"/>'),
+    priceRange: svg('<path d="M8 5h12M8 23h12M14 6.5v15M10.5 10L14 6.5l3.5 3.5M10.5 18l3.5 3.5 3.5-3.5"/>'),
+    dateRange: svg('<path d="M5 8v12M23 8v12M6.5 14h15M10 10.5L6.5 14l3.5 3.5M18 10.5l3.5 3.5-3.5 3.5"/>'),
+    datePriceRange: svg('<rect x="5" y="5" width="18" height="18" stroke-dasharray="2 2.4" stroke-width="1.1"/><path d="M8 20L20 8M14.5 8H20v5.5"/>'),
+    longPosition: svg('<rect x="5" y="5" width="18" height="9"' + SHADE + '/><rect x="5" y="5" width="18" height="18"/><path d="M5 14h18M14 11.5V7.2M11.8 9.2L14 7l2.2 2.2"/>'),
+    shortPosition: svg('<rect x="5" y="14" width="18" height="9"' + SHADE + '/><rect x="5" y="5" width="18" height="18"/><path d="M5 14h18M14 16.5v4.3M11.8 18.8L14 21l2.2-2.2"/>'),
+    "parallel-channel": svg('<path d="M5 17L19 5M9 23l14-12"/>' + ring(5, 17) + ring(19, 5) + ring(9, 23)),
+    "xabcd-pattern": svg('<path d="M4.5 20l5-10.5 5 7.5 4.5-10 4.5 6.5"/>' + ring(4.5, 20) + ring(9.5, 9.5) + ring(14.5, 17) + ring(19, 7) + ring(23.5, 13.5)),
+    brush: svg('<path d="M6 22c2.2-.6 3.2-2.4 3.2-4.6l9-9a2.2 2.2 0 013.2 3.2l-9 9c-2.2 0-4.2.6-6.4 1.4z"/><path d="M16.4 10.2l3.2 3.2"/>'),
   };
-  /* The glyphs the thirteen original tools have always had. */
-  var GLYPH = { segment: "╱", rayLine: "↗", horizontalStraightLine: "―", verticalStraightLine: "│", rectBox: "□", fvgBox: "▭",
-    fibonacciLine: "𝑓", textLabel: "T", priceRange: "↕", dateRange: "↔", datePriceRange: "⤡", longPosition: "⬈", shortPosition: "⬊" };
-  function face(name) { return GLYPH[name] || ICON[Tools.group(name)] || ""; }
+  /* A group's picture. */
+  var ICON = {
+    lines: TOOL_ICON.segment, fib: TOOL_ICON.fibonacciLine, shapes: TOOL_ICON.rectBox, text: TOOL_ICON.textLabel,
+    patterns: TOOL_ICON["xabcd-pattern"],
+    measure: svg('<path d="M5 19L19 5l4 4L9 23z"/><path d="M9 15l2 2M12 12l2 2M15 9l2 2"/>'),
+    position: TOOL_ICON.longPosition,
+  };
+  function face(name) { return TOOL_ICON[name] || ICON[Tools.group(name)] || ""; }
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
@@ -71,7 +86,7 @@
       favbar.innerHTML = list.map(function (n) {
         var label = Tools.label(n);
         return '<button data-fav="' + esc(n) + '" title="' + esc(label) + '" aria-label="' + esc(label) + '"' +
-          (GLYPH[n] ? ">" + GLYPH[n] : ' class="word">' + esc(label)) + "</button>";
+          (TOOL_ICON[n] ? ">" + TOOL_ICON[n] : ' class="word">' + esc(label)) + "</button>";
       }).join("");
       favbar.hidden = !list.length;
       if (opts.onFavs) opts.onFavs(list.length);
