@@ -33,3 +33,33 @@ body { font-variant-ligatures: none; }
 .ic { width: 18px; height: 18px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 button > .ic:only-child { margin: auto; }
 .tree .ic, .ptable .ic, .drawbar .ic, .watch .ic { width: 14px; height: 14px; }
+
+/* --- the native element stays as the value holder, out of sight -------------- */
+.ui-native { position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+  border: 0 !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; opacity: 0 !important; pointer-events: none !important; min-width: 0 !important; }
+
+/* --- dropdown button ---------------------------------------------------------- */
+.ui-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; text-align: left; white-space: nowrap; }
+.ui-select .ui-label { overflow: hidden; text-overflow: ellipsis; }
+.ui-select .ui-chev { flex: none; color: var(--t3); }
+.ui-select .ui-chev .ic, .ui-ic .ic { width: 14px; height: 14px; }
+.ui-select[aria-expanded="true"] { border-color: var(--am); color: var(--t1); }
+.ui-select[hidden] { display: none; }
+.ui-select.ui-arrow .ui-label { display: none; }
+.ui-select.ui-arrow { padding: 5px 4px; }
+
+/* --- popover, list ------------------------------------------------------------ */
+.ui-pop { position: fixed; z-index: 1000; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); padding: 6px; font-family: var(--ff); }
+.ui-list { display: flex; flex-direction: column; }
+.ui-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--t2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
+.ui-item:hover:not(:disabled), .ui-item:focus-visible { background: var(--c3); color: var(--t1); border-color: transparent; outline: 0; }
+.ui-item.is-on { color: var(--t1); }
+.ui-item.is-danger { color: var(--dn); }
+.ui-item .ui-label { flex: 1 1 auto; }
+.ui-item .ui-hint { color: var(--t3); font-size: 11px; }
+.ui-item .ui-check { color: var(--am); width: 14px; flex: none; }
+.ui-head { padding: 8px 10px 4px; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
+.ui-sep { height: 1px; margin: 6px 0; background: var(--ln); }
+.ui-key { font: 500 10px/16px var(--ff); color: var(--t2); border: 1px solid var(--ln); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: transparent; }

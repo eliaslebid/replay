@@ -24,18 +24,18 @@
       <i class="tsep" aria-hidden="true"></i>
       <div id="tfbar" class="tfbar" role="group" aria-label="Chart timeframe"></div>
       <label for="tf" class="visually-hidden">TF</label>
-      <select id="tf" aria-label="Chart timeframe" title="Every timeframe"></select>
+      <select id="tf" aria-label="Chart timeframe" title="Every timeframe" data-ui="arrow"></select>
       <i class="tsep" aria-hidden="true"></i>
       <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
       <label for="ctype" class="visually-hidden">Chart type</label>
       <select id="ctype" aria-label="Chart type">
-        <option value="candles">Candles</option><option value="hollow">Hollow</option><option value="bars">Bars</option>
-        <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
+        <option value="candles" data-icon="candles">Candles</option><option value="hollow" data-icon="hollow">Hollow</option><option value="bars" data-icon="bars">Bars</option>
+        <option value="line" data-icon="line">Line</option><option value="area" data-icon="area">Area</option><option value="ha" data-icon="candles">Heikin Ashi</option>
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
       <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
       <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
-        <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
+        <option value="1" data-icon="l1">1 chart</option><option value="2" data-icon="l2">2 charts</option><option value="4" data-icon="l4">4 charts</option>
       </select>
       <span class="syncbox" id="syncBox" role="group" aria-label="Sync between charts" hidden>
         <span class="synclabel" aria-hidden="true">sync</span>
@@ -319,6 +319,7 @@
 <script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
 <script src="../assets/js/icons.js"></script>
 <script>Icons.fill(document);</script>
+<script src="../assets/js/ui.js"></script>
 <script src="../assets/js/calendar.js"></script>
 <script src="../assets/js/indicators.js"></script>
 <script src="../assets/js/transform.js"></script>

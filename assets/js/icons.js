@@ -62,7 +62,7 @@
     return has.call(PATHS, name) ? '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="' + PATHS[name] + '"/></svg>' : "";
   }
   function fill(scope) {
-    var n = scope.querySelectorAll("[data-icon]"), i;
+    var n = scope.querySelectorAll("[data-icon]:not(option)"), i;   // an <option>'s data-icon is for the dropdown list (ui.js), not for filling
     for (i = 0; i < n.length; i++) n[i].innerHTML = svg(n[i].getAttribute("data-icon"));
   }
   var api = { PATHS: PATHS, svg: svg, fill: fill };

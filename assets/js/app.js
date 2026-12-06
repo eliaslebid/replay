@@ -2314,7 +2314,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;
+    if (document.querySelector("dialog[open]")) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -2363,7 +2363,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if (document.querySelector("dialog[open]")) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();

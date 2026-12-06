@@ -72,7 +72,6 @@ body {
 .tfbar button { padding: 5px 5px; font-size: .77rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tfbar button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 /* The full list of timeframes sits behind the arrow after the buttons. */
-.topbar #tf { width: 26px; padding: 5px 0; text-indent: -200px; flex: 0 0 auto; }
 .chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .topbar .chartbar select, .topbar .chartbar button { padding: 5px 6px; }
 .topbar .tsep { margin: 0 4px; }
@@ -190,7 +189,7 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .field label { font-size: .7rem; color: var(--text-3); }
-.field input, .field select { width: 100%; }
+.field input, .field select, .field .ui-select { width: 100%; }
 .actions { display: flex; gap: 7px; margin-top: 10px; }
 .actions button { flex: 1; }
 
@@ -269,7 +268,7 @@ tbody tr:hover { background: var(--ink-3); }
   .panel { max-height: none; overflow: visible; }
   /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
-  .topbar #tf { width: auto; padding: 5px 8px; text-indent: 0; }
+  .topbar .ui-select.ui-arrow .ui-label { display: inline; }
   .rangebar .clock { flex-basis: 100%; order: 9; }
 }
 @media (max-width: 560px) {
@@ -316,14 +315,14 @@ tbody tr:hover { background: var(--ink-3); }
 .seg button[aria-pressed="true"]:not([data-dir]) { background: var(--ink-3); color: var(--amber); }
 .combo { display: flex; gap: 4px; min-width: 0; }
 .combo input { flex: 1 1 auto; min-width: 0; width: 0; }
-.combo select { flex: 0 0 auto; width: auto; max-width: 6.2rem; }
+.combo select, .combo .ui-select { flex: 0 0 auto; width: auto; max-width: 6.2rem; }
 .legs { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
 .leg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .72rem; color: var(--text-3); }
 .leg > span { width: 2.2rem; }
 .leg input { width: 3.6rem; }
 .leg .chips { flex-basis: 100%; display: flex; gap: 3px; padding-left: 2.2rem; }
 .leg input.lp { width: 2.8rem; }
-.leg select { width: auto; }
+.leg select, .leg .ui-select { width: auto; }
 .leg .chip, .leg .rm { font-size: .62rem; padding: 1px 5px; }
 #addLeg { margin-top: 6px; font-size: .72rem; }
 .chk { display: block; margin-top: 8px; font-size: .72rem; color: var(--text-2); }
@@ -345,8 +344,8 @@ tbody tr:hover { background: var(--ink-3); }
 .quickbar .chk { margin: 0 0 0 6px; white-space: nowrap; }
 .quickbar input[inputmode] { width: 3.4rem; }
 .quickbar select, .quickbar button { padding: 5px 8px; }
-.quickbar #stepSel { width: 6.6rem; }
-.quickbar #jumpSel { width: 5.6rem; }
+.quickbar [data-for="stepSel"] { width: 7.4rem; }
+.quickbar [data-for="jumpSel"] { width: 6.2rem; }
 .quickbar .acct { margin-left: 0; }
 
 /* --- ordering from the chart ---------------------------------------------- */
@@ -457,7 +456,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .pagemain textarea { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: .78rem; color: var(--text);
   background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; resize: vertical; }
 .sstrat { font-size: .72rem; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
-.sstrat select { font-size: .76rem; padding: 3px 8px; max-width: 60%; }
+.sstrat select, .sstrat .ui-select { font-size: .76rem; padding: 3px 8px; max-width: 60%; }
 @media (max-width: 560px) { .propfields { grid-template-columns: 1fr; } }
 
 /* --- analytics page --------------------------------------------------------- */
@@ -536,7 +535,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .panehead { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 4px;
   padding: 0 6px; background: var(--ink-2); border-bottom: 1px solid var(--line); }
 #panes.n1 .panehead { display: none; }
-.panehead select { font-size: .72rem; padding: 1px 4px; border-radius: 4px; }
+.panehead select, .panehead .ui-select { font-size: .72rem; padding: 1px 4px; border-radius: 4px; }
 .pane.active .panehead { box-shadow: inset 0 -2px 0 var(--amber); }
 /* The active chart is outlined above its canvases, which never take the outline's clicks. */
 #panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
@@ -548,7 +547,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .chartwrap.multi > .favbar { margin-top: 34px; }
 @media (max-width: 900px) {
   /* One chart on a small screen; the stored layout waits for a wider window. */
-  #layoutSel, .syncbox { display: none; }
+  #layoutSel, [data-for="layoutSel"], .syncbox { display: none; }
 }
 
 /* --- tool rail: groups, flyout, favourites as words ---------------------------- */
