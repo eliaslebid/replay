@@ -116,3 +116,30 @@ test("the layout dropdown from the bug report is the app's own list, with pictog
   await opts.nth(1).click();
   expect(await R(page, () => window.__replay.panes().length)).toBe(2);
 });
+
+test("Space and Enter on a focused dropdown button open its list and leave the page's shortcuts alone", async ({ page }) => {
+  await open(page);
+  const snap = () => R(page, () => ({ sym: window.__replay.S.inst.symbol, cursor: window.__replay.S.cursor,
+    open: window.__replay.state().open.length, pending: window.__replay.state().pending.length }));
+  const before = await snap();
+  const btn = page.locator('.ui-select[data-for="speed"]');
+  await btn.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  expect(await snap()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  expect(await snap()).toEqual(before);
+});
+
+test("a dropdown keeps its label as its name; the native select is out of the accessibility tree", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.ui-select[data-for="model"]')).toHaveAttribute("aria-label", /^Model/);
+  await expect(page.locator("#model")).toHaveAttribute("aria-hidden", "true");
+  await page.locator('label[for="model"]').click();
+  await expect(page.locator('.ui-select[data-for="model"]')).toBeFocused();
+  await open(page, "/app/analytics/");
+  await expect(page.locator('.ui-select[data-for="fSide"]')).toHaveAttribute("aria-label", /^Side/);
+});

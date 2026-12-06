@@ -67,7 +67,7 @@ body {
 }
 .topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
 .rangebar button[aria-pressed="true"] { background: var(--ink-3); color: var(--amber); }
-.topbar #symbol { font-weight: 600; font-size: .9rem; color: var(--text); }
+.topbar #symbol, .topbar [data-for="symbol"] { font-weight: 600; font-size: .9rem; color: var(--text); }
 .tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .tfbar button { padding: 5px 5px; font-size: .77rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tfbar button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
@@ -161,7 +161,7 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .rangebar .clock { margin: 0 6px 0 0; flex: 0 0 auto; }
 .rangebar input[type="date"] { font-size: .72rem; padding: 4px 6px; }
 .rangebar .ranges button { padding: 4px 6px; }
-.rangebar #tz { padding: 4px 2px; }
+.rangebar #tz, .rangebar [data-for="tz"] { padding: 4px 2px; }
 
 /* --- side panel ----------------------------------------------------------- */
 .panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
@@ -275,7 +275,7 @@ tbody tr:hover { background: var(--ink-3); }
   /* Date pickers and selects have wide intrinsic minimums; let them shrink
      rather than pushing a bar past the viewport. */
   .rangebar input[type="date"] { max-width: 150px; }
-  .topbar select { max-width: 108px; }
+  .topbar select, .topbar .ui-select { max-width: 108px; }
   /* The rail lies along the top of the chart and scrolls sideways. */
   .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto;
     grid-template-areas: "top" "rail" "chart" "range" "pos" "play"; }

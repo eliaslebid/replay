@@ -182,7 +182,7 @@
         else if (e.key === "Home") focus(api.nextIndex(data, -1, 1));
         else if (e.key === "End") focus(api.nextIndex(data, 0, -1));
         else if (e.key === "Tab") { closePopover(true); return; }
-        else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        else if (e.key && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
           typed = now - typedAt > 600 ? e.key : typed + e.key;
           typedAt = now;
           i = api.typeAhead(data, typed.length > 1 ? cur - 1 : cur, typed);
@@ -218,8 +218,12 @@
       sel.parentNode.insertBefore(btn, sel.nextSibling);
       sel.classList.add("ui-native");
       sel.tabIndex = -1;
+      sel.setAttribute("aria-hidden", "true");
+      if (sel.labels) Array.prototype.forEach.call(sel.labels, function (l) {
+        l.addEventListener("click", function (e) { e.preventDefault(); btn.focus(); });
+      });
       function paint() {
-        var o = sel.options[INDEX.get.call(sel)], name = sel.getAttribute("aria-label") || "";
+        var o = sel.options[INDEX.get.call(sel)], name = sel.getAttribute("aria-label") || (sel.labels && sel.labels[0] ? sel.labels[0].textContent.trim() : "");
         lab.textContent = o ? o.textContent : "";
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
@@ -252,6 +256,8 @@
         attributeFilter: ["disabled", "hidden", "selected", "label", "title", "aria-label"] });
       btn.addEventListener("click", show);
       btn.addEventListener("keydown", function (e) {
+        // Space and Enter belong to the button (they open the list): the page's own Space shortcut stays out of it.
+        if (e.key === " " || e.key === "Enter") e.stopPropagation();
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !(open && open.anchor === btn)) { e.preventDefault(); e.stopPropagation(); show(); }
       });
       sel._ui = { button: btn, paint: paint };
