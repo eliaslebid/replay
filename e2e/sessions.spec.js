@@ -142,3 +142,18 @@ test("visiting the sessions and analytics pages stores nothing", async ({ page }
   expect(await R(page, () => localStorage.length)).toBe(0);
   expect(await R(page, () => document.documentElement.dataset.theme)).toBe("dark");
 });
+
+test("a session card shows the clock its session runs on", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.clear();
+    const s = { v: 2, id: "m1s", name: "Minutes", startBalance: 10000, symbols: ["EURUSD"], symbol: "EURUSD", tf: "1m",
+      start: "2025-03-03", clockTs: 1741000000, clock: "m1", book: { orders: [], seq: 0 }, journal: [], booked: {}, drawings: {},
+      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+    localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "m1s", ids: ["m1s"] }));
+    localStorage.setItem("smcreplay.s.m1s", JSON.stringify(s));
+  });
+  await page.goto("/app/sessions/");
+  await expect(card(page, "Minutes").locator(".smeta .clk")).toHaveText("M1");
+});

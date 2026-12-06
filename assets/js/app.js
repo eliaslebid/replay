@@ -29,7 +29,7 @@
     chartType: "candles",
     ha: [],        // Heikin Ashi of `display`, kept only while chartType is "ha"
     context: [],   // M5 bars before the session start, for higher-timeframe context
-    bars: [],      // M5 bars from the session start onward — the replay clock
+    bars: [],      // the clock's bars (M1 or M5) from the session start onward
     display: [],   // `bars` revealed so far, folded into the display timeframe
     cursor: 0,
     start: null,   // the date string of the session actually loaded (not the date input)
@@ -92,10 +92,13 @@
     saveFailed = true;
     toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
   }
-  /* Every session symbol's bars: { inst, context, bars }. `bars` runs from the session
-     start and is append-only, so the indices orders.js derives stay valid. S.inst,
-     S.context and S.bars alias the charted symbol's entry. */
+  /* Every session symbol's bars: { inst, context, bars, base }. `context` is always M5;
+     `bars` runs from the session start at `base` seconds (60 on the M1 clock, 300 on M5)
+     and is append-only, so the indices orders.js derives stay valid. S.inst, S.context
+     and S.bars alias the charted symbol's entry. */
   var SER = Object.create(null);
+  /* The length in seconds of one clock bar. A session's clock never changes once started. */
+  function base() { return D.baseSeconds(session.clock); }
   var epoch = 0;     // bumped whenever the session's series are replaced; stale awaits bail on it
   function barsMap() { var m = Object.create(null); Object.keys(SER).forEach(function (k) { m[k] = SER[k].bars; }); return m; }
   var PR = window.ReplayProp;
@@ -198,7 +201,7 @@
 
   /* --- rendering ----------------------------------------------------------- */
 
-  /* Fold one freshly revealed M5 bar into the display series, either opening a
+  /* Fold one freshly revealed clock bar into the display series, either opening a
      new higher-timeframe candle or extending the one still forming. */
   function foldInto(list, bar) {
     var key = T.bucketStart(bar.time, S.unit);
@@ -234,8 +237,7 @@
 
   function render() {
     hideChartPopups();
-    var revealed = S.context.concat(S.bars.slice(0, S.cursor + 1));
-    S.display = D.aggregate(revealed, S.unit).map(function (b) {
+    S.display = T.display(S.context, S.bars.slice(0, S.cursor + 1), S.unit).map(function (b) {
       return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, session: b.session, volume: b.volume };
     });
     S.ha = S.chartType === "ha" ? T.heikinAshi(S.display) : [];
@@ -346,7 +348,7 @@
     st.closed.forEach(function (x) {
       if (session.booked[x.order.id]) return;
       session.booked[x.order.id] = true;
-      var row = O.journalRow(x.order, x.res, x.bars);
+      var row = O.journalRow(x.order, x.res, x.bars, session.clock);
       session.journal.push(row);
       if (x.order.symbol === S.inst.symbol) {
         chart.mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
@@ -518,19 +520,26 @@
     $("start").max = S.inst.end;
   }
 
-  /* One symbol's bars for a session that starts on `dateStr`, covering `untilTs` (a
-     resumed clock) when given. Throws with a message fit for a toast. */
-  async function loadSeries(symbol, dateStr, untilTs) {
+  /* One symbol's bars for a session on `clock` that starts on `dateStr`, covering
+     `untilTs` (a resumed clock) when given. Throws with a message fit for a toast. */
+  async function loadSeries(symbol, dateStr, untilTs, clock) {
     var bad = validSymbol(symbol, dateStr);
     if (bad) throw new Error(bad);
-    var inst = D.instrument(symbol);
-    var all = await D.loadWindow(symbol, monthOf(dateStr), 2, 2);
-    var startTs = Date.parse(dateStr + "T00:00:00Z") / 1000, from = -1;
-    for (var i = 0; i < all.length; i++) if (all[i].time >= startTs) { from = i; break; }
-    if (from < 0) throw new Error("No " + symbol + " bars on or after " + dateStr + ".");
+    var inst = D.instrument(symbol), month = monthOf(dateStr);
+    var startTs = Date.parse(dateStr + "T00:00:00Z") / 1000;
+    function before(b) { return b.time < startTs; }
+    function after(b) { return b.time >= startTs; }
     // Everything before the start date is context the trader is allowed to see;
     // that is ~2 months of M5, which is also ~40 daily candles on the D1 view.
-    var ser = { inst: inst, context: all.slice(0, from), bars: all.slice(from) };
+    var ser;
+    if (clock === "m1") {
+      var parts = await Promise.all([D.loadWindow(symbol, month, 2, 0), D.loadWindow(symbol, month, 0, 1, "1m")]);
+      ser = { inst: inst, context: parts[0].filter(before), bars: parts[1].filter(after), base: D.baseSeconds("m1") };
+    } else {
+      var all = await D.loadWindow(symbol, month, 2, 2);
+      ser = { inst: inst, context: all.filter(before), bars: all.filter(after), base: D.baseSeconds("m5") };
+    }
+    if (!ser.bars.length) throw new Error("No " + symbol + " bars on or after " + dateStr + ".");
     await extendSeries(ser, untilTs);
     return ser;
   }
@@ -542,7 +551,7 @@
       if (ts == null || last >= ts + 2 * 86400) return true;
       var nm = D.nextMonth(ser.inst.symbol, iso(last).slice(0, 7));
       if (!nm) return false;
-      var more = await D.loadChunk(ser.inst.symbol, nm);
+      var more = await D.loadChunk(ser.inst.symbol, nm, ser.base === 60 ? "1m" : "5m");
       var end = bars[bars.length - 1].time, added = 0;
       more.forEach(function (b) { if (b.time > end) { bars.push(b); added += 1; } });
       if (!added && end === last) return false;
@@ -579,9 +588,11 @@
   var NO_PROP_RESTART = "A prop session cannot be restarted — create a new session for another date.";
   /* Open the session on `dateStr` with `chartSym` charted. `restart` (a new date, Load or
      Random) drops the book; otherwise the saved clock resumes. `at` is a share link's bar
-     index into the charted symbol. Returns false, leaving the screen as it was, on refusal
+     index into the charted symbol. `clk` ("m1" | "m5") forces a restarted session's clock;
+     otherwise a link with `at` is M5 (every link before 0.7.0 counted M5 bars) and anything
+     else follows the data. Returns false, leaving the screen as it was, on refusal
      or failure. */
-  async function openSession(dateStr, chartSym, at, restart) {
+  async function openSession(dateStr, chartSym, at, restart, clk) {
     if (checkStale()) { restoreInputs(); return false; }
     if (restart && propStarted()) {
       toast(NO_PROP_RESTART);
@@ -615,9 +626,21 @@
     // A 0.4.0/0.5.0 session's indices belong to its saved symbol: that series must be loaded.
     var legacySym = !restart && session.clockTs == null && session.symbol && D.instrument(session.symbol) ? session.symbol : null;
     if (legacySym && syms.indexOf(legacySym) === -1) syms.push(legacySym);
+    var given = at != null && isFinite(at), otherClock = false;
+    var clock = session.clock === "m1" ? "m1" : "m5";
+    if (restart) {
+      var fits = D.clockFor(syms, dateStr);
+      clock = clk === "m1" || clk === "m5" ? clk : given ? "m5" : fits;
+      if (clock === "m1" && fits === "m5") clock = "m5";   // forced M1 the data cannot serve
+    } else {
+      // A link made on the other clock counts bars this session does not have: its at= is ignored.
+      var linkClock = clk === "m1" || clk === "m5" ? clk : given ? "m5" : null;
+      otherClock = !!linkClock && linkClock !== clock;
+      if (otherClock) given = false;
+    }
     var until = restart ? null : session.clockTs;
     var results = await Promise.all(syms.map(function (sym) {
-      return loadSeries(sym, dateStr, until).then(function (ser) { return { ser: ser }; },
+      return loadSeries(sym, dateStr, until, clock).then(function (ser) { return { ser: ser }; },
         function (err) { return { err: err }; });
     }));
     if (my !== epoch) return false;
@@ -678,14 +701,16 @@
        FX majors, 3 for USDJPY and gold. Volume follows the feed's own decimals
        (gold's M5 volume is a fraction, which 0 decimals rounds away). */
     chart.setPrecision(S.inst.digits, D.volumeDigits(S.inst.symbol));
-    var given = at != null && isFinite(at);
 
     if (restart) {
       var seq = session.book.seq;
       session.book = O.create(); session.book.seq = seq; session.booked = {};
       session.propState = null;
+      session.clock = clock;
       delete session.cursor;   // a 0.5.0 cursor belongs to the dropped book
-      var want = given ? at : 60;
+      // Without a link the clock starts on M5 bar 60, or on M1 at the last minute of that bar,
+      // so both clocks show the same complete 5-minute candle (60 on M5, 304 on M1).
+      var per = D.baseSeconds("m5") / base(), want = given ? at : 60 * per + (per - 1);
       // A share link's at= can sit past the initial window: load the months it needs first.
       while (want > S.bars.length - 1) {
         if (!(await safeExtend(SER[chartSym], S.bars[S.bars.length - 1].time))) break;
@@ -694,6 +719,7 @@
       session.clockTs = S.bars[Math.min(want, S.bars.length - 1)].time;
       await extendOthers(session.clockTs);
     } else {
+      session.clock = clock;   // unchanged: the stored clock (store.js backfills M5 for older sessions)
       if (session.clockTs == null) {
         // Convert the indices once; their bars were loaded above.
         var lb = legacy.bars;
@@ -736,6 +762,7 @@
     S.shown = null;
     restoreInputs();
     syncCostSel();
+    fillClockControls();
     render();   // mounts this symbol's drawings (applyCharted)
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
@@ -747,6 +774,7 @@
     tick();
     applyVol();
     renderWatch();
+    if (otherClock) toast("That link was made on the other clock — open it in a new session.");
     return true;
   }
 
@@ -758,12 +786,17 @@
     if (!SER[sym]) {
       var bad = validSymbol(sym, S.start);
       if (bad) { toast(bad); restoreInputs(); return; }
+      if (session.clock === "m1" && !D.hasM1(sym, S.start)) {
+        toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
+        restoreInputs();
+        return;
+      }
       var my = epoch;
       stopAuto();   // the clock must not run on while the new symbol loads
       $("veil").hidden = false;
       $("veil").textContent = "loading " + sym + "…";
       var ser;
-      try { ser = await loadSeries(sym, S.start, session.clockTs); }
+      try { ser = await loadSeries(sym, S.start, session.clockTs, session.clock); }
       catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); restoreInputs(); } return; }
       if (my !== epoch) return;
       if (!SER[sym]) SER[sym] = ser;
@@ -836,13 +869,15 @@
   /* A fixed pip default cannot serve six instruments: six pips is a sane
      EURUSD stop, a 60-cent stop on gold and six ticks on USDJPY. Size the
      default off recent M5 range instead, which lands back on ~6 pips for
-     EURUSD and scales itself everywhere else. */
+     EURUSD and scales itself everywhere else. On the M1 clock the revealed
+     minutes are folded into 5-minute candles first, so the default does not
+     shrink with the clock. */
   function defaultStopPips() {
-    var want = 96, sum = 0, count = 0;
-    for (var i = S.cursor; i >= 0 && count < want; i--) {
-      var b = S.bars[i];
-      if (!b) break;
-      sum += b.high - b.low;
+    var want = 96, sum = 0, count = 0, m5 = D.baseSeconds("m5");
+    var from = Math.max(0, S.cursor + 1 - want * (m5 / base()));
+    var recent = T.fold(S.bars.slice(from, S.cursor + 1), m5);
+    for (var i = recent.length - 1; i >= 0 && count < want; i--) {
+      sum += recent[i].high - recent[i].low;
       count++;
     }
     for (var j = S.context.length - 1; j >= 0 && count < want; j--) {
@@ -874,7 +909,7 @@
     if (checkStale()) return;
     hideChartPopups();
     ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
-    extendOthers(session.clockTs + (n + 1) * 300);   // fire and forget: the other symbols keep up with the clock
+    extendOthers(session.clockTs + (n + 1) * base());   // fire and forget: the other symbols keep up with the clock
     // A long run (a jump, go-to-closed) charts once at the end instead of bar by bar.
     var bulk = n > BULK_STEP;
     for (var k = 0; k < n; k++) {
@@ -907,9 +942,14 @@
 
   /* --- step size, step back, jumps, go-to-closed ------------------------------ */
   /* "step: chart TF" on D1/W1/MN moves candle to candle: those are not a fixed
-     number of M5 bars (a week is ~1440, not 2016), so the bars are counted. */
+     number of clock bars (a week is ~1440 M5 bars, not 2016), so the bars are counted. */
   function foldSync() { return $("stepSel").value === "sync" && typeof S.unit !== "number"; }
-  function stepBars() { return $("stepSel").value === "sync" ? Math.max(1, Math.round(S.tfSec / 300)) : 1; }
+  /* Clock bars per step: one for "clock", else the step (or the chart's candle) in bars. */
+  function stepBars() {
+    var v = $("stepSel").value;
+    if (v === "clock") return 1;
+    return Math.max(1, Math.round((v === "sync" ? S.tfSec : +v) / base()));
+  }
   function backBars() { return foldSync() ? (curBar() ? T.foldStep(S.bars, S.cursor, S.unit, -1) : 0) : stepBars(); }
   async function stepFwd() {
     if (!foldSync()) { next(stepBars()); return; }
@@ -950,13 +990,13 @@
   // derives from stored times must stay valid. A Load/Random (or a symbol switch)
   // while the chunk is in flight swaps S.bars, so the stale chunk is dropped.
   async function ensureAhead(idx, n) {
-    var margin = 2 * 288 + 2 * (n || 0);
+    var margin = 2 * 86400 / base() + 2 * (n || 0);
     if (idx + margin < S.bars.length) return true;
     var bars = S.bars, sym = S.inst.symbol, my = epoch;
     var lastMonth = iso(bars[bars.length - 1].time).slice(0, 7);
     var nm = D.nextMonth(sym, lastMonth);
     if (!nm) return false;
-    var more = await D.loadChunk(sym, nm);
+    var more = await D.loadChunk(sym, nm, D.tfOf(session.clock));
     if (S.bars !== bars || my !== epoch) return false;
     var lastT = bars[bars.length - 1].time;
     more.forEach(function (b) { if (b.time > lastT) bars.push(b); });
@@ -1230,7 +1270,7 @@
   function shareLink() {
     if (!S.inst) return;
     var url = location.origin + location.pathname +
-      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + S.start + "&at=" + S.cursor;
+      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + S.start + "&at=" + S.cursor + "&clk=" + session.clock;
     function done() { toast("Link copied — it reopens this exact bar."); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this link:", url); });
@@ -1345,9 +1385,6 @@
     }).join("");
 
     var tfSel = $("tf");
-    tfSel.innerHTML = manifest.timeframes.filter(function (t) { return !t.m1; }).map(function (t) {
-      return '<option value="' + t.id + '">' + t.label + "</option>";
-    }).join("");
 
     // Priority: a shared link, then the last local session, then a sane default.
     var params = new URLSearchParams(location.search);
@@ -1358,7 +1395,11 @@
     var from = params.get("from") || session.start || defaultDate(inst);
     var atParam = parseInt(params.get("at"), 10);   // an invalid ?at= is ignored
     var at = isFinite(atParam) && atParam >= 0 ? atParam : null;
+    var clk = params.get("clk");                    // "m1" | "m5" forces a new session's clock
 
+    // Every timeframe until the session's clock is known: openSession rebuilds the list for
+    // that clock and falls back to 5m when it cannot show this one.
+    tfSel.innerHTML = tfOptions(D.timeframes("m1"));
     S.tf = tfId;
     S.tfSec = D.timeframe(tfId).seconds;
     S.unit = T.unitOf(D.timeframe(tfId));
@@ -1397,8 +1438,35 @@
       }
     }
     show(symbol, from);
-    await openSession(from, symbol, at, restart);
+    await openSession(from, symbol, at, restart, clk);
     ticket.drawChecklist();
+  }
+
+  function tfOptions(list) {
+    return list.map(function (t) { return '<option value="' + t.id + '">' + t.label + "</option>"; }).join("");
+  }
+  var STEPS = {
+    m5: [["clock", "step: 5m"], ["sync", "step: chart TF"]],
+    m1: [["clock", "step: 1m"], ["120", "step: 2m"], ["180", "step: 3m"], ["300", "step: 5m"], ["sync", "step: chart TF"]],
+  };
+  /* The timeframes, the step sizes and the badge of the session's clock, rebuilt on every
+     openSession. A timeframe the clock cannot show falls back to 5m, a step it lacks to "clock". */
+  function fillClockControls() {
+    var clock = session.clock === "m1" ? "m1" : "m5", list = D.timeframes(clock);
+    if (!list.some(function (t) { return t.id === S.tf; })) {
+      S.tf = "5m";
+      session.tf = S.tf;
+    }
+    var tf = D.timeframe(S.tf);
+    S.tfSec = tf.seconds;
+    S.unit = T.unitOf(tf);
+    $("tf").innerHTML = tfOptions(list);
+    $("tf").value = S.tf;
+    var steps = STEPS[clock];
+    $("stepSel").innerHTML = steps.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + "</option>"; }).join("");
+    $("stepSel").value = steps.some(function (s) { return s[0] === session.prefs.step; }) ? session.prefs.step : "clock";
+    $("clockBadge").textContent = clock === "m1" ? "M1 clock" : "M5 clock";
+    $("clockBadge").title = clock === "m1" ? "Fills resolve on 1-minute bars." : "Fills resolve on 5-minute bars.";
   }
 
   function defaultDate(inst) {
@@ -1440,7 +1508,6 @@
   $("next10").onclick = function () { next(10); };
   $("prev1").onclick = stepBack;
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
-  $("stepSel").value = session.prefs.step === "sync" ? "sync" : "clock";
   $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
   S.chartType = CANDLE_TYPES[session.prefs.chartType] ? session.prefs.chartType : "candles";
   applyChartType();
@@ -1846,6 +1913,7 @@
 
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName, chart: chart, S: S, D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
+    base: function () { return D.baseSeconds(session.clock); },
     SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions

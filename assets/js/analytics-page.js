@@ -226,14 +226,15 @@
 
   /* --- simulators ----------------------------------------------------------- */
   var initPromise = null;
-  function loadBars(symbol, months) {
+  /* `tf` is "1m" for a row traded on the M1 clock (sim.js passes it); anything else is M5. */
+  function loadBars(symbol, months, tf) {
     if (!initPromise) {
       initPromise = D.init();
       initPromise.catch(function () { initPromise = null; });     // a failed load must not be cached: the next run retries
     }
     return initPromise.then(function () {
       var inst = D.instrument(symbol), have = inst ? inst.months : [];
-      return Promise.all(months.filter(function (m) { return have.indexOf(m) !== -1; }).map(function (m) { return D.loadChunk(symbol, m); }));
+      return Promise.all(months.filter(function (m) { return have.indexOf(m) !== -1; }).map(function (m) { return D.loadChunk(symbol, m, tf); }));
     }).then(function (parts) { return [].concat.apply([], parts); });
   }
   /* No look-ahead: a row is re-priced only on bars its session has replayed. A session saved
@@ -273,6 +274,13 @@
     });
   }
 
+  /* Which clock the ambiguous bars were on: an M5 bar spans five minutes the M1 clock can order. */
+  function ambiguousText(n, by) {
+    var m5 = (by && by.m5) || 0, m1 = (by && by.m1) || 0;
+    var which = m5 && m1 ? "M5 clock: " + m5 + ", M1 clock: " + m1 : m1 ? "M1 clock" : "M5 clock";
+    return plural(n, "bar", "bars") + " spanned both the stop and a target (" + which + "); " +
+      (n === 1 ? "it was" : "each was") + " booked as the stop.";
+  }
   function renderHonesty(s) {
     var m = s.n < 3 ? NaN : S.minTRL(view.map(function (t) { return t.r; }));
     var text;
@@ -284,9 +292,7 @@
     $("mixed").hidden = !s.mixedPresets;
     $("mixed").textContent = s.mixedPresets ? "Mixed cost presets (" + s.presets.join(", ") + ") — compare like with like." : "";
     $("ambiguous").hidden = !s.ambiguous;
-    $("ambiguous").textContent = s.ambiguous
-      ? plural(s.ambiguous, "bar", "bars") + " spanned both the stop and a target; " + (s.ambiguous === 1 ? "it was" : "each was") + " booked as the stop."
-      : "";
+    $("ambiguous").textContent = s.ambiguous ? ambiguousText(s.ambiguous, s.ambiguousByClock) : "";
     $("legacyNote").hidden = !view.some(function (t) { return t.legacy; });
   }
 

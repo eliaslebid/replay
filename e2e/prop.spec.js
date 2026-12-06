@@ -92,8 +92,9 @@ test("a session inside its limits stays open; a breach inside a +10 step is not 
   await page.click("#next10");
   await expect(page.locator("#propBanner")).toContainText("Failed");
   // The clock stopped on the bar that breached, not ten bars on.
-  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 300);
-  expect(await R(page, () => window.__replay.session.propState.statusTs)).toBe(before + 300);
+  const base = await R(page, () => window.__replay.base());
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + base);
+  expect(await R(page, () => window.__replay.session.propState.statusTs)).toBe(before + base);
 });
 
 test("a latched session still steps by the full amount", async ({ page }) => {
@@ -107,7 +108,8 @@ test("a latched session still steps by the full amount", async ({ page }) => {
   await R(page, () => window.__replay.act(window.__replay.session.book.orders[0].id, "close", "all"));
   const before = await R(page, () => window.__replay.session.clockTs);
   await page.click("#next10");
-  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 3000);   // ten M5 bars, not one
+  const base = await R(page, () => window.__replay.base());
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(before + 10 * base);   // ten clock bars, not one
   expect(await R(page, () => window.__replay.session.status)).toBe("failed");
 });
 
@@ -226,7 +228,7 @@ test("a prop session does not step while a symbol with a live order is still loa
     return g[g.length - 1].time > window.__replay.session.clockTs;
   })).toBe(true);
   await page.click("#next1");
-  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock + 300);
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock + await R(page, () => window.__replay.base()));
 });
 
 test("Reset is refused once a prop session has started: the journal, and so the balance, stay", async ({ page }) => {

@@ -99,7 +99,9 @@
   function card(r) {
     var meta = [];
     if (r.symbols.length) meta.push(esc(r.symbols.join(", ")));
-    meta.push(esc(r.start || "no start date"));
+    // The clock is set when the session first opens: M1 or M5 for good.
+    var clk = r.clock === "m1" || r.clock === "m5" ? ' <span class="clk">' + r.clock.toUpperCase() + "</span>" : "";
+    meta.push(esc(r.start || "no start date") + clk);
     meta.push(r.trades + (r.trades === 1 ? " trade" : " trades"));
     meta.push('<span class="' + (r.net < 0 ? "neg" : r.net > 0 ? "pos" : "") + '">' + money(r.net) + "</span>");
     meta.push("from " + plain(r.startBalance));

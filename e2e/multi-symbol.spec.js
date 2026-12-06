@@ -207,3 +207,25 @@ test("a 0.5.0 session whose bars fail to load is not converted, and stays stored
   expect("clockTs" in after && after.clockTs != null).toBe(false);
   expect(JSON.parse(stored).cursor).toBe(30000);
 });
+
+test("in an M1 session a second symbol joins on 1-minute bars and the same clock time", async ({ page }) => {
+  const errors = await openFresh(page, "/app/?sym=EURUSD&from=2025-03-03");
+  expect(await R(page, () => window.__replay.session.clock)).toBe("m1");
+  await page.selectOption("#symbol", "GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
+  await page.click("#next10");
+  const s = await R(page, () => {
+    const r = window.__replay, ser = r.SER(), t = r.session.clockTs;
+    return { syms: Object.keys(ser).sort(), bases: Object.keys(ser).sort().map((k) => ser[k].base),
+      gaps: Object.keys(ser).sort().map((k) => ser[k].bars[1].time - ser[k].bars[0].time),
+      at: Object.keys(ser).sort().map((k) => { const b = ser[k].bars; let i = b.length - 1; while (i > 0 && b[i].time > t) i--; return b[i].time; }),
+      base: r.base(), t: t };
+  });
+  expect(s.syms).toEqual(["EURUSD", "GBPUSD"]);
+  expect(s.bases).toEqual([60, 60]);
+  expect(s.gaps).toEqual([60, 60]);
+  expect(s.base).toBe(60);
+  expect(s.at).toEqual([s.t, s.t]);
+  expect(errors).toEqual([]);
+});

@@ -107,3 +107,28 @@ test("markup in a session name, symbol, tag or model is shown as text, never run
   await expect(page.locator("#byModel")).toContainText("toString");
   expect(errors).toEqual([]);
 });
+
+test("the ambiguous line names the clock each ambiguous bar was on", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(() => {
+    const t0 = Date.parse("2025-03-03T08:00:00Z") / 1000;
+    const row = (i, extra) => Object.assign({
+      id: i, key: i + "@" + (t0 + i * 3600 + 1800), symbol: "EURUSD", dir: "long", type: "market",
+      placedTime: t0 + i * 3600, fillTime: t0 + i * 3600, exitTime: t0 + i * 3600 + 1800, entry: 1.05, sl: 1.049,
+      targets: [{ price: 1.052, pct: 1 }], lots: 1, r: -1, cash: -100, reason: "stop", legs: [], mfeR: 0.5, maeR: -1,
+      costs: "research", tags: [], model: null, session: "LO", digits: 5, actions: 0,
+    }, extra);
+    const journal = [row(1, { clock: "m1", ambiguousBars: 2 }), row(2, { ambiguousBars: 1 })];   // the second as 0.6.0 wrote it
+    const s = { v: 2, id: "clk", name: "Clocks", startBalance: 10000, symbols: ["EURUSD"], symbol: "EURUSD", tf: "5m",
+      start: "2025-03-03", clockTs: null, book: { orders: [], seq: 2 }, journal: journal, booked: {}, drawings: {},
+      prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+    localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "clk", ids: ["clk"] }));
+    localStorage.setItem("smcreplay.s.clk", JSON.stringify(s));
+  });
+  await page.goto("/app/analytics/");
+  await expect(page.locator("#ambiguous")).toContainText("3 bars");
+  await expect(page.locator("#ambiguous")).toContainText("M5 clock: 1");
+  await expect(page.locator("#ambiguous")).toContainText("M1 clock: 2");
+  expect(errors).toEqual([]);
+});

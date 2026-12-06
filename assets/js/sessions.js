@@ -54,7 +54,7 @@
         var net = s.journal.reduce(function (a, r) { return r.legacy ? a : a + (r.cash || 0); }, 0);
         return { id: s.id, name: s.name, startBalance: s.startBalance, symbols: s.symbols.slice(), start: s.start,
           createdAt: s.createdAt, trades: s.journal.length, net: net, status: s.status, prop: s.prop,
-          strategyId: s.strategyId, current: idx.current === id, bytes: raw ? raw.length * 2 : 0 };
+          strategyId: s.strategyId, clock: s.clock, current: idx.current === id, bytes: raw ? raw.length * 2 : 0 };
       } catch (e) {
         return null;    // an unreadable session must not take the whole list down
       }
