@@ -1,0 +1,77 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const UI = require("../assets/js/ui.js");
+
+test("monthGrid: six weeks, Monday first, days outside the data are disabled", () => {
+  const g = UI.monthGrid(2025, 2, "2025-03-03", "2025-03-28");
+  assert.strictEqual(g.length, 42);
+  assert.deepStrictEqual(g[0], { iso: "2025-02-24", day: 24, inMonth: false, disabled: true });
+  assert.deepStrictEqual(g[5], { iso: "2025-03-01", day: 1, inMonth: true, disabled: true });
+  assert.deepStrictEqual(g[7], { iso: "2025-03-03", day: 3, inMonth: true, disabled: false });
+  assert.strictEqual(g[32].iso, "2025-03-28");
+  assert.strictEqual(g[32].disabled, false);
+  assert.strictEqual(g[33].disabled, true);
+  assert.strictEqual(g[41].iso, "2025-04-06");
+  assert.ok(UI.monthGrid(2024, 1, "", "").every((c) => !c.disabled));
+  assert.strictEqual(UI.monthGrid(2024, 1, "", "").filter((c) => c.inMonth).length, 29);
+});
+
+test("dates: labels, parsing, formatting", () => {
+  assert.strictEqual(UI.dateLabel("2025-03-03"), "Mon 3 Mar 2025");
+  assert.strictEqual(UI.dateLabel("2023-07-05"), "Wed 5 Jul 2023");
+  assert.strictEqual(UI.dateLabel(""), "");
+  assert.strictEqual(UI.dateLabel("03.03.2025"), "");
+  assert.deepStrictEqual(UI.parseIso("2025-12-31"), { y: 2025, m: 11, d: 31 });
+  assert.strictEqual(UI.parseIso("nope"), null);
+  assert.strictEqual(UI.isoDate(2025, 0, 9), "2025-01-09");
+});
+
+test("hex: three and six digits, rgb(), and nothing else", () => {
+  assert.strictEqual(UI.hex("#ABC"), "#aabbcc");
+  assert.strictEqual(UI.hex("4cc286"), "#4cc286");
+  assert.strictEqual(UI.hex(" #E0687A "), "#e0687a");
+  assert.strictEqual(UI.hex("rgb(76, 194, 134)"), "#4cc286");
+  assert.strictEqual(UI.hex("rgba(0 0 0 / 50%)"), "#000000");
+  assert.strictEqual(UI.hex("rgb(300, 0, 0)"), null);
+  assert.strictEqual(UI.hex("red"), null);
+  assert.strictEqual(UI.hex("#12345"), null);
+  assert.strictEqual(UI.hex(null), null);
+});
+
+test("nextIndex skips disabled items and wraps", () => {
+  const items = [{}, { disabled: true }, {}, {}];
+  assert.strictEqual(UI.nextIndex(items, 0, 1), 2);
+  assert.strictEqual(UI.nextIndex(items, 3, 1), 0);
+  assert.strictEqual(UI.nextIndex(items, 2, -1), 0);
+  assert.strictEqual(UI.nextIndex(items, 0, -1), 3);
+  assert.strictEqual(UI.nextIndex(items, -1, 1), 0);
+  assert.strictEqual(UI.nextIndex([{ disabled: true }], 0, 1), -1);
+  assert.strictEqual(UI.nextIndex([], 0, 1), -1);
+});
+
+test("typeAhead finds the next label with the prefix, after the current item", () => {
+  const items = [{ label: "Research" }, { label: "Light" }, { label: "Medium" }, { label: "Left", disabled: true }, { label: "London" }];
+  assert.strictEqual(UI.typeAhead(items, -1, "l"), 1);
+  assert.strictEqual(UI.typeAhead(items, 1, "l"), 4);
+  assert.strictEqual(UI.typeAhead(items, 4, "L"), 1);
+  assert.strictEqual(UI.typeAhead(items, 0, "me"), 2);
+  assert.strictEqual(UI.typeAhead(items, 0, "z"), -1);
+  assert.strictEqual(UI.typeAhead(items, 0, ""), -1);
+});
+
+test("place: under the anchor, over it when there is no room, never outside the window", () => {
+  assert.deepStrictEqual(UI.place({ left: 100, top: 40, bottom: 70 }, 200, 300, 1000, 800, 6), { left: 100, top: 76, up: false });
+  assert.deepStrictEqual(UI.place({ left: 100, top: 700, bottom: 730 }, 200, 300, 1000, 800, 6), { left: 100, top: 394, up: true });
+  assert.deepStrictEqual(UI.place({ left: 900, top: 40, bottom: 70 }, 200, 300, 1000, 800, 6), { left: 792, top: 76, up: false });
+  assert.deepStrictEqual(UI.place({ left: -20, top: 40, bottom: 70 }, 200, 300, 1000, 800, 6), { left: 8, top: 76, up: false });
+  // Too tall for either side: it stays below and is pulled up to fit.
+  assert.deepStrictEqual(UI.place({ left: 100, top: 200, bottom: 230 }, 200, 700, 1000, 800, 6), { left: 100, top: 92, up: false });
+});
+
+test("splitKey reads a trailing shortcut out of a title", () => {
+  assert.deepStrictEqual(UI.splitKey("Play/pause (P)"), { text: "Play/pause", key: "P" });
+  assert.deepStrictEqual(UI.splitKey("Redo (⇧⌘Z)"), { text: "Redo", key: "⇧⌘Z" });
+  assert.deepStrictEqual(UI.splitKey("Magnet: off (click to cycle)"), { text: "Magnet: off (click to cycle)", key: "" });
+  assert.deepStrictEqual(UI.splitKey("Light theme"), { text: "Light theme", key: "" });
+  assert.deepStrictEqual(UI.splitKey(""), { text: "", key: "" });
+});
