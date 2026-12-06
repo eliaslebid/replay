@@ -937,12 +937,15 @@
     return list.some(function (t) { return t.id === tf; }) ? tf : "5m";
   }
   /* After a session load, every other pane takes its slot's symbol (when the session
-     still has it; else `fallback`) and timeframe from the new series. */
+     still has it; else `fallback`, the symbol just charted) and timeframe from the new
+     series. With symbol or timeframe sync on, it takes the active pane's instead. */
   function syncPassive(fallback) {
+    var sync = session.layout.sync;
     panes.forEach(function (p) {
       if (p === activePane()) return;
       var slot = session.layout.panes[slotOf(p)] || {};
-      setPane(p, SER[slot.symbol] ? slot.symbol : fallback, clockTf(slot.tf || "5m"), true);
+      var sym = !sync.symbol && SER[slot.symbol] ? slot.symbol : fallback;
+      setPane(p, sym, clockTf(sync.tf ? S.tf : slot.tf || "5m"), true);
     });
     fillHeads();
     layoutChrome();

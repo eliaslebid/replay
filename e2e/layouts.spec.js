@@ -273,3 +273,30 @@ test("the timeframe sync toggle can be pressed while a stored layout is still lo
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
   expect((await panes(page)).map((p) => p.symbol)).toEqual(["EURUSD", "EURUSD"]);
 });
+
+test("with symbol sync on, every chart charts the loaded symbol after Load", async ({ page }) => {
+  await open(page);
+  await layout(page, "2");
+  await page.click("#syncSym");
+  await page.selectOption("#symbol", "GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  expect((await panes(page)).map((p) => p.symbol)).toEqual(["GBPUSD", "GBPUSD"]);
+  await page.fill("#start", "2025-03-11");
+  await page.click("#load");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  expect(await R(page, () => window.__replay.start)).toBe("2025-03-11");
+  expect((await panes(page)).map((p) => p.symbol)).toEqual(["GBPUSD", "GBPUSD"]);
+});
+
+test("with symbol and timeframe sync on, a link to another symbol and date charts it on every chart", async ({ page }) => {
+  await open(page);
+  await layout(page, "2");
+  await page.selectOption("#paneSym1", "GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await page.click("#syncSym");
+  await page.click("#syncTf");
+  expect((await panes(page)).map((p) => [p.symbol, p.tf])).toEqual([["EURUSD", "5m"], ["EURUSD", "5m"]]);
+  await page.goto("/app/?sym=GBPUSD&tf=15m&from=2025-03-11");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  expect((await panes(page)).map((p) => [p.symbol, p.tf])).toEqual([["GBPUSD", "15m"], ["GBPUSD", "15m"]]);
+});
