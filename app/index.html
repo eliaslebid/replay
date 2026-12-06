@@ -103,6 +103,31 @@
       <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
+    <div class="quicktrade" id="quicktrade" role="group" aria-label="Quick order">
+      <button id="qSell" class="qs" disabled><small>SELL</small><b id="qBid">—</b></button>
+      <div class="ql">
+        <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" title="Lots" size="4" />
+        <label class="qbr" title="With the default stop and a 2R target"><input type="checkbox" id="qBrackets" checked /> stop / 2R</label>
+      </div>
+      <button id="qBuy" class="qb" disabled><small>BUY</small><b id="qAsk">—</b></button>
+    </div>
+    <div class="replaybar" id="replaybar" role="group" aria-label="Replay">
+      <button type="button" class="rb-grip" data-icon="grip" aria-label="Move the replay bar" title="Drag to move; double-click to put it back"></button>
+      <button id="prev1" class="rb-sq" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules" aria-label="Step back"><span class="rbi" data-icon="stepb" aria-hidden="true"></span></button>
+      <button id="play" class="rb-play" disabled title="Play/pause (P)"><span class="rbi" data-icon="play" aria-hidden="true"></span><span class="visually-hidden">Auto</span></button>
+      <button id="next1" class="rb-sq" disabled title="Reveal the next bar (N or →)" aria-label="Next bar"><span class="rbi" data-icon="stepf" aria-hidden="true"></span></button>
+      <button id="next10" disabled title="Reveal ten bars" aria-label="Ten bars"><span class="rbi" data-icon="skip" aria-hidden="true"></span><span>10</span></button>
+      <i class="tsep" aria-hidden="true"></i>
+      <label for="speed" class="visually-hidden">Playback speed</label>
+      <select id="speed" aria-label="Playback speed">
+        <option value="700">0.5×</option>
+        <option value="350" selected>1×</option>
+        <option value="150">2×</option>
+        <option value="60">5×</option>
+      </select>
+      <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
+      <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
+    </div>
     <div class="rangebar" id="rangebar" role="toolbar" aria-label="Visible range, session date and price scale">
       <div id="ranges" class="ranges" role="group" aria-label="Visible range">
         <button data-range="1" title="Show the last day">1D</button><button data-range="5" title="Show the last 5 days">5D</button><button data-range="30" title="Show the last month">1M</button><button data-range="91" title="Show the last 3 months">3M</button><button data-range="182" title="Show the last 6 months">6M</button><button data-range="365" title="Show the last year">1Y</button><button data-range="0" title="Show every bar">All</button>
@@ -125,39 +150,21 @@
       </div>
     </div>
     <section id="positions" class="positions" aria-label="Positions and orders">
-      <nav class="ptabs" role="tablist">
-        <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
-        <button role="tab" data-tab="pending" aria-selected="false">Orders <span class="count">0</span></button>
-        <button role="tab" data-tab="closed" aria-selected="false">History <span class="count">0</span></button>
-      </nav>
+      <div class="phead">
+        <nav class="ptabs" role="tablist">
+          <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
+          <button role="tab" data-tab="pending" aria-selected="false">Orders <span class="count">0</span></button>
+          <button role="tab" data-tab="closed" aria-selected="false">History <span class="count">0</span></button>
+        </nav>
+        <span class="grow"></span>
+        <div class="acct" id="acct" aria-live="polite">
+          <span class="bal">—</span><span class="eq"></span>
+          <button id="hideBal" class="btn-ghost" data-icon="eye" title="Hide balances" aria-label="Hide balances"></button>
+        </div>
+        <button id="posToggle" type="button" class="ptoggle" data-icon="chev" aria-expanded="true" aria-controls="ptable" aria-label="Positions panel" title="Collapse the panel"></button>
+      </div>
       <div class="ptable" id="ptable"></div>
     </section>
-    <footer class="quickbar" id="quickbar">
-      <div class="pgroup">
-        <button id="qBuy" class="btn-go" disabled>Buy</button><button id="qSell" class="btn-sell" disabled>Sell</button>
-        <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" size="4" /> lots
-        <label class="chk"><input type="checkbox" id="qBrackets" checked /> default stop/2R</label>
-      </div>
-      <div class="pgroup replay" role="group" aria-label="Replay">
-        <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
-        <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
-        <label for="speed" class="visually-hidden">Playback speed</label>
-        <select id="speed" aria-label="Playback speed">
-          <option value="700">0.5×</option>
-          <option value="350" selected>1×</option>
-          <option value="150">2×</option>
-          <option value="60">5×</option>
-        </select>
-        <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
-        <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
-        <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
-        <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
-      </div>
-      <div class="acct" id="acct" aria-live="polite">
-        <span class="bal">—</span><span class="eq"></span>
-        <button id="hideBal" class="btn-ghost" title="Hide balances" aria-label="Hide balances">◐</button>
-      </div>
-    </footer>
   </div>
 
   <aside class="panel" aria-label="Trading panel">

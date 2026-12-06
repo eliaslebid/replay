@@ -1,5 +1,6 @@
 // The workspace laid out as a trading terminal: a toolbar with the symbol, a row of
-// timeframes and the chart settings; the chart; a range bar; positions; a replay bar.
+// timeframes and the chart settings; the chart, with the replay bar and the quick order
+// floating on it; a range bar; positions with the balance in their head.
 const { test, expect } = require("@playwright/test");
 const { arm } = require("./arm");
 
@@ -69,31 +70,51 @@ test("a session on the M1 clock pins 1m as well, and the arrow holds all sixteen
   await expect(page.locator("#chart .chartlegend .ltitle")).toHaveText("EURUSD · M1");
 });
 
-test("at 1440 wide the three bars are one row each and the chart column reads top to bottom: toolbar, chart, range, positions, replay", async ({ page }) => {
+test("at 1440 wide the toolbar and the range bar are one row each, the column reads toolbar, chart, range, positions, and the replay bar and the quick order float on the chart", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");   // the M1 clock: the widest toolbar
+  await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");   // the M1 clock: the widest toolbar and step list
   const g = await R(page, () => {
-    const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, left: r.left, right: r.right }; };
+    const box = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: r.height, left: r.left, right: r.right, w: r.width }; };
     const inside = (sel, bar) => [...document.querySelectorAll(sel)].every((el) => {
       const r = el.getBoundingClientRect(), b = document.querySelector(bar).getBoundingClientRect();
       return r.width === 0 || (r.left >= b.left - 0.5 && r.right <= b.right + 0.5);
     });
-    return { top: box(".topbar"), rail: box(".rail"), chart: box("#panes"), range: box("#rangebar"), pos: box("#positions"), play: box("#quickbar"),
-      panel: box(".panel"), h: window.innerHeight,
-      fit: inside(".topbar > *", ".topbar") && inside("#rangebar > *", "#rangebar") && inside("#quickbar > *", "#quickbar") };
+    // one row: every child that shows sits on the first one's centre line
+    const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+    const kids = [...document.querySelectorAll("#replaybar > *")].filter((e) => e.offsetWidth > 0);
+    return { top: box(".topbar"), rail: box(".rail"), chart: box("#panes"), range: box("#rangebar"), pos: box("#positions"), play: box("#replaybar"),
+      quick: box("#quicktrade"), panel: box(".panel"), h: window.innerHeight,
+      playOff: Math.max.apply(null, kids.map((e) => Math.abs(mid(e) - mid(kids[0])))),
+      fit: inside(".topbar > *", ".topbar") && inside("#rangebar > *", "#rangebar") && inside("#replaybar > *", "#replaybar") && inside("#quicktrade > *", "#quicktrade") };
   });
   expect(g.top.h).toBeLessThanOrEqual(42);
   expect(g.range.h).toBeLessThanOrEqual(38);
   expect(g.play.h).toBeLessThanOrEqual(46);
+  expect(g.playOff, "the replay bar is one row").toBeLessThanOrEqual(2);
   expect(g.fit).toBe(true);
   expect(g.top.top).toBe(0);
   expect(g.chart.top).toBeGreaterThanOrEqual(g.top.bottom - 0.5);
   expect(g.rail.top).toBeGreaterThanOrEqual(g.top.bottom - 0.5);
   expect(g.rail.right).toBeLessThanOrEqual(g.chart.left + 0.5);
-  expect(g.range.top).toBeGreaterThanOrEqual(g.chart.bottom - 0.5);
+  // the range bar directly under the charts, the positions under it and ending at the window's bottom
+  expect(Math.abs(g.range.top - g.chart.bottom)).toBeLessThanOrEqual(0.5);
   expect(g.pos.top).toBeGreaterThanOrEqual(g.range.bottom - 0.5);
-  expect(g.play.top).toBeGreaterThanOrEqual(g.pos.bottom - 0.5);
-  expect(g.play.bottom).toBeLessThanOrEqual(g.h + 0.5);
+  expect(g.pos.bottom).toBeLessThanOrEqual(g.h + 0.5);
+  expect(g.pos.bottom).toBeGreaterThanOrEqual(g.h - 0.5);
+  // the replay bar inside the charts' rectangle, centred on it, 30px above its bottom
+  expect(g.play.left).toBeGreaterThanOrEqual(g.chart.left - 0.5);
+  expect(g.play.right).toBeLessThanOrEqual(g.chart.right + 0.5);
+  expect(g.play.top).toBeGreaterThanOrEqual(g.chart.top - 0.5);
+  expect(g.play.bottom).toBeLessThanOrEqual(g.chart.bottom + 0.5);
+  expect(Math.abs((g.play.left + g.play.right) / 2 - (g.chart.left + g.chart.right) / 2)).toBeLessThanOrEqual(2);
+  expect(Math.abs(g.chart.bottom - g.play.bottom - 30)).toBeLessThanOrEqual(1);
+  // the quick order inside the charts' rectangle at its top-left, under the legend
+  expect(g.quick.left).toBeGreaterThanOrEqual(g.chart.left - 0.5);
+  expect(g.quick.top).toBeGreaterThanOrEqual(g.chart.top - 0.5);
+  expect(g.quick.left - g.chart.left).toBeLessThanOrEqual(16);
+  expect(g.quick.top - g.chart.top).toBeLessThanOrEqual(60);
+  expect(g.quick.right).toBeLessThanOrEqual(g.chart.left + g.chart.w / 2);
+  expect(g.quick.bottom).toBeLessThanOrEqual(g.chart.top + g.chart.h / 2);
   expect(g.panel.left).toBeGreaterThanOrEqual(g.chart.right - 0.5);
   expect(g.chart.h).toBeGreaterThan(500);
 });
@@ -159,11 +180,16 @@ test("the toolbar's undo and redo buttons do what ⌘Z and ⇧⌘Z do", async ({
   expect(await count()).toBe(1);
 });
 
-test("the replay controls sit in the bottom bar and still drive the clock; the date, Load and the clock are in the range bar", async ({ page }) => {
+test("the replay controls sit in the replay bar and still drive the clock; the quick order is on the chart, the balance in the positions; the date, Load and the clock are in the range bar", async ({ page }) => {
   await open(page);
-  for (const id of ["prev1", "play", "speed", "next1", "next10", "stepSel", "jumpSel", "qBuy", "qSell", "acct"]) {
-    expect(await R(page, (i) => !!document.getElementById(i).closest("#quickbar"), id), id).toBe(true);
+  for (const id of ["prev1", "play", "speed", "next1", "next10", "stepSel", "jumpSel"]) {
+    expect(await R(page, (i) => !!document.getElementById(i).closest("#replaybar"), id), id).toBe(true);
   }
+  for (const id of ["qBuy", "qSell", "qLots", "qBrackets"]) {
+    expect(await R(page, (i) => !!document.getElementById(i).closest("#quicktrade"), id), id).toBe(true);
+  }
+  expect(await R(page, () => !!document.getElementById("acct").closest("#positions"))).toBe(true);
+  expect(await R(page, () => document.getElementById("quickbar"))).toBeNull();
   for (const id of ["ranges", "start", "load", "random", "clock", "tz", "scaleBtns"]) {
     expect(await R(page, (i) => !!document.getElementById(i).closest("#rangebar"), id), id).toBe(true);
   }

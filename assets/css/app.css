@@ -129,18 +129,18 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 
 /* --- layout --------------------------------------------------------------- */
 /* Chart column and side panel. The chart column is, top to bottom: toolbar, rail and
-   charts, range bar, positions, replay bar. */
+   charts (the replay bar and the quick order float on them), range bar, positions. */
 .appmain {
   display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w);
   /* The row must be allowed to shrink below its content, or the rail's height pushes
-     the replay bar and the bottom of the side panel under the window. */
+     the positions and the bottom of the side panel under the window. */
   grid-template-rows: minmax(0, 1fr);
   height: 100vh; height: 100dvh;
 }
 .chartwrap {
   position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0;
-  display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "top top" "rail chart" "range range" "pos pos" "play play";
+  display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "top top" "rail chart" "range range" "pos pos";
 }
 #panes { grid-area: chart; position: relative; min-width: 0; min-height: 0; }
 /* One pane per chart; a chart fills its pane. */
@@ -265,14 +265,13 @@ tbody tr:hover { background: var(--ink-3); }
   /* A narrower chart column keeps the bars on one row: the less used ranges step back. */
   .ranges button[data-range="91"], .ranges button[data-range="182"] { display: none; }
   .rangebar .clkbadge { display: none; }
-  .quickbar { gap: 8px; }
-  .quickbar .pgroup { gap: 4px; }
-  .quickbar select, .quickbar button { padding: 5px 6px; }
 }
 @media (max-width: 900px) {
   body { overflow: auto; }
   .appmain { grid-template-columns: 1fr; height: auto; }
-  .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto; }
+  /* The replay bar and the quick order leave the chart for rows of their own under it. */
+  .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto auto;
+    grid-template-areas: "top top" "rail chart" "play play" "quick quick" "range range" "pos pos"; }
   .panel { max-height: none; overflow: visible; }
   /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
@@ -285,8 +284,8 @@ tbody tr:hover { background: var(--ink-3); }
   .rangebar input[type="date"] { max-width: 150px; }
   .topbar select, .topbar .ui-select { max-width: 108px; }
   /* The rail lies along the top of the chart and scrolls sideways. */
-  .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto;
-    grid-template-areas: "top" "rail" "chart" "range" "pos" "play"; }
+  .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto auto;
+    grid-template-areas: "top" "rail" "chart" "play" "quick" "range" "pos"; }
   .rail { flex-direction: row; height: 44px; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
   .rail button { flex: 0 0 auto; }
   .rail hr { width: 1px; height: 24px; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
@@ -299,19 +298,36 @@ tbody tr:hover { background: var(--ink-3); }
 .chartwrap > .veil { grid-row: 1 / -1; grid-column: 1 / -1; }
 .positions { grid-area: pos; position: relative; z-index: 6; background: var(--ink-2);
   border-top: 1px solid var(--line); max-height: 34vh; overflow: auto; font-size: .78rem; }
-.ptabs { display: flex; gap: 4px; padding: 4px 8px; position: sticky; top: 0; background: inherit; }
+/* The head: the tabs, then the balance, the eye and the collapse button (the mockup's .acc-h). */
+.phead { display: flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 6px 0 4px; position: sticky; top: 0; z-index: 1;
+  background: inherit; border-bottom: 1px solid var(--line-soft); }
+.ptabs { display: flex; gap: 0; align-self: stretch; }
+.ptabs button { height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
+  color: var(--text-2); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ptabs button:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--line); }
+.ptabs button[aria-selected="true"], .ptabs button[aria-selected="true"]:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--amber); }
+.phead .ptoggle, .phead #hideBal { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-2);
+  display: grid; place-items: center; flex: none; }
+.phead .ptoggle:hover:not(:disabled), .phead #hideBal:hover:not(:disabled) { background: var(--ink-3); color: var(--text); }
+.phead .ptoggle .ic { width: 14px; height: 14px; transition: transform .15s; }
+.positions.is-collapsed .ptoggle .ic { transform: rotate(180deg); }
+.positions.is-collapsed .ptable { display: none; }
+.positions.is-collapsed .phead { border-bottom-color: transparent; }
+.ptable .empty { margin: 0; padding: 10px 12px; }
 .ptabs button[aria-selected="true"] { background: var(--ink-3); }
-.ptabs .count { opacity: .7; margin-left: 4px; }
+.ptabs .count { font: 500 10px/14px var(--ff); padding: 0 5px; border-radius: 7px; background: var(--ink-3); color: var(--text-2); }
 .ptable table { width: 100%; border-collapse: collapse; }
 .ptable td, .ptable th { padding: 3px 8px; text-align: right; white-space: nowrap; }
 .ptable .l { text-align: left; }
 .ptable td.long { color: var(--up); } .ptable td.short { color: var(--down); }
 .ptable .acts button { font-size: .7rem; padding: 1px 6px; margin-left: 2px; }
-.acct { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: .74rem; }
-.acct .bal { color: var(--text); }
-.acct .eq { color: var(--text-2); }
-.acct button { padding: 1px 6px; }
-@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } }
+/* The balance as the mockup's .kv: a quiet label, the figure in the text colour. */
+.acct { display: flex; align-items: center; gap: 0; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
+.acct .bal { display: flex; align-items: baseline; gap: 6px; padding: 0 10px 0 12px; border-left: 1px solid var(--line-soft); font: 500 12px var(--ff); color: var(--text); }
+.acct .bal::before { content: "Balance"; font: 400 11px var(--ff); color: var(--text-3); }
+.acct .eq { padding-right: 8px; font: 500 12px var(--ff); color: var(--text-2); }
+.acct .eq:empty { display: none; }
+@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } .acct .bal::before { content: none; } }
 .acct { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 901px) {
   body { display: flex; flex-direction: column; }
@@ -344,33 +360,75 @@ tbody tr:hover { background: var(--ink-3); }
 .error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--down); }
 .btn-sell { background: var(--dn-bg); border-color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); color: var(--down); }
 .btn-sell:hover:not(:disabled) { border-color: var(--down); }
-/* --- replay bar: quick orders, the replay controls, the balance ----------------- */
-.quickbar { grid-area: play; position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
-  min-height: var(--bar-h); padding: 5px 10px; background: var(--ink-2); border-top: 1px solid var(--line); font-size: .76rem; color: var(--text-2); }
-.quickbar .pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.quickbar .pgroup.replay { flex: 0 1 auto; }
-.quickbar .chk { margin: 0 0 0 6px; white-space: nowrap; }
-.quickbar input[inputmode] { width: 3.4rem; }
-.quickbar select, .quickbar button { padding: 5px 8px; }
-.quickbar [data-for="stepSel"] { width: 7.4rem; }
-.quickbar [data-for="jumpSel"] { width: 6.2rem; }
-.quickbar .acct { margin-left: 0; }
-@media (min-width: 901px) and (max-width: 1320px) {
-  /* A console face is wider than the sans it replaced: the replay bar takes tighter type and groups. */
-  .quickbar { gap: 6px 8px; padding: 5px 8px; font-size: .7rem; }
-  .quickbar .pgroup, .quickbar .pgroup.replay { gap: 3px; }
-  .quickbar select, .quickbar button, .quickbar .ui-select { padding: 5px 5px; font-size: .7rem; }
-  .quickbar .chk { margin-left: 3px; gap: 4px; }
-  .quickbar .acct { gap: 4px; font-size: .7rem; }
+/* --- on the chart: the floating replay bar and the quick order ---------------------- */
+/* Both sit in the charts' grid cell like the favourites strip. The replay bar floats 30px above
+   the bottom, centred; a drag offsets it by --rb-dx / --rb-dy (app.js keeps it on the charts). */
+.replaybar {
+  grid-area: chart; align-self: end; justify-self: center; margin-bottom: 30px; max-width: calc(100% - 16px);
+  position: relative; z-index: 6; display: flex; align-items: center; gap: 2px; min-height: 42px; padding: 4px 6px 4px 2px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 12px; box-shadow: var(--sh);
+  transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)); font-size: 12px; color: var(--t2); white-space: nowrap;
 }
-@media (min-width: 1240px) and (max-width: 1320px) {
-  /* ...and keeps to one row: the open P&L gives way (with an ellipsis) before a control does;
-     the equity is in the balance's tooltip. Narrower than this the bar wraps, as it always did. */
-  .quickbar { flex-wrap: nowrap; }
-  .quickbar .pgroup, .quickbar .pgroup.replay { flex: 0 0 auto; flex-wrap: nowrap; }
-  .quickbar .acct { flex: 0 1 auto; min-width: 0; }
-  .quickbar .acct .bal, .quickbar .acct .eq { overflow: hidden; text-overflow: ellipsis; }
-  .quickbar .acct .eq { min-width: 0; flex: 0 1 auto; }
+.replaybar button, .replaybar .ui-select {
+  height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; flex: none;
+}
+.replaybar button:hover:not(:disabled), .replaybar .ui-select:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.replaybar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--am); }
+.replaybar .rb-sq { width: 32px; padding: 0; }
+.replaybar .rb-play, .replaybar .rb-play:hover:not(:disabled) { width: 44px; padding: 0; margin: 0 2px; border-radius: 8px; background: var(--am); color: var(--am-ink); }
+.replaybar .rb-play:hover:not(:disabled) { background: var(--am-lift); }
+.replaybar .rb-grip { width: 20px; min-width: 20px; padding: 0; color: var(--t3); cursor: grab; touch-action: none; }
+.replaybar .rb-grip:active { cursor: grabbing; }
+.replaybar .rb-grip:hover:not(:disabled) { background: transparent; color: var(--t1); }
+.replaybar .rbi { display: inline-flex; }
+.replaybar .rbi .ic, .replaybar .rb-grip .ic { width: 16px; height: 16px; }
+.replaybar #prev1 .ic, .replaybar #next1 .ic, .replaybar #play .ic { fill: currentColor; }
+.replaybar #next10 span:last-child { font-variant-numeric: tabular-nums; }
+.replaybar .tsep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--ln); }
+.replaybar .ui-select .ui-chev { color: var(--t3); }
+
+/* The quick order: SELL over the bid, the lots and the bracket switch, BUY over the ask. */
+.quicktrade {
+  grid-area: chart; align-self: start; justify-self: start; margin: 27px 0 0 8px;
+  position: relative; z-index: 6; display: flex; align-items: stretch; overflow: hidden;
+  background: var(--c1); border: 1px solid var(--ln); border-radius: 8px;
+}
+/* Under the pane heads, the favourites strip, or both (the legend moves down with them). With
+   two or four charts the first pane is too narrow for a row: SELL, the lots and BUY stack up. */
+.chartwrap.multi > .quicktrade { margin-top: 55px; flex-direction: column; }
+.chartwrap.multi > .quicktrade > button { align-items: flex-start; text-align: left; }
+.chartwrap.multi > .quicktrade .ql { border-width: 1px 0; padding: 3px 6px; }
+.chartwrap:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 63px; }
+.chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 90px; }
+.quicktrade > button {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 8px; min-width: 0;
+  border: 0; border-radius: 0; background: transparent; text-align: left; line-height: 1.15;
+}
+.quicktrade > button:focus-visible { outline-offset: -2px; }   /* the strip clips what is outside it */
+.quicktrade small { font: 500 9px var(--ff); letter-spacing: .12em; }
+.quicktrade b { font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
+.quicktrade .qs { color: var(--dn); }
+.quicktrade .qs:hover:not(:disabled) { background: var(--dn-bg); }
+.quicktrade .qb { color: var(--up); align-items: flex-end; text-align: right; }
+.quicktrade .qb:hover:not(:disabled) { background: var(--up-bg); }
+.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 6px;
+  border-left: 1px solid var(--ln); border-right: 1px solid var(--ln); }
+.quicktrade #qLots { width: 40px; height: 17px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
+  font: 500 12px var(--ff); color: var(--t1); text-align: center; }
+.quicktrade #qLots:hover, .quicktrade #qLots:focus { background: var(--c3); }
+.quicktrade .qbr { display: inline-flex; align-items: center; gap: 3px; margin: 0; font-size: 9px; letter-spacing: .02em; color: var(--t3); white-space: nowrap; cursor: pointer; }
+.quicktrade .qbr input { width: 10px; height: 10px; margin: 0; border-radius: 2px; }
+
+@media (max-width: 900px) {
+  /* Under the chart instead: the replay bar, then the quick order, each a row of its own (no grip). */
+  .replaybar { grid-area: play; position: static; transform: none; margin: 0; justify-self: stretch; align-self: auto; max-width: none;
+    border-radius: 0; border-width: 1px 0 0; box-shadow: none; background: var(--ink-2); justify-content: center; flex-wrap: wrap; }
+  .replaybar .rb-grip { display: none; }
+  .quicktrade { grid-area: quick; position: static; margin: 0; justify-self: stretch; align-self: auto; border-radius: 0; border-width: 1px 0 0; }
+  .quicktrade > button { flex: 1 1 0; }
+  .chartwrap.multi > .quicktrade, .chartwrap:has(> .favbar:not([hidden])) > .quicktrade,
+  .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin: 0; }
 }
 
 /* --- ordering from the chart ---------------------------------------------- */

@@ -508,6 +508,18 @@
     $("acct").querySelector(".eq").textContent = hide || !st.open.length ? "" :
       " · open " + (st.floating >= 0 ? "+" : "−") + "$" + Math.abs(st.floating).toFixed(2);
     $("acct").title = hide ? "" : "equity $" + eq.toFixed(2);
+    var eye = hide ? "eyeoff" : "eye";
+    if ($("hideBal").getAttribute("data-icon") !== eye) { $("hideBal").setAttribute("data-icon", eye); $("hideBal").innerHTML = Icons.svg(eye); }
+    renderQuotes();
+  }
+  /* The quick order's bid and ask: the active chart's close, half the session's spread either side
+     (the same cost model a market order fills through, without its slippage). */
+  function renderQuotes() {
+    var b = curBar();
+    if (!b || !S.inst) { $("qBid").textContent = $("qAsk").textContent = "—"; return; }
+    var m = Co.model(costsSnap(), pip()), kz = !!b.session;
+    $("qBid").textContent = m.exitPrice(1, b.close, kz, false).toFixed(digits());
+    $("qAsk").textContent = m.entryPrice(1, b.close, kz, false).toFixed(digits());
   }
 
   /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
@@ -1447,12 +1459,17 @@
   }
 
   function stopAuto() {
-    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("play").textContent = "Auto"; }
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; playFace("Auto", "play"); }
+  }
+  /* The play button shows an icon; its word stays in the DOM for the name (and the tests). */
+  function playFace(word, icon) {
+    $("play").querySelector(".visually-hidden").textContent = word;
+    $("play").querySelector(".rbi").innerHTML = Icons.svg(icon);
   }
   function toggleAuto() {
     if (autoTimer) return stopAuto();
     if ($("next1").disabled || staleLocked) return;
-    $("play").textContent = "Pause";
+    playFace("Pause", "pause");
     autoTimer = setInterval(function () {
       // The browser's confirm() froze the page; the app's own question holds the replay the same way.
       if (document.querySelector("dialog.ui-ask[open]")) return;
@@ -2157,6 +2174,84 @@
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
   $("play").onclick = toggleAuto;
+
+  /* --- the workspace's arrangement in this browser: where the replay bar was dragged and
+     whether the positions are folded. Read once here; written only by a drag, a double-click
+     on the grip or the fold button. */
+  var UI_KEY = "smcreplay.ui";
+  function readUi() {
+    try { var v = JSON.parse(storage.getItem(UI_KEY)); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+  }
+  function writeUi(key, value) {
+    var v = readUi();
+    if (value === undefined) delete v[key]; else v[key] = value;
+    try { storage.setItem(UI_KEY, JSON.stringify(v)); } catch (e) { /* storage full or blocked: the arrangement is not kept */ }
+  }
+  var ui0 = readUi();
+  /* The replay bar floats over the charts and is offset from its home by a drag; the offset
+     shown is the wanted one kept on the charts (a smaller window or a taller table moves it in). */
+  var rbWant = { dx: 0, dy: 0 }, rbAt = { dx: 0, dy: 0 };
+  function placeReplayBar(dx, dy) {
+    var bar = $("replaybar");
+    if (!narrowMq.matches) {
+      var p = $("panes").getBoundingClientRect(), r = bar.getBoundingClientRect();
+      var left = r.left - rbAt.dx, top = r.top - rbAt.dy;   // where it sits with no offset
+      if (p.width && r.width) {
+        dx = Math.max(p.left - left, Math.min(p.right - left - r.width, dx));
+        dy = Math.max(p.top - top, Math.min(p.bottom - top - r.height, dy));
+      }
+    }
+    rbAt = { dx: Math.round(dx) || 0, dy: Math.round(dy) || 0 };
+    bar.style.setProperty("--rb-dx", rbAt.dx + "px");
+    bar.style.setProperty("--rb-dy", rbAt.dy + "px");
+  }
+  if (ui0.replay && isFinite(ui0.replay.dx) && isFinite(ui0.replay.dy)) {
+    rbWant = { dx: Number(ui0.replay.dx), dy: Number(ui0.replay.dy) };
+    placeReplayBar(rbWant.dx, rbWant.dy);
+  }
+  if (window.ResizeObserver) new ResizeObserver(function () { placeReplayBar(rbWant.dx, rbWant.dy); }).observe($("panes"));
+  (function () {
+    var grip = document.querySelector("#replaybar .rb-grip"), drag = null;
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || narrowMq.matches) return;
+      e.preventDefault();
+      if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, dx: rbAt.dx, dy: rbAt.dy, moved: false };
+    });
+    grip.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (dx || dy) drag.moved = true;
+      placeReplayBar(drag.dx + dx, drag.dy + dy);
+    });
+    function drop() {
+      if (!drag) return;
+      var moved = drag.moved;
+      drag = null;
+      if (!moved) return;
+      rbWant = { dx: rbAt.dx, dy: rbAt.dy };
+      writeUi("replay", rbWant);
+    }
+    grip.addEventListener("pointerup", drop);
+    grip.addEventListener("pointercancel", drop);
+    grip.addEventListener("dblclick", function () {
+      rbWant = { dx: 0, dy: 0 };
+      placeReplayBar(0, 0);
+      writeUi("replay", undefined);
+    });
+  })();
+  /* The positions fold to their head (tabs, balance); the charts take the room. */
+  function foldPositions(shut) {
+    $("positions").classList.toggle("is-collapsed", shut);
+    $("posToggle").setAttribute("aria-expanded", String(!shut));
+    $("posToggle").title = shut ? "Expand the panel" : "Collapse the panel";
+  }
+  if (ui0.pos === false) foldPositions(true);
+  $("posToggle").onclick = function () {
+    var shut = !$("positions").classList.contains("is-collapsed");
+    foldPositions(shut);
+    writeUi("pos", !shut);
+  };
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
   $("share").onclick = shareLink;

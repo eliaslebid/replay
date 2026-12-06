@@ -76,5 +76,26 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   }
   await page.setViewportSize({ width: 1280, height: 900 }); await app("sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
   await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("26-toolbar-four-1280");
+  await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(800);
+
+  // The quick order under the favourites strip, with one chart and with four.
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.evaluate(() => localStorage.setItem("smcreplay.favtools", JSON.stringify(["horizontalStraightLine", "textLabel"])));
+  await app(); await shot("27-favourites");
+  await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("28-favourites-four");
+  await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(800);
+  await page.evaluate(() => localStorage.removeItem("smcreplay.favtools"));
+
+  // The positions folded to their head, and the replay bar moved by its grip; then both put back.
+  await app(); await page.click("#posToggle"); await page.waitForTimeout(400);
+  const g = await page.locator("#replaybar .rb-grip").boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2 - 300, g.y + g.height / 2 - 220, { steps: 6 }); await page.mouse.up();
+  await shot("29-collapsed-moved");
+  await page.click("#posToggle"); await page.locator("#replaybar .rb-grip").dblclick();
+  await page.click("#themeBtn"); await page.click("#qSell"); await next(4); await shot("30-light-position"); await page.click("#themeBtn");
+
+  // Under 900 wide the replay bar and the quick order are rows of their own under the chart.
+  await page.setViewportSize({ width: 820, height: 1000 }); await app(); await full("31-narrow");
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

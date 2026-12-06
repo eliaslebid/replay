@@ -618,7 +618,7 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { 
       await open(page, path);
       for (const theme of ["dark", "light"]) {
         await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
-        const wide = await R(page, () => [...document.querySelectorAll(".topbar, .rangebar, .quickbar, .panel, .pagemain")]
+        const wide = await R(page, () => [...document.querySelectorAll(".topbar, .rangebar, #replaybar, #positions .phead, .panel, .pagemain")]
           .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className));
         expect(wide).toEqual([]);
         expect(await R(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -627,24 +627,25 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { 
   });
 }
 
-/* A bar that wraps does not spill sideways, so the guard above cannot see it: each of the three stays one row tall. */
+/* A bar that wraps does not spill sideways, so the guard above cannot see it: each of the four stays one row tall. */
 for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
-  test("the toolbar, the range bar and the replay bar each stay on one row at " + vp.width + " wide, in either theme, with a trade open", async ({ page }) => {
+  test("the toolbar, the range bar, the replay bar and the positions head each stay on one row at " + vp.width + " wide, in either theme, with a trade open", async ({ page }) => {
     await page.setViewportSize(vp);
     await open(page);
-    const heights = () => R(page, () => [".topbar", ".rangebar", ".quickbar"].map((s) => {
+    const ROWS = [{ bar: ".topbar", rows: 1 }, { bar: ".rangebar", rows: 1 }, { bar: "#replaybar", rows: 1 }, { bar: "#positions .phead", rows: 1 }];
+    const heights = () => R(page, () => [".topbar", ".rangebar", "#replaybar", "#positions .phead"].map((s) => {
       const bar = document.querySelector(s), min = parseFloat(getComputedStyle(bar).minHeight);
       return { bar: s, rows: Math.round(bar.getBoundingClientRect().height / min) };
     }));
     for (const theme of ["dark", "light"]) {
       await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
-      expect(await heights()).toEqual([{ bar: ".topbar", rows: 1 }, { bar: ".rangebar", rows: 1 }, { bar: ".quickbar", rows: 1 }]);
+      expect(await heights()).toEqual(ROWS);
     }
     await R(page, () => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
       r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
     await page.click("#next1");
     await expect(page.locator("#acct .eq")).not.toHaveText("");
-    expect(await heights()).toEqual([{ bar: ".topbar", rows: 1 }, { bar: ".rangebar", rows: 1 }, { bar: ".quickbar", rows: 1 }]);
+    expect(await heights()).toEqual(ROWS);
     expect(await R(page, () => { const e = document.querySelector("#acct .eq"); return e.scrollWidth <= e.clientWidth + 1; }), "the open P&L is not cut off").toBe(true);
   });
 }
@@ -931,4 +932,150 @@ for (const clk of ["m5", "m1"]) {
     await page.click("#keysBtn");
     await expect(page.locator("#keysDlg")).toBeVisible();
   });
+}
+
+/* ---- the replay bar, the quick order and the positions head --------------------- */
+const UI_KEY = "smcreplay.ui";
+const stored = (page) => R(page, (k) => localStorage.getItem(k), UI_KEY);
+const rect = (page, sel) => R(page, (q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom }; }, sel);
+/* Press the grip and let go `dx, dy` away; `to` puts the pointer at a point of the window instead. */
+async function dragGrip(page, dx, dy, to) {
+  const g = await page.locator("#replaybar .rb-grip").boundingBox();
+  const x = g.x + g.width / 2, y = g.y + g.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(to ? to.x : x + dx, to ? to.y : y + dy, { steps: 8 });
+  await page.mouse.up();
+}
+async function reload(page) {
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+}
+
+test("the replay bar moves by its grip, stays on the charts, keeps its place across a reload and goes home on a double-click", async ({ page }) => {
+  await open(page);
+  expect(await stored(page)).toBeNull();
+  await expect(page.locator("#replaybar .rb-grip")).toHaveAttribute("aria-label", "Move the replay bar");
+  const home = await rect(page, "#replaybar");
+  await dragGrip(page, -200, -150);
+  const moved = await rect(page, "#replaybar");
+  expect(moved.x).toBeCloseTo(home.x - 200, 0);
+  expect(moved.y).toBeCloseTo(home.y - 150, 0);
+  expect(JSON.parse(await stored(page)).replay).toEqual({ dx: -200, dy: -150 });
+
+  // Far out, either way: it stops at the edge of the charts.
+  const vp = page.viewportSize();
+  await dragGrip(page, 0, 0, { x: 2, y: 2 });
+  let panes = await rect(page, "#panes"), bar = await rect(page, "#replaybar");
+  expect(Math.abs(bar.x - panes.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(bar.y - panes.y)).toBeLessThanOrEqual(1);
+  await dragGrip(page, 0, 0, { x: vp.width - 2, y: vp.height - 2 });
+  bar = await rect(page, "#replaybar");
+  expect(Math.abs(bar.r - panes.r)).toBeLessThanOrEqual(1);
+  expect(Math.abs(bar.b - panes.b)).toBeLessThanOrEqual(1);
+
+  await dragGrip(page, -300, -100);
+  const kept = await rect(page, "#replaybar");
+  await reload(page);
+  const back = await rect(page, "#replaybar");
+  expect(back.x).toBeCloseTo(kept.x, 0);
+  expect(back.y).toBeCloseTo(kept.y, 0);
+
+  await page.locator("#replaybar .rb-grip").dblclick();
+  const again = await rect(page, "#replaybar");
+  expect(again.x).toBeCloseTo(home.x, 0);
+  expect(again.y).toBeCloseTo(home.y, 0);
+  await reload(page);
+  const after = await rect(page, "#replaybar");
+  expect(after.x).toBeCloseTo(home.x, 0);
+  expect(after.y).toBeCloseTo(home.y, 0);
+  // The controls still work where it was put.
+  const c0 = await R(page, () => window.__replay.S.cursor);
+  await page.click("#next1");
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(c0 + 1);
+});
+
+test("nothing is written to smcreplay.ui by loading, stepping or playing: only a drag or a collapse writes it", async ({ page }) => {
+  await open(page);
+  await page.click("#next1");
+  await page.click("#play");
+  await page.click("#play");
+  await page.click("#hideBal");
+  await reload(page);
+  expect(await stored(page)).toBeNull();
+  await page.click("#posToggle");
+  expect(JSON.parse(await stored(page))).toEqual({ pos: false });
+});
+
+test("the collapse button folds the positions table away and back, and the choice survives a reload", async ({ page }) => {
+  await open(page);
+  const tog = page.locator("#posToggle");
+  await expect(tog).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#positions .ptable")).toBeVisible();
+  const open0 = await rect(page, "#positions"), panes0 = await rect(page, "#panes");
+  await tog.click();
+  await expect(tog).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#positions")).toHaveClass(/\bis-collapsed\b/);
+  await expect(page.locator("#positions .ptable")).toBeHidden();
+  for (const sel of ["#positions .ptabs", "#acct .bal", "#hideBal", "#posToggle"]) await expect(page.locator(sel)).toBeVisible();
+  const shut = await rect(page, "#positions"), panes1 = await rect(page, "#panes");
+  expect(shut.b - shut.y).toBeLessThan(open0.b - open0.y);
+  expect(panes1.b).toBeGreaterThan(panes0.b);   // the charts take the room
+  expect(JSON.parse(await stored(page)).pos).toBe(false);
+  await reload(page);
+  await expect(tog).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#positions .ptable")).toBeHidden();
+  await tog.click();
+  await expect(tog).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#positions")).not.toHaveClass(/\bis-collapsed\b/);
+  await expect(page.locator("#positions .ptable")).toBeVisible();
+  await reload(page);
+  await expect(page.locator("#positions .ptable")).toBeVisible();
+});
+
+test("the quick order shows the bid under SELL and the ask under BUY, a spread apart around the close", async ({ page }) => {
+  await open(page);
+  const q = await R(page, () => {
+    const r = window.__replay, b = r.S.bars[r.S.cursor];
+    return { bid: document.getElementById("qBid").textContent, ask: document.getElementById("qAsk").textContent, close: b.close,
+      sell: document.getElementById("qSell").textContent, buy: document.getElementById("qBuy").textContent };
+  });
+  expect(q.sell).toContain("SELL");
+  expect(q.buy).toContain("BUY");
+  const bid = parseFloat(q.bid), ask = parseFloat(q.ask);
+  expect(bid).toBeLessThanOrEqual(q.close);
+  expect(ask).toBeGreaterThanOrEqual(q.close);
+  expect(ask).toBeGreaterThan(bid);
+  expect(Math.abs((bid + ask) / 2 - q.close)).toBeLessThan(0.00002);
+  await page.click("#next1");
+  const c1 = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  expect(Math.abs((parseFloat(await page.locator("#qBid").textContent()) + parseFloat(await page.locator("#qAsk").textContent())) / 2 - c1)).toBeLessThan(0.00002);
+});
+
+// The drawing and order specs click the chart between these fractions; neither overlay may sit there.
+for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+  for (const n of [1, 2, 4]) {
+    test("the middle of the chart is free of the replay bar and the quick order with " + n + " chart" + (n > 1 ? "s" : "") + " at " + vp.width + "x" + vp.height, async ({ page }) => {
+      await page.setViewportSize(vp);
+      await open(page);
+      if (n > 1) {
+        await page.selectOption("#layoutSel", String(n));
+        await expect(page.locator("#panes.n" + n + " .pane")).toHaveCount(n);
+      }
+      await expect.poll(() => R(page, () => window.__replay.panes().every((p) => p.ready)), { timeout: 20000 }).toBe(true);
+      const hits = await R(page, () => {
+        const r = document.getElementById("chart").getBoundingClientRect(), panes = document.getElementById("panes"), out = [];
+        for (let fx = 0.25; fx <= 0.7501; fx += 0.05) {
+          for (let fy = 0.1; fy <= 0.8001; fy += 0.05) {
+            const el = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+            if (!el || !panes.contains(el) || el.closest("#replaybar, #quicktrade")) out.push([+fx.toFixed(2), +fy.toFixed(2), el && (el.id || el.className)]);
+          }
+        }
+        return out;
+      });
+      expect(hits).toEqual([]);
+      // and both are on screen, over the charts
+      for (const sel of ["#replaybar", "#quicktrade"]) await expect(page.locator(sel)).toBeVisible();
+    });
+  }
 }
