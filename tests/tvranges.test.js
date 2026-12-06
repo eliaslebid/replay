@@ -211,6 +211,31 @@ test("prioritization leaves the evening still in progress to the Show toggles", 
   assert.deepEqual(labels(R.run(ctx(live), prio({ in_37: true }))), ["Asia", "CBDR", "Flout"]);
 });
 
+// An evening (December, New York UTC-5) starting at 21:00 UTC on `day`, sized as in sized().
+function sizedOn(day, cb, as, fl) {
+  const s = u(day + "T21:00Z"), out = [];
+  for (let t = s; t < s + 9 * 3600; t += 300) {
+    const p = t < s + 4 * 3600 ? [B, B + cb * PIP, B, B + cb * PIP]
+      : t < s + 8 * 3600 ? [B + fl * PIP, B + fl * PIP, B + (fl - as) * PIP, B + (fl - as) * PIP] : [B + PIP, B + PIP, B + PIP, B + PIP];
+    out.push({ time: t, open: p[0], high: p[1], low: p[2], close: p[3] });
+  }
+  return out;
+}
+
+test("History off with prioritization: the latest evening's choice only, no older CBDR", () => {
+  const cs = sizedOn("2026-12-02", 20, 10, 30).concat(sizedOn("2026-12-03", 50, 25, 60));
+  const out = R.run(ctx(cs), prio());
+  assert.deepEqual(labels(out), ["Asia"]);
+  assert.equal(box(out, "Asia").from, u("2026-12-04T01:00Z"));
+  assert.deepEqual(labels(R.run(ctx(cs), prio({ in_0: true }))), ["Asia", "CBDR"]);
+});
+
+test("History off with prioritization: an evening that chose nothing hides the older choices", () => {
+  const cs = sizedOn("2026-12-02", 20, 10, 30).concat(sizedOn("2026-12-03", 10, 10, 30));
+  assert.deepEqual(labels(R.run(ctx(cs), prio())), []);
+  assert.deepEqual(labels(R.run(ctx(cs), prio({ in_0: true }))), ["CBDR"]);
+});
+
 test("ids are unique and stable", () => {
   const out = R.run(ctx(asiaAt(1.08174, 1.08040)), vals({ in_0: true, in_37: true, in_2: "All" }));
   const ids = out.map((s) => s.id);

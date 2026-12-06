@@ -104,29 +104,33 @@
     return inst.complete && inst.n >= values[r.lo] && (r.hi === null || inst.n <= values[r.hi]);
   }
 
+  /* As the original: with History off each range keeps one object, replaced by its next
+     instance; the drawing filter (Show toggles, or prioritization) then hides some. */
   function run(ctx, values) {
-    var cs = ctx.candles || [], out = [], drawn = [];
+    var cs = ctx.candles || [], out = [], kept = [];
     if (!ctx.intraday || !(ctx.tfSec <= 3600) || !cs.length) return out;
     evenings(cs).forEach(function (ev) {
       var insts = RANGES.map(function (r) { return instance(cs, ev, r, values, ctx); });
-      /* Once the evening's midnight has traded, prioritization keeps exactly one range,
-         whatever the Show toggles say; before that the toggles decide. */
-      if (values.in_55 && firstAt(cs, ev.end) < cs.length) {
-        for (var i = 0; i < insts.length; i++) {
-          if (insts[i] && fits(insts[i], values)) { drawn.push(insts[i]); break; }
-        }
-        return;
+      /* Once the evening's midnight has traded, prioritization chooses at most one range. */
+      var settled = values.in_55 && firstAt(cs, ev.end) < cs.length, chosen = null;
+      for (var i = 0; settled && !chosen && i < insts.length; i++) {
+        if (insts[i] && fits(insts[i], values)) chosen = insts[i];
       }
       insts.forEach(function (inst) {
-        if (inst && (inst.complete || inst.live) && values["in_" + inst.r.base]) drawn.push(inst);
+        if (!inst || !(inst.complete || inst.live)) return;
+        inst.settled = settled;
+        inst.chosen = inst === chosen;
+        kept.push(inst);
       });
     });
     if (!values.in_0) {
       var latest = {};
-      drawn.forEach(function (inst) { latest[inst.r.key] = inst; });
-      drawn = drawn.filter(function (inst) { return latest[inst.r.key] === inst; });
+      kept.forEach(function (inst) { latest[inst.r.key] = inst; });
+      kept = kept.filter(function (inst) { return latest[inst.r.key] === inst; });
     }
-    drawn.forEach(function (inst) { draw(inst, values, out); });
+    kept.forEach(function (inst) {
+      if (inst.settled ? inst.chosen : values["in_" + inst.r.base]) draw(inst, values, out);
+    });
     return out;
   }
 
