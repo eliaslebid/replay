@@ -157,6 +157,83 @@ test("after a unit change the same specs are re-keyed to the candles of the new 
   assert.equal(d1.lines[0].points.length, 1);
 });
 
+/* --- the TradingView overlays: positions may lie past the last candle ------------- */
+const TV_TIMES = [100, 200, 300, 400], id = (t) => t;
+
+test("a tv box snaps each end to the candle at or after it, and runs past the last candle by whole candles", () => {
+  const box = (from, to) => ({ k: "tvbox", id: "b", from, to, top: 1, bottom: 2, fill: "rgba(1,2,3,0.5)", stroke: "rgba(4,5,6,1)", width: 2, dash: "dotted" });
+  const g = C.layoutComputed([box(150, 300), box(150, 650), box(150, 401), box(50, 100)], id, TV_TIMES, 100);
+  assert.equal(g.tv.boxes.length, 4);
+  assert.deepEqual(g.tv.boxes[0], { id: "b", from: { key: 200, ahead: 0 }, to: { key: 300, ahead: 0 }, top: 2, bottom: 1,
+    fill: "rgba(1,2,3,0.5)", stroke: "rgba(4,5,6,1)", width: 2, dash: "dotted" });
+  assert.deepEqual(g.tv.boxes[1].to, { key: 400, ahead: 3 });   // 2.5 candles rounds to 3
+  assert.deepEqual(g.tv.boxes[2].to, { key: 400, ahead: 1 });   // any time past the last candle is at least one ahead
+  assert.deepEqual(g.tv.boxes[3].from, { key: 100, ahead: 0 }); // before the first candle: the first
+  assert.deepEqual(g.tv.boxes[3].to, { key: 100, ahead: 0 });
+});
+
+test("tv lines and texts are placed by the same rule; a tv mark goes on the candle at or before its time", () => {
+  const g = C.layoutComputed([
+    { k: "tvline", id: "l", from: 250, to: 500, price: 1.5, color: "rgba(0,0,0,1)", width: 3, dash: "dashed" },
+    { k: "tvtext", id: "t", time: 250, price: 1.6, text: "DO", color: "rgba(9,9,9,1)", size: 14 },
+    { k: "tvtext", id: "t2", time: 500, price: 1.6, text: "PDH", color: "rgba(9,9,9,1)", size: 10 },
+    { k: "tvmark", id: "m", time: 250, price: 1.7, side: "above", shape: "triangledown", color: "rgba(255,255,255,0.75)" },
+  ], id, TV_TIMES, 100);
+  assert.deepEqual(g.tv.lines, [{ id: "l", from: { key: 300, ahead: 0 }, to: { key: 400, ahead: 1 }, price: 1.5, color: "rgba(0,0,0,1)", width: 3, dash: "dashed" }]);
+  assert.deepEqual(g.tv.texts, [
+    { id: "t", time: { key: 300, ahead: 0 }, price: 1.6, text: "DO", color: "rgba(9,9,9,1)", size: 14 },
+    { id: "t2", time: { key: 400, ahead: 1 }, price: 1.6, text: "PDH", color: "rgba(9,9,9,1)", size: 10 },
+  ]);
+  assert.deepEqual(g.tv.marks, [{ id: "m", time: { key: 200, ahead: 0 }, price: 1.7, side: "above", shape: "triangledown", color: "rgba(255,255,255,0.75)" }]);
+});
+
+test("without a step, one candle is the distance of the last two keys", () => {
+  const g = C.layoutComputed([{ k: "tvline", id: "l", from: 100, to: 700, price: 1, color: "red", width: 1, dash: "solid" }], id, TV_TIMES);
+  assert.deepEqual(g.tv.lines[0].to, { key: 400, ahead: 3 });
+  const one = C.layoutComputed([{ k: "tvline", id: "l", from: 100, to: 103, price: 1, color: "red", width: 1, dash: "solid" }], id, [100]);
+  assert.deepEqual(one.tv.lines[0].to, { key: 100, ahead: 3 });   // a single candle: a step of 1
+});
+
+test("tv specs leave the old kinds as they were, and a call without them has four empty tv lists", () => {
+  const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
+  const old = [
+    { k: "box", id: "asia:1", tag: "asia", from: times[1], to: times[4], top: 1.05, bottom: 1.04 },
+    { k: "level", id: "pdh:1", text: "PDH", from: times[0], to: times[9], price: 1.0512 },
+    { k: "swing", id: "a", side: "high", time: times[3], price: 1.06, text: "HH" },
+    { k: "line", id: "ema", name: "EMA 20", points: times.map((t, i) => [t, 1 + i / 1000]) },
+  ];
+  const alone = C.layoutComputed(old, k.toKey, times);
+  assert.deepEqual(alone.tv, { boxes: [], lines: [], texts: [], marks: [] });
+  const mixed = C.layoutComputed(old.concat([{ k: "tvbox", id: "x", from: times[2], to: times[9] + 900, top: 1, bottom: 0, fill: "red", stroke: "red", width: 1, dash: "solid" }]),
+    k.toKey, times, 300);
+  for (const f of ["rects", "segments", "labels", "lines"]) assert.deepEqual(mixed[f], alone[f]);
+  assert.equal(mixed.tv.boxes.length, 1);
+  assert.deepEqual(C.layoutComputed([], null, []).tv, { boxes: [], lines: [], texts: [], marks: [] });
+});
+
+/* --- the watermark's tables ------------------------------------------------------- */
+const tenPerChar = (text) => 10 * text.length;
+const cell = (o) => Object.assign({ text: "AB", color: "rgba(0,0,0,1)", size: 20, align: "center", bg: "rgba(0,0,0,0)", widthPct: 0, heightPct: 0 }, o);
+
+test("a table fits its text, sits 9 px from the edges it is anchored to, and is centred otherwise", () => {
+  const top = C.tableLayout({ pos: "top_center", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([top.x, top.y, top.w, top.h], [386, 9, 28, 29]);
+  assert.deepEqual(top.cells[0], { x: 386, y: 9, w: 28, h: 29, tx: 400, ty: 23.5, align: "center", text: "AB", color: "rgba(0,0,0,1)", size: 20, bg: "rgba(0,0,0,0)" });
+  const br = C.tableLayout({ pos: "bottom_right", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([br.x, br.y], [800 - 9 - 28, 400 - 9 - 29]);
+  const ml = C.tableLayout({ pos: "middle_left", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([ml.x, ml.y], [9, (400 - 29) / 2]);
+});
+
+test("stacked cells share the widest width, align their text, and may take a share of the pane", () => {
+  const t = C.tableLayout({ pos: "top_left", cells: [cell({ text: "ABCD", align: "right" }), cell({ text: "A", size: 10, align: "left" })] }, 800, 400, tenPerChar);
+  assert.equal(t.w, 48);
+  assert.equal(t.h, 29 + 19);
+  assert.deepEqual(t.cells.map((c) => [c.x, c.y, c.w, c.h, c.tx, c.ty]), [[9, 9, 48, 29, 9 + 48 - 4, 23.5], [9, 38, 48, 19, 13, 47.5]]);
+  const pct = C.tableLayout({ pos: "top_left", cells: [cell({ widthPct: 50, heightPct: 10 })] }, 800, 400, tenPerChar);
+  assert.deepEqual([pct.w, pct.h, pct.cells[0].w, pct.cells[0].h], [400, 40, 400, 40]);
+});
+
 test("only the changeable look of a drawing is kept, and only well-formed values of it", () => {
   assert.deepEqual(C.cleanStyles({ color: "#f23645", width: 3, lineStyle: "dashed", backgroundColor: "rgba(41, 98, 255, .2)", transparency: 80 }),
     { color: "#f23645", width: 3, lineStyle: "dashed", backgroundColor: "rgba(41, 98, 255, .2)", transparency: 80 });

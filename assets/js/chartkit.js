@@ -209,13 +209,38 @@
   /* The specs of ReplayIndicators.run (real UTC seconds) as what the chart draws, in keys:
      rects (boxes and gaps), segments (levels, breaks and SMT levels), labels (swings, above a high and
      below a low) and lines (EMA, VWAP). `toKey` is the chart's key mapping and `times` the
-     keys of the charted candles; every time is drawn at the candle that contains it. */
-  function layoutComputed(specs, toKey, times) {
-    var out = { rects: [], segments: [], labels: [], lines: [] };
+     keys of the charted candles; every time is drawn at the candle that contains it.
+     The TradingView kinds (tvbox, tvline, tvtext, tvmark) go into `tv`, placed at
+     { key, ahead }: the candle at or after the time (TradingView's snap to the next bar), or,
+     past the last candle, the last one and the whole candles beyond it (`step` = the key
+     distance of one candle; by default that of the last two keys, or 1). */
+  function layoutComputed(specs, toKey, times, step) {
+    var out = { rects: [], segments: [], labels: [], lines: [], tv: { boxes: [], lines: [], texts: [], marks: [] } };
     if (!times.length) return out;
+    var lastKey = times[times.length - 1];
+    if (!(step > 0)) step = times.length > 1 ? lastKey - times[times.length - 2] : 1;
     function at(t) { return snapKey(times, toKey(t)); }
+    function ahead(t) {
+      var key = toKey(t);
+      if (key > lastKey) return { key: lastKey, ahead: Math.max(1, Math.round((key - lastKey) / step)) };
+      var lo = 0, hi = times.length - 1;   // the first candle at or after `key`
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (times[mid] >= key) hi = mid; else lo = mid + 1;
+      }
+      return { key: times[lo], ahead: 0 };
+    }
     (specs || []).forEach(function (s) {
-      if (s.k === "box" || s.k === "gap") {
+      if (s.k === "tvbox") {
+        out.tv.boxes.push({ id: s.id, from: ahead(s.from), to: ahead(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
+          fill: s.fill, stroke: s.stroke, width: s.width, dash: s.dash });
+      } else if (s.k === "tvline") {
+        out.tv.lines.push({ id: s.id, from: ahead(s.from), to: ahead(s.to), price: s.price, color: s.color, width: s.width, dash: s.dash });
+      } else if (s.k === "tvtext") {
+        out.tv.texts.push({ id: s.id, time: ahead(s.time), price: s.price, text: s.text, color: s.color, size: s.size });
+      } else if (s.k === "tvmark") {
+        out.tv.marks.push({ id: s.id, time: { key: at(s.time), ahead: 0 }, price: s.price, side: s.side, shape: s.shape, color: s.color });
+      } else if (s.k === "box" || s.k === "gap") {
         out.rects.push({ id: s.id, from: at(s.from), to: at(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
           tone: s.k === "box" ? s.tag : s.dir === "bull" ? "up" : "down", open: s.k === "gap" ? !!s.open : true,
           text: s.k === "box" && s.tag === "asia" ? "Asia" : "" });
@@ -240,6 +265,41 @@
       }
     });
     return out;
+  }
+
+  /* The font of TradingView's labels and tables. */
+  var TV_FONT = "-apple-system, BlinkMacSystemFont, \"Trebuchet MS\", Roboto, Ubuntu, sans-serif";
+  /* False for no colour and a fully transparent one (alpha 0 in rgba(), #rrggbb00, #rgb0). */
+  function visible(color) {
+    if (typeof color !== "string" || !color || color === "transparent") return false;
+    var m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\s*\)$/.exec(color);
+    if (m) return parseFloat(m[1]) > 0;
+    return !/^#([0-9a-f]{6}00|[0-9a-f]{3}0)$/i.test(color);
+  }
+  /* A watermark table ({ pos, cells }, cells stacked top to bottom) in pane pixels. A cell is
+     `widthPct` % of the pane wide or its text + 8 px (`measure(text, size)` -> px), and
+     `heightPct` % high or its size + 9 px; every cell is as wide as the widest. The table sits
+     9 px from the edges `pos` ("top_center", "bottom_right" …) anchors it to, centred otherwise.
+     `tx` is where the text is anchored for its `align`, `ty` its vertical centre. */
+  function tableLayout(table, paneW, paneH, measure) {
+    var parts = String(table.pos || "top_center").split("_"), w = 0, h = 0;
+    var sized = (table.cells || []).map(function (c) {
+      var cw = c.widthPct > 0 ? paneW * c.widthPct / 100 : measure(c.text, c.size) + 8;
+      var ch = c.heightPct > 0 ? paneH * c.heightPct / 100 : c.size + 9;
+      w = Math.max(w, cw);
+      h += ch;
+      return ch;
+    });
+    var x = parts[1] === "left" ? 9 : parts[1] === "right" ? paneW - 9 - w : (paneW - w) / 2;
+    var y = parts[0] === "top" ? 9 : parts[0] === "bottom" ? paneH - 9 - h : (paneH - h) / 2;
+    var top = y;
+    var cells = (table.cells || []).map(function (c, i) {
+      var cy = top;
+      top += sized[i];
+      return { x: x, y: cy, w: w, h: sized[i], tx: c.align === "left" ? x + 4 : c.align === "right" ? x + w - 4 : x + w / 2,
+        ty: cy + sized[i] / 2, align: c.align, text: c.text, color: c.color, size: c.size, bg: c.bg };
+    });
+    return { x: x, y: y, w: w, h: h, cells: cells };
   }
 
   /* --- the chart -------------------------------------------------------------- */
@@ -584,6 +644,7 @@
     chart.timeScale().subscribeSizeChange(function () {
       stale += 1;
       if (requestZones) requestZones();   // make sure a paint follows
+      if (requestMark) requestMark();     // the watermark is laid out against the pane's size
       if (wanted) applyCrosshair();
     });
     function ready() {
@@ -682,6 +743,55 @@
         ctx.restore();
       });
     }
+    /* Paint layoutComputed's `tv` overlays with their own colours, widths and dashes. A position
+       is a candle's centre plus whole bar spacings past it; a shape whose candle has no
+       coordinate is skipped, and so is a fully transparent fill or stroke. */
+    function paintTv(target, tv, series) {
+      target.useMediaCoordinateSpace(function (scope) {
+        var ts = chart.timeScale(), bs = ts.options().barSpacing, ctx = scope.context;
+        function X(pos) { var x = ts.timeToCoordinate(pos.key); return x == null ? null : x + pos.ahead * bs; }
+        function Y(p) { return series.priceToCoordinate(p); }
+        function stroke(color, width, dash) {
+          var w = width || 1;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
+          ctx.setLineDash(dash === "dotted" ? [w, 2 * w] : dash === "dashed" ? [4 * w, 3 * w] : []);
+        }
+        ctx.save();
+        tv.boxes.forEach(function (b) {
+          var x0 = X(b.from), x1 = X(b.to), y0 = Y(b.top), y1 = Y(b.bottom);
+          if (x0 == null || x1 == null || y0 == null || y1 == null) return;
+          if (visible(b.fill)) { ctx.fillStyle = b.fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+          if (visible(b.stroke)) { stroke(b.stroke, b.width, b.dash); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+        });
+        tv.lines.forEach(function (l) {
+          var x0 = X(l.from), x1 = X(l.to), py = Y(l.price);
+          if (x0 == null || x1 == null || py == null || !visible(l.color)) return;
+          stroke(l.color, l.width, l.dash);
+          ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        tv.marks.forEach(function (m) {
+          var x = X(m.time), py = Y(m.price);
+          if (x == null || py == null || !visible(m.color)) return;
+          // Its near edge 5 px beyond the price: the tip when it points at the price, else the flat side.
+          var w = Math.min(12, Math.max(5, bs)), h = 0.75 * w, s = m.side === "below" ? 1 : -1, tip = py + 5 * s, base = tip + h * s;
+          if ((m.shape === "triangleup") !== (s > 0)) { tip = base; base = py + 5 * s; }
+          ctx.fillStyle = m.color;
+          ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - w / 2, base); ctx.lineTo(x + w / 2, base); ctx.closePath(); ctx.fill();
+        });
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        tv.texts.forEach(function (t) {
+          var x = X(t.time), py = Y(t.price);
+          if (x == null || py == null || !t.text || !visible(t.color)) return;
+          ctx.font = t.size + "px " + TV_FONT;
+          ctx.fillStyle = t.color;
+          ctx.fillText(t.text, x, py - 4);
+        });
+        ctx.restore();
+      });
+    }
     var compPrimitive = {
       attached: function (p) { requestComp = p.requestUpdate; },
       detached: function () { requestComp = null; },
@@ -689,11 +799,58 @@
         return [{
           zOrder: function () { return "bottom"; },
           renderer: function () {
-            return { draw: function (target) { if (computed.length) paintComp(target, comp, candle); } };
+            return { draw: function (target) {
+              if (!computed.length) return;
+              paintComp(target, comp, candle);
+              paintTv(target, comp.tv, candle);
+            } };
           },
         }];
       },
     };
+    /* The watermark (ReplayTvWatermark.model: text tables), over the candles of the price pane. */
+    var watermark = null, wmCells = 0, requestMark = null;
+    var markPrimitive = {
+      attached: function (p) { requestMark = p.requestUpdate; },
+      detached: function () { requestMark = null; },
+      paneViews: function () {
+        return [{
+          zOrder: function () { return "top"; },
+          renderer: function () {
+            return { draw: function (target) {
+              if (!watermark) { wmCells = 0; return; }
+              target.useMediaCoordinateSpace(function (scope) {
+                var ctx = scope.context, size = scope.mediaSize, n = 0;
+                function measure(text, px) { ctx.font = px + "px " + TV_FONT; return ctx.measureText(text).width; }
+                ctx.save();
+                ctx.textBaseline = "middle";
+                (watermark.tables || []).forEach(function (table) {
+                  tableLayout(table, size.width, size.height, measure).cells.forEach(function (c) {
+                    if (visible(c.bg)) { ctx.fillStyle = c.bg; ctx.fillRect(c.x, c.y, c.w, c.h); }
+                    if (c.text && visible(c.color)) {
+                      ctx.font = c.size + "px " + TV_FONT;
+                      ctx.fillStyle = c.color;
+                      ctx.textAlign = c.align === "left" || c.align === "right" ? c.align : "center";
+                      ctx.fillText(c.text, c.tx, c.ty);
+                    }
+                    n += 1;
+                  });
+                });
+                ctx.restore();
+                wmCells = n;
+              });
+            } };
+          },
+        }];
+      },
+    };
+    candle.attachPrimitive(markPrimitive);
+    /* Draw this watermark model in place of the one before; null takes it away. */
+    function setWatermark(model) {
+      watermark = model && Array.isArray(model.tables) ? model : null;
+      if (!watermark) wmCells = 0;
+      if (requestMark) requestMark();
+    }
     /* The reference pane's overlays (the levels SMT marks there) and its legend, over its candles. */
     var refComputed = [], refComp = layoutComputed([], null, []), requestRef = null;
     var refPrimitive = {
@@ -735,10 +892,12 @@
     /* Lay the held specs out against the charted candles, and bring the line series in line. */
     function layoutComp() {
       if (!computed.length && !Object.keys(compLines).length) {   // nothing held: nothing to re-key
-        if (comp.rects.length + comp.segments.length + comp.labels.length) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
+        var tv = comp.tv.boxes.length + comp.tv.lines.length + comp.tv.texts.length + comp.tv.marks.length;
+        if (comp.rects.length + comp.segments.length + comp.labels.length + tv) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
         return;
       }
-      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }));
+      // One candle is `barSec` past the last: a unit's seconds, or a D1 / W1 / MN candle's nominal length.
+      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }), barSec);
       var want = {};
       comp.lines.forEach(function (l) {
         want[l.id] = true;
@@ -1164,6 +1323,9 @@
       getIndicatorByPaneId: function (pane, name) { return pane === "vol" && name === "VOL" && vol ? { name: "VOL" } : null; },
       setComputed: setComputed,
       computedCount: function () { return computed.length; },
+      setWatermark: setWatermark,
+      /* The number of watermark cells drawn by the last paint (0 with none). */
+      watermarkCount: function () { return wmCells; },
       shade: shade, clearShade: clearShade, mark: mark, clearMarks: clearMarks,
       addPriceLine: addPriceLine, removePriceLine: removePriceLine,
       createOverlay: createOverlay, removeOverlay: removeOverlay, overrideOverlay: overrideOverlay, getOverlayById: getOverlayById,
@@ -1222,7 +1384,7 @@
 
   var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
     mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras, cleanCandles: cleanCandles, rising: rising, CANDLES: CANDLES,
-    layoutComputed: layoutComputed };
+    layoutComputed: layoutComputed, tableLayout: tableLayout };
   if (node) module.exports = api;
   else root.ReplayChart = api;
 })(this);
