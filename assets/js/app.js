@@ -122,16 +122,19 @@
   }
 
   /* --- chart -------------------------------------------------------------- */
-  /* The text of the range tools, from a drawing's stored points. */
-  function priceLabel(points) {
-    return Dr.priceRangeText(points[0].value, points[1].value, pip(), S.inst ? D.pipValue(S.inst, points[1].value) : 10);
+  /* The text of the range tools, from a drawing's stored points, on the pane view `v`. */
+  function priceLabel(points, v) {
+    v = v || S;
+    var pp = v.inst ? v.inst.pip : 0.0001;
+    return Dr.priceRangeText(points[0].value, points[1].value, pp, v.inst ? D.pipValue(v.inst, points[1].value) : 10);
   }
   /* D1/W1/MN candles are not a fixed length, so there the bars are counted, not divided. */
-  function dateLabel(points) {
+  function dateLabel(points, v) {
+    v = v || S;
     var t0 = points[0].timestamp / 1000, t1 = points[1].timestamp / 1000;
-    var n = typeof S.unit === "number" ? null
-      : Dr.countCandles(S.display.map(function (b) { return b.time; }), t0, t1, S.tfSec);
-    return Dr.dateRangeText(t0, t1, S.tfSec, n);
+    var n = typeof v.unit === "number" ? null
+      : Dr.countCandles(v.display.map(function (b) { return b.time; }), t0, t1, v.tfSec);
+    return Dr.dateRangeText(t0, t1, v.tfSec, n);
   }
 
   /* --- long / short position tool ---------------------------------------------
@@ -146,7 +149,8 @@
 
   /* Pixel offset of the chart canvas inside .chartwrap (the menu and button live in the wrap). */
   function chartOffset() {
-    var w = $("chart").closest(".chartwrap").getBoundingClientRect(), c = $("chart").getBoundingClientRect();
+    var host = activePane().host;
+    var w = host.closest(".chartwrap").getBoundingClientRect(), c = host.getBoundingClientRect();
     return { x: c.left - w.left, y: c.top - w.top };
   }
   function showPlace(ov) {
@@ -172,31 +176,118 @@
     light: { grid: "#e6e6df", axis: "#d4d4cc", text: "#4b5361", cross: "#9aa1ab", crossBg: "#6b7483", bg: "#f7f7f4" },
   };
   var zoneWarned = false;
-  panes.push(window.ReplayPane.create(document.querySelector("#panes > .pane"), {
-    k: 0,
-    chart: {
-      pip: pip,
-      rangeText: function (name, points) {
-        return points.length < 2 ? null : { price: priceLabel(points), date: dateLabel(points) };
+  /* Make pane k: its element (pane 0's is in the page), its header and its chart, with the
+     session's chart settings applied. It takes no drawing or order-line input until it is
+     made the active pane. */
+  function makePane(k) {
+    var box = $("panes"), el = box.querySelector('.pane[data-k="' + k + '"]');
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "pane";
+      el.dataset.k = String(k);
+      var host = document.createElement("div");
+      host.id = "chart" + k;
+      host.tabIndex = -1;
+      el.appendChild(host);
+      box.appendChild(el);
+    }
+    var p = window.ReplayPane.create(el, {
+      k: k,
+      chart: {
+        pip: function () { return p.view.inst ? p.view.inst.pip : 0.0001; },
+        rangeText: function (name, points) {
+          return points.length < 2 ? null : { price: priceLabel(points, p.view), date: dateLabel(points, p.view) };
+        },
+        onZoneFallback: function (zone) {
+          if (zoneWarned) return;
+          zoneWarned = true;
+          toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
+        },
       },
-      onZoneFallback: function (zone) {
-        if (zoneWarned) return;
-        zoneWarned = true;
-        toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
-      },
-    },
-    // The drawings are keyed by the same unit and zone as the bars.
-    onCharted: function (p) { if (p.view.inst) mountAll(p); },
-  }));
-  S = activePane().view;
-  chart = activePane().chart;
-  activePane().applyTheme(PALETTES[session.prefs.theme] || PALETTES.dark);
+      // The drawings are keyed by the same unit and zone as the bars.
+      onCharted: function (q) { if (q.view.inst) mountAll(q); },
+    });
+    makeHead(p);
+    setupChart(p);
+    return p;
+  }
+  /* Pane k's header: its own symbol and timeframe (shown with more than one chart). */
+  function makeHead(p) {
+    var head = document.createElement("div"), n = p.k + 1;
+    head.className = "panehead";
+    head.innerHTML = "<select id='paneSym" + p.k + "' aria-label='Chart " + n + " instrument'></select>" +
+      "<select id='paneTf" + p.k + "' aria-label='Chart " + n + " timeframe'></select>";
+    p.el.appendChild(head);
+    p.head = head;
+    p.symSel = head.firstChild;
+    p.tfSel = head.lastChild;
+    p.symSel.onchange = function () { paneSymbol(p, this.value); };
+    p.tfSel.onchange = function () { paneTimeframe(p, this.value); };
+    fillHead(p);
+  }
+  var instruments = [];   // the manifest's symbols, once boot has read it
+  function fillHead(p) {
+    var v = p.view;
+    p.symSel.innerHTML = instruments.map(function (s) { return '<option value="' + esc(s) + '">' + esc(s) + "</option>"; }).join("");
+    p.tfSel.innerHTML = instruments.length ? tfOptions(D.timeframes(session.clock === "m1" ? "m1" : "m5")) : "";
+    if (v.inst) p.symSel.value = v.inst.symbol;
+    if (v.tf) p.tfSel.value = v.tf;
+  }
+  function syncHead(p) {
+    if (p.view.inst) p.symSel.value = p.view.inst.symbol;
+    if (p.view.tf) p.tfSel.value = p.view.tf;
+  }
+  /* The session's chart settings and the app's listeners, on a new pane's chart. */
+  function setupChart(p) {
+    var c = p.chart, host = p.host;
+    p.applyTheme(PALETTES[session.prefs.theme === "light" ? "light" : "dark"]);
+    p.applyTz(tzName());
+    p.applyScale(scaleName());
+    p.applyChartType(session.prefs.chartType);
+    c.setKeepDrawing(session.prefs.keepDrawing);
+    c.setMagnet(magnetMode());
+    c.on(chartHandlers(p));
+    c.onCrosshair(function (ts, price) { mirrorCrosshair(p, ts, price); });
+    c.setInteractive(false);
+    // A press anywhere on a pane makes it the active one before the chart sees the press.
+    p.el.addEventListener("pointerdown", function () { if (p !== activePane()) activate(panes.indexOf(p)); }, true);
+    host.addEventListener("contextmenu", function (e) { chartMenu(p, e); });
+    // A stale Place-order button must not outlive the position it belongs to.
+    host.addEventListener("pointerdown", function () { $("posPlace").hidden = true; }, true);
+    host.addEventListener("wheel", hideChartPopups, { passive: true });
+  }
 
   /* The chart overlay menu and Place-order button hold prices from one viewport/session;
      they are dropped whenever the chart is redrawn or the drawings go away. */
   function hideChartPopups() { $("posPlace").hidden = true; $("ctxmenu").hidden = true; }
 
   /* --- rendering ----------------------------------------------------------- */
+  /* A pane that is not the active one, redrawn at the clock: its candles, indicators,
+     drawings (mounted by applyCharted), volume and order lines. */
+  function renderPane(p) {
+    if (p === activePane()) { render(); return; }
+    var v = p.view;
+    if (!v.inst) return;
+    v.cursor = Math.max(0, O.idxAt(v.bars, session.clockTs));
+    p.render();
+    drawIndicators(p);
+    applyPaneVol(p);
+    v.linesSig = null;
+    if (lastState) drawLines(p, lastState);
+  }
+  function renderOthers() { panes.forEach(function (p) { if (p !== activePane()) renderPane(p); }); }
+  /* Fold a pane that is not the active one forward to the clock. A run of more than
+     BULK_STEP bars charts once at the end, as the active pane's does. Returns the bars moved. */
+  function advancePane(p) {
+    var v = p.view;
+    if (!v.inst || p === activePane()) return 0;
+    var to = O.idxAt(v.bars, session.clockTs), moved = to - v.cursor, bulk = moved > BULK_STEP;
+    if (moved <= 0) return 0;
+    while (v.cursor < to) { v.cursor++; p.step(v.bars[v.cursor], bulk); }
+    if (bulk) p.applyCharted();
+    return moved;
+  }
+
   /* The active pane redraws its chart from the cursor; the order lines and the panel follow. */
   function render() {
     hideChartPopups();
@@ -309,9 +400,11 @@
       session.booked[x.order.id] = true;
       var row = O.journalRow(x.order, x.res, x.bars, session.clock);
       session.journal.push(row);
-      if (x.order.symbol === S.inst.symbol) {
-        activePane().mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
-      }
+      panes.forEach(function (p) {
+        if (p.view.inst && x.order.symbol === p.view.inst.symbol) {
+          p.mark(x.bars[x.res.exitIdx].time, x.res.exitLevel, (x.res.r >= 0 ? "+" : "") + x.res.r.toFixed(1) + "R");
+        }
+      });
       snapshot(row);   // after the exit label is drawn, so the picture carries it
       stopAuto();
     });
@@ -373,6 +466,7 @@
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
     session.start = loadedStart;
+    recordLayout();
     save();
     renderWatch();
     $("prev1").disabled = !canBack();
@@ -400,10 +494,11 @@
   document.addEventListener("pointerup", endDrag);
   document.addEventListener("pointercancel", endDrag);
 
-  function lineSpecs(st) {
-    var specs = [];
+  /* The order lines of pane `p`: every open or pending order on the symbol it charts. */
+  function lineSpecs(st, p) {
+    var specs = [], sym = p.view.inst.symbol;
     st.open.concat(st.pending).forEach(function (x) {
-      if (x.order.symbol !== S.inst.symbol) return;   // only the charted symbol has lines
+      if (x.order.symbol !== sym) return;
       var o = x.order, r = x.res, live = r.status === "open";
       specs.push({ id: o.id, key: "entry", value: live ? r.fillPrice : o.entry, color: live ? "#d9a441" : "#8a93a3", draggable: !live });
       specs.push({ id: o.id, key: "sl", value: r.sl, color: "#e0687a", draggable: true });
@@ -412,25 +507,32 @@
     return specs;
   }
 
-  function drawOrderLines(st) {
-    if (dragging) return;
-    var specs = lineSpecs(st);
+  /* Every pane charting an order's symbol draws its lines; only the active pane's chart
+     lets them be dragged (chartkit's setInteractive). */
+  function drawOrderLines(st) { panes.forEach(function (p) { drawLines(p, st); }); }
+  function drawLines(p, st) {
+    var v = p.view;
+    if (dragging || !v.inst) return;
+    var specs = lineSpecs(st, p);
     var sig = specs.map(function (c) { return [c.id, c.key, c.value, c.draggable].join(":"); }).join("|");
-    if (sig === S.linesSig) return;
-    S.linesSig = sig;
-    dropLines();
+    if (sig === v.linesSig) return;
+    v.linesSig = sig;
+    dropLines(p);
     specs.forEach(function (c) {
-      var ov = liveLine(c.id, c.key, c.value, c.color, c.draggable);
-      if (ov) (S.lines[c.id] = S.lines[c.id] || []).push(ov);
+      var ov = liveLine(p, c.id, c.key, c.value, c.color, c.draggable);
+      if (ov) (v.lines[c.id] = v.lines[c.id] || []).push(ov);
     });
   }
 
-  function dropLines() {
-    Object.keys(S.lines).forEach(function (k) { S.lines[k].forEach(function (id) { chart.removePriceLine(id); }); });
-    S.lines = {};
+  /* Take the order lines off pane `p` (the active one when absent). */
+  function dropLines(p) {
+    p = p || activePane();
+    var v = p.view;
+    Object.keys(v.lines).forEach(function (k) { v.lines[k].forEach(function (id) { p.chart.removePriceLine(id); }); });
+    v.lines = {};
   }
-  function liveLine(id, key, value, color, draggable) {
-    return chart.addPriceLine({
+  function liveLine(p, id, key, value, color, draggable) {
+    return p.chart.addPriceLine({
       value: value, color: color, style: draggable ? "dashed" : "solid", draggable: draggable,
       onMoveStart: function () { dragging = true; },
       onMoveEnd: function (v) { dragging = false; onLineDrag(id, key, v); },
@@ -572,7 +674,7 @@
     stopAuto();
     // Drop the shown drawings, their history and any armed tool before waiting, so
     // nothing done while the bars load can land in either symbol's list.
-    unmountAll();
+    panes.forEach(unmountAll);
     stack.clear();
     moving = {};
     disarmTool();
@@ -617,7 +719,7 @@
       else $("veil").textContent = "could not load bars";
       toast(fatal.message);
       restoreInputs();
-      if (S.inst) mountAll();
+      if (S.inst) panes.forEach(mountAll);
       return false;
     }
     if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message);
@@ -644,7 +746,7 @@
         else $("veil").textContent = "could not load bars";
         toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.");
         restoreInputs();
-        if (S.inst) mountAll();
+        if (S.inst) panes.forEach(mountAll);
         return false;
       }
     }
@@ -702,18 +804,19 @@
     session.symbol = chartSym;
     lastState = null;
     dragging = false;
-    dropLines();
-    S.linesSig = null;
-
-    activePane().clearMarks();   // the session bands are redrawn by render()
-    unmountAll();
+    panes.forEach(function (p) {
+      dropLines(p);
+      p.view.linesSig = null;
+      p.clearMarks();   // the session bands are redrawn by render()
+      unmountAll(p);
+    });
     stack.clear();
     removeBracket();
-    S.shown = null;
     restoreInputs();
     syncCostSel();
     fillClockControls();
     render();   // mounts this symbol's drawings (applyCharted)
+    syncPassive(chartSym);
 
     ["next1", "next10", "play", "enter", "qBuy", "qSell"].forEach(function (id) { $(id).disabled = false; });
     renderProp();
@@ -728,45 +831,76 @@
     return true;
   }
 
-  /* Chart another symbol of the session (adding it when new). The clock, the book and
-     every other series stay as they are. */
+  /* Load a symbol into the session (as chartSymbol does) unless it is there already.
+     True once SER holds it, with the veil left up after a load for the caller to drop
+     once it has charted the symbol; false when refused or failed (said in a toast); null
+     when a session load replaced everything meanwhile. */
+  async function ensureSymbol(sym) {
+    if (SER[sym]) return true;
+    if (loading()) return false;   // a session or another symbol is still loading
+    var bad = validSymbol(sym, loadedStart);
+    if (bad) { toast(bad); return false; }
+    if (session.clock === "m1" && !D.hasM1(sym, loadedStart)) {
+      toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
+      return false;
+    }
+    var my = epoch;
+    stopAuto();   // the clock must not run on while the new symbol loads
+    $("veil").hidden = false;
+    $("veil").textContent = "loading " + sym + "…";
+    var ser;
+    try { ser = await loadSeries(sym, loadedStart, session.clockTs, session.clock); }
+    catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); return false; } return null; }
+    if (my !== epoch) return null;
+    if (!SER[sym]) SER[sym] = ser;
+    if (session.symbols.indexOf(sym) === -1) session.symbols.push(sym);
+    return true;
+  }
+
+  /* Chart another symbol of the session on the active pane (adding it when new). The
+     clock, the book and every other series stay as they are. With symbol sync on, every
+     pane follows. */
   async function chartSymbol(sym) {
     if (S.inst && sym === S.inst.symbol) return;
     if (loading()) { restoreInputs(); return; }   // a session or another symbol is still loading
-    if (!SER[sym]) {
-      var bad = validSymbol(sym, loadedStart);
-      if (bad) { toast(bad); restoreInputs(); return; }
-      if (session.clock === "m1" && !D.hasM1(sym, loadedStart)) {
-        toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
-        restoreInputs();
-        return;
-      }
-      var my = epoch;
-      stopAuto();   // the clock must not run on while the new symbol loads
-      $("veil").hidden = false;
-      $("veil").textContent = "loading " + sym + "…";
-      var ser;
-      try { ser = await loadSeries(sym, loadedStart, session.clockTs, session.clock); }
-      catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); restoreInputs(); } return; }
-      if (my !== epoch) return;
-      if (!SER[sym]) SER[sym] = ser;
-      if (session.symbols.indexOf(sym) === -1) session.symbols.push(sym);
-      $("veil").hidden = true;
-      if (S.inst && sym === S.inst.symbol) return;
+    var ok = await ensureSymbol(sym);
+    if (ok === false) restoreInputs();
+    if (!ok) return;
+    $("veil").hidden = true;
+    if (S.inst && sym === S.inst.symbol) return;
+    stopAuto();
+    setPane(activePane(), sym, null);
+    if (session.layout.sync.symbol) panes.forEach(function (p) { if (p !== activePane()) setPane(p, sym, null); });
+    refresh();
+  }
+  /* Show `sym` (already in SER) at timeframe `tf` (null: unchanged) on pane `p`. `force`
+     re-reads the series even for the same symbol (a session load replaced SER). */
+  function setPane(p, sym, tf, force) {
+    var v = p.view, mine = p === activePane(), newSym = force || !v.inst || v.inst.symbol !== sym;
+    if (tf) p.setTimeframe(tf);
+    if (newSym) {
+      unmountAll(p);
+      dropLines(p);
+      v.linesSig = null;
+      p.clearMarks();
+      p.setSeries(SER[sym], session.clockTs);
     }
-    stopAuto(); unmountAll(); stack.clear(); moving = {}; disarmTool(); removeBracket();
-    dropLines(); S.linesSig = null; dragging = false;
-    activePane().clearMarks();
-    activePane().setSeries(SER[sym], session.clockTs);
-    session.symbol = sym;
-    restoreInputs();
-    syncCostSel();
-    S.shown = null;
+    syncHead(p);
+    if (!mine) { renderPane(p); return; }
+    if (newSym) {
+      stack.clear(); moving = {}; disarmTool(); removeBracket(); dragging = false;
+      session.symbol = sym;
+      restoreInputs();
+      syncCostSel();
+    }
+    $("tf").value = S.tf;
+    session.tf = S.tf;
     render();
-    ticket.resetDefaults(); tick(); applyVol(); renderWatch();
+    tick();
+    if (newSym) { ticket.resetDefaults(); applyVol(); renderWatch(); }
   }
   function removeSymbol(sym) {
-    if (S.inst && sym === S.inst.symbol) return toast("Chart another symbol first.");
+    if (panes.some(function (p) { return p.view.inst && p.view.inst.symbol === sym; })) return toast("Chart another symbol first.");
     if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.");
     delete SER[sym];
     session.symbols = session.symbols.filter(function (s) { return s !== sym; });
@@ -776,6 +910,183 @@
     if (!S.inst || loading()) return;
     var list = session.symbols, k = list.indexOf(S.inst.symbol);
     if (list.length > 1) chartSymbol(list[(k + step + list.length) % list.length]);
+  }
+
+  /* --- layouts: 1, 2 or 4 panes on one clock -------------------------------------
+     session.layout.panes[k] is pane k's { symbol, tf }; panes[k] is its chart. Below
+     900 px wide one pane is shown, the stored layout's active one, and the stored layout
+     is left as it is. */
+  var narrowMq = window.matchMedia("(max-width: 900px)");
+  function shownCount() { return narrowMq.matches ? 1 : session.layout.n; }
+  /* The layout slot a pane shows: its index, or the stored active slot when one pane
+     stands in for a wider layout on a small screen. */
+  function slotOf(p) { return panes.length === 1 ? session.layout.active : panes.indexOf(p); }
+  /* The panes' symbols and timeframes into the stored layout (refresh() calls this). */
+  function recordLayout() {
+    panes.forEach(function (p) {
+      if (p.view.inst) session.layout.panes[slotOf(p)] = { symbol: p.view.inst.symbol, tf: p.view.tf };
+    });
+    if (panes.length > 1) session.layout.active = active;
+  }
+  /* A timeframe the session's clock can show: `tf` itself, else 5m. */
+  function clockTf(tf) {
+    var list = D.timeframes(session.clock === "m1" ? "m1" : "m5");
+    return list.some(function (t) { return t.id === tf; }) ? tf : "5m";
+  }
+  /* After a session load, every other pane takes its slot's symbol (when the session
+     still has it; else `fallback`) and timeframe from the new series. */
+  function syncPassive(fallback) {
+    panes.forEach(function (p) {
+      if (p === activePane()) return;
+      var slot = session.layout.panes[slotOf(p)] || {};
+      setPane(p, SER[slot.symbol] ? slot.symbol : fallback, clockTf(slot.tf || "5m"), true);
+    });
+    fillHeads();
+    layoutChrome();
+  }
+  function fillHeads() { panes.forEach(fillHead); }
+  /* Point S and chart at pane k; only that chart takes drawing and order-line input. */
+  function pointAt(k) {
+    panes.forEach(function (p, j) {
+      p.el.classList.toggle("active", j === k);
+      p.chart.setInteractive(j === k);
+    });
+    active = k;
+    S = activePane().view;
+    chart = activePane().chart;
+  }
+  /* Make pane k the active one: an armed tool and the ticket's draft lines go first, the
+     drawings are re-mounted (locked on the pane left, editable on this one), and the top
+     bar, ticket and panel follow it. */
+  function activate(k) {
+    if (k === active || !panes[k] || loading()) return;
+    disarmTool();
+    removeBracket();
+    hideChartPopups();
+    var was = activePane();
+    pointAt(k);
+    stack.clear();
+    moving = {};
+    mountAll(was);
+    mountAll(activePane());
+    if (!S.inst) return;
+    session.layout.active = k;
+    restoreInputs();
+    $("tf").value = S.tf;
+    syncCostSel();
+    applyVol();
+    syncIndMenu();
+    ticket.resetDefaults();
+    tick();
+    refresh();
+  }
+  /* The page around the panes: the grid class, the selector, the sync buttons. */
+  function layoutChrome() {
+    var n = panes.length, sync = session.layout.sync;
+    $("panes").className = "n" + n;
+    $("panes").closest(".chartwrap").classList.toggle("multi", n > 1);
+    $("layoutSel").value = String(session.layout.n);
+    $("syncBox").hidden = n < 2;
+    [["syncSym", "symbol"], ["syncTf", "tf"], ["syncCross", "crosshair"], ["syncDraw", "drawings"]].forEach(function (b) {
+      $(b[0]).setAttribute("aria-pressed", String(!!sync[b[1]]));
+    });
+  }
+  /* Make the panes match the stored layout (or one pane on a small screen). Going up adds
+     panes on the active pane's symbol at the next of 5m, 15m, 1h, 4h not yet shown; going
+     down keeps the first panes and disposes of the rest. */
+  function setLayout(n) {
+    if ([1, 2, 4].indexOf(n) < 0 || narrowMq.matches || !S.inst || loading()) { layoutChrome(); return; }
+    if (n !== session.layout.n) {
+      if (active >= n) activate(0);
+      session.layout.n = n;
+      session.layout.panes = session.layout.panes.slice(0, n);
+      while (session.layout.panes.length < n) {
+        session.layout.panes.push({ symbol: S.inst.symbol, tf: St.nextTf(session.layout.panes) });
+      }
+    }
+    relayout();
+    refresh();
+  }
+  /* Create or dispose of panes until the page shows shownCount() of them, each on its slot. */
+  function relayout() {
+    var n = shownCount(), was = panes.length;
+    if (n === was || !S.inst) { layoutChrome(); return; }
+    var slots = session.layout.panes.map(function (x) { return { symbol: x.symbol, tf: x.tf }; });
+    var base = S.inst.symbol;
+    function show(p, slot) {
+      slot = slot || { symbol: base, tf: "5m" };
+      setPane(p, SER[slot.symbol] ? slot.symbol : base, clockTf(slot.tf), true);
+    }
+    disarmTool();
+    removeBracket();
+    hideChartPopups();
+    if (n < was) {
+      var cur = { symbol: S.inst.symbol, tf: S.tf }, moved = active >= n;
+      if (moved) pointAt(0);
+      panes.splice(n).forEach(function (p) { p.destroy(); p.el.remove(); });
+      if (moved) show(activePane(), cur);   // one pane stands in for the stored active one
+    } else {
+      for (var k = was; k < n; k++) panes.push(makePane(k));
+      var a = was === 1 ? session.layout.active : active, back = was === 1 && a !== 0;
+      pointAt(a < n ? a : 0);
+      // New panes take their slots; back from one stand-in pane, pane 0 takes its own again.
+      panes.forEach(function (p, j) { if (j >= was || back) show(p, slots[j]); });
+    }
+    mountAll(activePane());
+    layoutChrome();
+  }
+  $("layoutSel").onchange = function () { setLayout(parseInt(this.value, 10)); };
+  narrowMq.addEventListener("change", function () { if (S && S.inst && !loading()) { relayout(); refresh(); } });
+
+  /* --- sync between panes -------------------------------------------------------- */
+  function setSync(key, on) {
+    var sync = session.layout.sync;
+    sync[key] = on;
+    if (key === "symbol" && on && S.inst) {
+      panes.forEach(function (p) { if (p !== activePane()) setPane(p, S.inst.symbol, null); });
+    } else if (key === "tf" && on) {
+      panes.forEach(function (p) { if (p !== activePane() && p.view.tf !== S.tf) setPane(p, p.view.inst.symbol, S.tf); });
+    } else if (key === "crosshair" && !on) {
+      panes.forEach(function (p) { p.chart.clearCrosshair(); });
+    } else if (key === "drawings") {
+      panes.forEach(mountAll);
+    }
+    layoutChrome();
+    refresh();
+  }
+  $("syncSym").onclick = function () { setSync("symbol", !session.layout.sync.symbol); };
+  $("syncTf").onclick = function () { setSync("tf", !session.layout.sync.tf); };
+  $("syncCross").onclick = function () { setSync("crosshair", !session.layout.sync.crosshair); };
+  $("syncDraw").onclick = function () { setSync("drawings", !session.layout.sync.drawings); };
+  /* The pointer over pane `p` is at real time `ts` (null: it left): the other panes show
+     their crosshair on the candle holding that time, at the same price on the same symbol. */
+  function mirrorCrosshair(p, ts, price) {
+    if (!session.layout.sync.crosshair || panes.length < 2) return;
+    var sym = p.view.inst ? p.view.inst.symbol : null;
+    panes.forEach(function (q) {
+      if (q === p) return;
+      if (ts == null) q.chart.clearCrosshair();
+      else q.chart.setCrosshair(ts, q.view.inst && q.view.inst.symbol === sym ? price : null);
+    });
+  }
+  /* A pane header's symbol. With symbol sync on, every pane takes it (the active pane too). */
+  async function paneSymbol(p, sym) {
+    if (p === activePane() || session.layout.sync.symbol) { chartSymbol(sym); return; }
+    if (p.view.inst && p.view.inst.symbol === sym) return;
+    var ok = await ensureSymbol(sym);
+    if (ok) {
+      $("veil").hidden = true;
+      if (panes.indexOf(p) >= 0) setPane(p, sym, null);
+      refresh();
+    }
+    if (panes.indexOf(p) >= 0) syncHead(p);
+  }
+  /* A pane header's (or the top bar's, for the active pane) timeframe. With timeframe
+     sync on, every pane takes it. */
+  function paneTimeframe(p, tf) {
+    var list = session.layout.sync.tf ? panes : [p];
+    list.forEach(function (q) { if (q.view.inst) setPane(q, q.view.inst.symbol, tf); else q.setTimeframe(tf); });
+    refresh();
   }
 
   /* --- watchlist --------------------------------------------------------------- */
@@ -856,7 +1167,10 @@
     if (checkStale()) return;
     hideChartPopups();
     ensureAhead(S.cursor + n, n); // fire and forget; no-op unless near the loaded end
-    extendOthers(session.clockTs + (n + 1) * base());   // fire and forget: the other symbols keep up with the clock
+    // Fire and forget: the other symbols keep up with the clock, and a pane still waiting
+    // for its bars catches up once they are in.
+    var my = epoch;
+    extendOthers(session.clockTs + (n + 1) * base()).then(function () { if (my === epoch) catchUp(); });
     // A long run (a jump, go-to-closed) charts once at the end instead of bar by bar.
     var bulk = n > BULK_STEP;
     for (var k = 0; k < n; k++) {
@@ -870,11 +1184,19 @@
       if (propStep(prevTs)) break;
     }
     if (bulk) activePane().applyCharted();
+    panes.forEach(advancePane);      // the other panes, to the same clock
     panes.forEach(drawIndicators);   // once per call, not per bar
     syncShown();
     refresh();
     ticket.refresh();
     tick();
+  }
+
+  /* Panes whose bars arrived after the clock passed them fold forward to it. */
+  function catchUp() {
+    var moved = false;
+    panes.forEach(function (p) { if (advancePane(p) > 0) { drawIndicators(p); moved = true; } });
+    if (moved) syncShown();
   }
 
   /* --- step size, step back, jumps, go-to-closed ------------------------------ */
@@ -920,6 +1242,7 @@
     S.cursor -= backBars();
     session.clockTs = curBar().time;
     render();
+    renderOthers();
     tick();
   }
   // Load the next month when `idx` is within two trading days (plus two steps of
@@ -1317,6 +1640,7 @@
     }
 
     var symSel = $("symbol");
+    instruments = manifest.instruments.map(function (i) { return i.symbol; });
     symSel.innerHTML = manifest.instruments.map(function (i) {
       return '<option value="' + i.symbol + '">' + i.symbol + "</option>";
     }).join("");
@@ -1339,6 +1663,10 @@
     tfSel.innerHTML = tfOptions(D.timeframes("m1"));
     activePane().setTimeframe(tfId);
     tfSel.value = tfId;
+    // The other panes' timeframes; their symbols are charted once the session has loaded.
+    panes.forEach(function (p) {
+      if (p !== activePane()) p.setTimeframe((session.layout.panes[slotOf(p)] || {}).tf || "5m");
+    });
     function show(sym, date) {
       var i = D.instrument(sym);
       symSel.value = sym;
@@ -1395,6 +1723,7 @@
     activePane().setTimeframe(S.tf);
     $("tf").innerHTML = tfOptions(list);
     $("tf").value = S.tf;
+    fillHeads();
     var steps = STEPS[clock];
     $("stepSel").innerHTML = steps.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + "</option>"; }).join("");
     $("stepSel").value = steps.some(function (s) { return s[0] === session.prefs.step; }) ? session.prefs.step : "clock";
@@ -1433,20 +1762,21 @@
   $("prev1").onclick = stepBack;
   $("jumpSel").onchange = function () { var k = this.value; this.value = ""; if (k) jump(k); };
   $("stepSel").onchange = function () { session.prefs.step = this.value; save(); };
-  activePane().applyChartType(session.prefs.chartType);
-  $("ctype").value = S.chartType;
   $("ctype").onchange = function () {
     session.prefs.chartType = this.value;
     save();
-    activePane().applyChartType(this.value);
-    if (S.bars.length) render();
+    var v = this.value;
+    panes.forEach(function (p) { p.applyChartType(v); });
+    if (S.bars.length) { render(); renderOthers(); }
   };
 
   /* --- chart chrome: volume, scale, timezone, snapshot, theme, shortcuts ------------- */
   function hasVolume() { var b = curBar(); return !!b && b.volume != null; }
+  /* The volume pane, on every pane whose bars carry volume; the button follows the active one. */
+  function applyPaneVol(p) { p.applyVol(!!session.prefs.vol && paneHasVolume(p.view)); }
   function applyVol() {
     var on = !!session.prefs.vol && hasVolume();
-    activePane().applyVol(on);
+    panes.forEach(applyPaneVol);
     $("volBtn").setAttribute("aria-pressed", String(on));
     $("volBtn").disabled = !hasVolume();
   }
@@ -1539,10 +1869,11 @@
     if (indMenuOpen() && !$("indMenu").contains(e.target) && !$("indBtn").contains(e.target)) closeIndMenu();
   });
 
+  function scaleName() { return ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal"; }
   function applyScale() {
-    var s = ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal";
+    var s = scaleName();
     $("scale").value = s;
-    activePane().applyScale(s);
+    panes.forEach(function (p) { p.applyScale(s); });
   }
   $("scale").onchange = function () { session.prefs.scale = this.value; save(); applyScale(); };
 
@@ -1553,7 +1884,9 @@
   }
   function applyTz() {
     $("tz").value = TZS.indexOf(session.prefs.tz) >= 0 ? session.prefs.tz : "UTC";
-    activePane().applyTz(tzName());
+    var z = tzName();
+    // A new zone re-keys each chart's candles; the indicators are drawn again with them.
+    panes.forEach(function (p) { p.applyTz(z); drawIndicators(p); });
     tick();
   }
   $("tz").onchange = function () { session.prefs.tz = this.value; save(); applyTz(); };
@@ -1587,13 +1920,12 @@
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
     $("themeBtn").setAttribute("aria-pressed", String(light));
     $("themeBtn").title = light ? "Dark theme" : "Light theme";
-    activePane().applyTheme(PALETTES[light ? "light" : "dark"]);
+    panes.forEach(function (p) { p.applyTheme(PALETTES[light ? "light" : "dark"]); drawIndicators(p); });
   }
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
 
   function openKeys() { if (!$("keysDlg").open) $("keysDlg").showModal(); }
   $("keysBtn").onclick = openKeys;
-  applyTheme(); applyScale(); applyTz();
   $("play").onclick = toggleAuto;
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
@@ -1614,12 +1946,7 @@
 
   $("symbol").onchange = function () { chartSymbol(this.value); };
 
-  $("tf").onchange = function () {
-    activePane().setTimeframe(this.value);
-    if (S.bars.length) { render(); tick(); }
-    session.tf = S.tf;
-    save();
-  };
+  $("tf").onchange = function () { paneTimeframe(activePane(), this.value); };
 
   $("speed").onchange = function () {
     if (autoTimer) { stopAuto(); toggleAuto(); }
@@ -1628,16 +1955,21 @@
   /* --- drawings: persisted per symbol, undoable ---------------------------------- */
   /* A drawing appears only from the replay bar it was made on (madeAt, seconds), so an
      earlier date of the same symbol never shows a level drawn with later bars in view. */
-  function shownAt(d) { return visibleOn(activePane(), d); }
+  function shownAt(d) { return paneShows(activePane(), d); }
   /* Whether drawing `d` (of the pane's symbol) is on pane `p` at its clock bar. */
   function visibleOn(p, d) {
     var b = p.view.bars[p.view.cursor];
     return d.madeAt == null || !b || d.madeAt <= b.time;
   }
+  /* Whether pane `p` shows drawing `d` of its symbol: from the bar it was made on, and,
+     with drawing sync off, only on the pane it was made on (0 when it does not say). */
+  function paneShows(p, d) {
+    return visibleOn(p, d) && (session.layout.sync.drawings || (d.pane || 0) === slotOf(p));
+  }
   /* The drawings on pane `p`'s chart. */
   function paneDrawings(p) {
     var sym = p.view.inst ? p.view.inst.symbol : null;
-    return sym ? (session.drawings[sym] || []).filter(function (d) { return visibleOn(p, d); }) : [];
+    return sym ? (session.drawings[sym] || []).filter(function (d) { return paneShows(p, d); }) : [];
   }
   function shownList() { return paneDrawings(activePane()); }
   function drawList() {
@@ -1657,41 +1989,50 @@
 
   var CURSOR_BTN = document.querySelector('.rail button[data-tool="cursor"]');
   function isPositionTool(name) { return /Position$/.test(name); }
-  chart.on({
-    drawn: function (ov) { onDrawn(ov); },
-    moveStart: function (ov) { moving[ov.id] = findDrawing(ov.id); },
-    moveEnd: function (ov) {
-      var before = moving[ov.id];
-      delete moving[ov.id];
-      var after = Dr.serialize(ov);
-      if (before) { after.madeAt = before.madeAt; after.styles = before.styles; }
-      if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
-        stack.push({ op: "modify", before: before, after: after });
-        setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
-      }
-      if (isPositionTool(ov.name)) showPlace(ov);
-    },
-    selected: function (ov) {
-      if (ov && isPositionTool(ov.name)) showPlace(ov);
-      else $("posPlace").hidden = true;
-    },
-    /* The chart dropped its tool (a drawing was finished, or Esc): the rail follows. */
-    tool: function (name) {
-      if (name) return;
-      keepId = null;
-      armTool(CURSOR_BTN);
-    },
-    /* A double-click on a label: edit its text, as one undoable change. */
-    textEdit: function (ov) {
-      var d = findDrawing(ov.id);
-      if (!d || d.lock) return;
-      var txt = window.prompt("Label text", d.extendData || "");
-      if (txt == null || !String(txt).trim() || String(txt).trim() === d.extendData) return;
-      var after = JSON.parse(JSON.stringify(d));
-      after.extendData = String(txt).trim().slice(0, 80);
-      doCmd({ op: "modify", before: d, after: after });
-    },
-  });
+  /* The drawing events of pane `p`'s chart. Only the active chart takes input, so only
+     its events act; a passive chart's are dropped. */
+  function chartHandlers(p) {
+    var h = {
+      drawn: function (ov) { onDrawn(ov); },
+      moveStart: function (ov) { moving[ov.id] = findDrawing(ov.id); },
+      moveEnd: function (ov) {
+        var before = moving[ov.id];
+        delete moving[ov.id];
+        var after = Dr.serialize(ov);
+        if (before) { after.madeAt = before.madeAt; after.styles = before.styles; if (before.pane != null) after.pane = before.pane; }
+        if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
+          stack.push({ op: "modify", before: before, after: after });
+          setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
+        }
+        if (isPositionTool(ov.name)) showPlace(ov);
+      },
+      selected: function (ov) {
+        if (ov && isPositionTool(ov.name)) showPlace(ov);
+        else $("posPlace").hidden = true;
+      },
+      /* The chart dropped its tool (a drawing was finished, or Esc): the rail follows. */
+      tool: function (name) {
+        if (name) return;
+        keepId = null;
+        armTool(CURSOR_BTN);
+      },
+      /* A double-click on a label: edit its text, as one undoable change. */
+      textEdit: function (ov) {
+        var d = findDrawing(ov.id);
+        if (!d || d.lock) return;
+        var txt = window.prompt("Label text", d.extendData || "");
+        if (txt == null || !String(txt).trim() || String(txt).trim() === d.extendData) return;
+        var after = JSON.parse(JSON.stringify(d));
+        after.extendData = String(txt).trim().slice(0, 80);
+        doCmd({ op: "modify", before: d, after: after });
+      },
+    };
+    var out = {};
+    Object.keys(h).forEach(function (k) {
+      out[k] = function () { if (p === activePane()) return h[k].apply(null, arguments); };
+    });
+    return out;
+  }
   /* A drawing as the chart mounts it; `locked` for a pane that is not the active one. */
   function overlaySpec(d, locked) {
     return { id: d.id, name: d.name, points: d.points, lock: !!locked || !!d.lock, visible: d.visible !== false, extendData: d.extendData };
@@ -1759,6 +2100,7 @@
     }
     var d = Dr.serialize(ov);
     d.madeAt = curBar() ? curBar().time : null;
+    if (panes.length > 1) d.pane = slotOf(activePane());   // the pane it was made on
     stack.push({ op: "create", before: null, after: d });
     setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
     // A position always hands back to the cursor, so its Place-order button can be used.
@@ -1796,18 +2138,16 @@
   }
   $("magnet").onclick = function () {
     session.prefs.magnet = MAGNETS[(MAGNETS.indexOf(magnetMode()) + 1) % 3];
-    chart.setMagnet(magnetMode());
+    panes.forEach(function (p) { p.chart.setMagnet(magnetMode()); });
     save(); renderMagnet();
   };
   $("keepDraw").onclick = function () {
     session.prefs.keepDrawing = !session.prefs.keepDrawing;
     this.setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
-    chart.setKeepDrawing(session.prefs.keepDrawing);
+    panes.forEach(function (p) { p.chart.setKeepDrawing(session.prefs.keepDrawing); });
     save();
   };
   $("keepDraw").setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
-  chart.setKeepDrawing(session.prefs.keepDrawing);
-  chart.setMagnet(magnetMode());
   renderMagnet();
 
   var FAV_KEY = "smcreplay.favtools";
@@ -1881,9 +2221,11 @@
   });
 
   /* --- right-click at a price: prefill a limit/stop ticket (never places) -------- */
-  $("chart").addEventListener("contextmenu", function (e) {
+  /* Right-click on a pane's chart (the press already made it the active one). */
+  function chartMenu(p, e) {
     e.preventDefault();
-    var rect = $("chart").getBoundingClientRect();
+    if (p !== activePane()) return;
+    var rect = p.host.getBoundingClientRect();
     var price = chart.priceAtY(e.clientY - rect.top);
     if (!price || !curBar()) return;
     var below = price < curBar().close;
@@ -1906,7 +2248,7 @@
         ticket.setDraftFromLevels({ dir: it[0], entry: price, sl: price - sign * stop, tp: price + sign * 2 * stop });
       };
     });
-  });
+  }
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
@@ -1916,9 +2258,6 @@
     if (chart.armed()) disarmTool();
     else { chart.clearSelection(); $("posPlace").hidden = true; }
   });
-  // A stale Place-order button must not outlive the position it belongs to.
-  $("chart").addEventListener("pointerdown", function () { $("posPlace").hidden = true; }, true);
-  $("chart").addEventListener("wheel", hideChartPopups, { passive: true });
 
 
   document.addEventListener("keydown", function (e) {
@@ -1947,18 +2286,20 @@
   });
 
   /* Each pane as the tests see it. `lines` counts the order lines on its chart, `drawings`
-     the drawings shown on it; `ind` lists its indicator overlays. */
+     the drawings shown on it, `ind` its indicator overlays; `crosshairTs` is the time under
+     its crosshair (null when it has none). */
   function paneInfo(p) {
     var v = p.view, last = v.display[v.display.length - 1], lines = 0;
     Object.keys(v.lines).forEach(function (id) { lines += v.lines[id].length; });
     return { k: p.k, active: p === activePane(), symbol: v.inst ? v.inst.symbol : null, tf: v.tf, cursor: v.cursor,
       displayLen: v.display.length, lastTime: last ? last.time : null, lines: lines,
-      drawings: v.shown ? v.shown.length : 0, ind: v.ind };
+      drawings: v.shown ? v.shown.length : 0, ind: v.ind.length, crosshairTs: p.chart.crosshairTime() };
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
     get chart() { return activePane().chart; }, get S() { return activePane().view; },
     get start() { return loadedStart; }, get keepId() { return keepId; },
     panes: function () { return panes.map(paneInfo); },
+    activate: function (k) { activate(k); },
     ind: function () { return activePane().view.ind; },
     indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,
@@ -1972,5 +2313,15 @@
       return ov.name === "dateRange" ? dateLabel(ov.points)
         : ov.name === "datePriceRange" ? priceLabel(ov.points) + " · " + dateLabel(ov.points) : priceLabel(ov.points);
     } };
+  /* The panes the stored layout asks for (one on a small screen), the stored active one
+     active, each with the session's chart settings. */
+  (function () {
+    var n = shownCount();
+    for (var k = 0; k < n; k++) panes.push(makePane(k));
+    pointAt(n > 1 ? session.layout.active : 0);
+    $("ctype").value = S.chartType;
+    applyTheme(); applyScale(); applyTz();
+    layoutChrome();
+  })();
   boot();
 })();

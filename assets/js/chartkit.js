@@ -171,6 +171,7 @@
     var alt = null, vol = null, volOn = false;
     var marks = [], zones = [], lastZone = null, lines = {}, lineSeq = 0, drag = null;
     var handlers = {}, muted = 0, pending = null, gesture = {}, justAdded = null;
+    var interactive = true;                       // off: drawings and order lines take no input
 
     var chart = L.createChart(el, {
       autoSize: true,
@@ -297,8 +298,9 @@
         (b.volume != null ? "  V " + Number(b.volume).toFixed(precision.volume) : "");
     }
     /* --- crosshair: reported in real time, and set from another chart's ----------- */
-    var crossFn = null, echo = 0;
+    var crossFn = null, echo = 0, crossKey = null;   // the key under this chart's crosshair, or null
     chart.subscribeCrosshairMove(function (p) {
+      crossKey = p && p.time !== undefined && p.point ? p.time : null;
       legend(p && p.time !== undefined ? p.time : null);
       if (!crossFn || echo) return;
       if (!p || p.time === undefined || !p.point) { crossFn(null, null); return; }
@@ -308,6 +310,7 @@
     function clearCrosshair() {
       echo += 1;
       try { chart.clearCrosshairPosition(); } finally { echo -= 1; }
+      crossKey = null;
       legend(null);
     }
     /* Put the crosshair on the candle holding real time `ts` (seconds), at `price` (the
@@ -323,6 +326,7 @@
       echo += 1;
       try { chart.setCrosshairPosition(price != null && isFinite(price) ? price : b.close, key, candle); }
       finally { echo -= 1; }
+      crossKey = key;
       legend(key);
     }
 
@@ -711,7 +715,7 @@
        - a press on a draggable order line starts dragging it and goes no further;
        - a press on an unselected drawing selects it first, so one press-and-drag moves it. */
     function onPointerDown(e) {
-      if (e.button !== 0 || dm.tool()) return;
+      if (!interactive || e.button !== 0 || dm.tool()) return;
       var pt = panePoint(e);
       if (!pt) return;
       var line = lineAt(pt.y);
@@ -739,6 +743,7 @@
     function onDragCancel() { endDrag(false); }
     /* A click on the drawing that is already selected changes no selection: say so anyway. */
     function onPointerUp() {
+      if (!interactive) return;
       var ids = dm.selection();
       if (ids.length === 1 && handlers.selected && !dm.tool()) handlers.selected(getOverlayById(ids[0]));
     }
@@ -836,6 +841,19 @@
       onCrosshair: function (fn) { crossFn = fn || null; },
       setCrosshair: setCrosshair,
       clearCrosshair: clearCrosshair,
+      /* The real time (seconds) of the candle under this chart's crosshair, whether the
+         pointer put it there or setCrosshair did; null when there is none. */
+      crosshairTime: function () { return crossKey == null ? null : k.fromKey(crossKey); },
+      /* Off, the chart takes no drawing or order-line input: the drawing library stops
+         listening (dropping its selection and any half-placed drawing) and a press never
+         starts a line drag. A chart is created interactive. */
+      setInteractive: function (on) {
+        on = !!on;
+        if (on === interactive) return;
+        interactive = on;
+        if (!on) { cancelTool(); endDrag(false); }
+        quiet(function () { dm.setInteractive(on); });
+      },
       destroy: destroy,
     };
   }

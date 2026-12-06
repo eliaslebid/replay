@@ -232,3 +232,17 @@ test("indicator settings are backfilled and clamped", () => {
   assert.equal(s.prefs.ind.emaLen, 2);
   assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: "junk" } }).prefs.ind.swing, 2);
 });
+
+test("the layout is backfilled from the saved symbol and timeframe, and kept consistent", () => {
+  assert.deepEqual(St.fresh("EURUSD").layout, { n: 1, active: 0, panes: [{ symbol: "EURUSD", tf: "5m" }],
+    sync: { symbol: false, tf: false, crosshair: true, drawings: true } });
+  const old = St.backfill({ v: 2, id: "a", symbol: "GBPUSD", tf: "1h" });
+  assert.deepEqual(old.layout.panes, [{ symbol: "GBPUSD", tf: "1h" }]);
+  const odd = St.backfill({ v: 2, id: "b", symbol: "EURUSD", tf: "5m",
+    layout: { n: 4, active: 7, panes: [{ symbol: "EURUSD", tf: "15m" }], sync: { tf: true } } });
+  assert.equal(odd.layout.n, 4);
+  assert.equal(odd.layout.panes.length, 4);
+  assert.equal(odd.layout.active, 0);
+  assert.deepEqual(odd.layout.sync, { symbol: false, tf: true, crosshair: true, drawings: true });
+  assert.equal(St.backfill({ v: 2, id: "c", layout: { n: 3 } }).layout.n, 1);
+});

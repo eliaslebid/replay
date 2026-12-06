@@ -1,0 +1,149 @@
+const { test, expect } = require("@playwright/test");
+const R = (page, fn, arg) => page.evaluate(fn, arg);
+let errors;
+test.beforeEach(({ page }) => {
+  errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+});
+test.afterEach(() => { expect(errors).toEqual([]); });
+test.use({ viewport: { width: 1500, height: 900 } });
+async function open(page, query) {
+  await page.addInitScript(() => { if (!sessionStorage.getItem("kept")) { localStorage.clear(); sessionStorage.setItem("kept", "1"); } });
+  await page.goto("/app/?" + (query || "sym=EURUSD&tf=5m&from=2025-03-04&at=900"));
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+}
+const panes = (page) => R(page, () => window.__replay.panes());
+
+test("two charts on one clock: a step moves both", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
+  await page.selectOption("#paneTf1", "1h");
+  const before = await panes(page);
+  expect(before.map((p) => [p.symbol, p.tf])).toEqual([["EURUSD", "5m"], ["EURUSD", "1h"]]);
+  for (let k = 0; k < 13; k++) await page.click("#next1");
+  const after = await panes(page), now = await R(page, () => window.__replay.session.clockTs);
+  expect(after[0].lastTime).toBe(now);
+  expect(after[1].lastTime).toBe(Math.floor(now / 3600) * 3600);
+  expect(after[0].cursor).toBe(before[0].cursor + 13);
+  expect(after[1].displayLen).toBeGreaterThan(before[1].displayLen);
+});
+
+test("an order line shows in every pane that charts its symbol", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 });
+  });
+  let list = await panes(page);
+  expect(list[0].lines).toBeGreaterThan(0);
+  expect(list[1].lines).toBe(list[0].lines);
+  await page.selectOption("#paneSym1", "GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  list = await panes(page);
+  expect(list[1].symbol).toBe("GBPUSD");
+  expect(list[1].lines).toBe(0);
+  expect(list[0].lines).toBeGreaterThan(0);
+});
+
+test("a drawing shows on the other pane only while drawing sync is on", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  // A horizontal line on pane 0, placed the way e2e/drawings.spec.js places one: the
+  // drawing is recorded a tick after its click.
+  await page.click('.rail button[data-tool="horizontalStraightLine"]');
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 1]);
+  await page.click("#syncDraw");
+  await expect(page.locator("#syncDraw")).toHaveAttribute("aria-pressed", "false");
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 0]);
+  await page.click("#syncDraw");
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 1]);
+});
+
+test("clicking a pane makes it active and the top bar follows it", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await page.selectOption("#paneTf1", "15m");
+  await page.locator("#chart1").click({ position: { x: 80, y: 80 } });
+  await expect(page.locator('.pane[data-k="1"]')).toHaveClass(/active/);
+  await expect(page.locator("#tf")).toHaveValue("15m");
+  expect(await R(page, () => [window.__replay.S.tf, window.__replay.session.layout.active, window.__replay.session.tf])).toEqual(["15m", 1, "15m"]);
+  await page.selectOption("#tf", "30m");
+  expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "30m"]);
+});
+
+test("timeframe sync and symbol sync drive every pane", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await page.click("#syncTf");
+  expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "5m"]);
+  await page.selectOption("#tf", "1h");
+  expect((await panes(page)).map((p) => p.tf)).toEqual(["1h", "1h"]);
+  await page.click("#syncTf");
+  await page.click("#syncSym");
+  await page.selectOption("#symbol", "GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  expect((await panes(page)).map((p) => p.symbol)).toEqual(["GBPUSD", "GBPUSD"]);
+});
+
+test("four charts render, and the layout survives a reload", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "4");
+  await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
+  const list = await panes(page);
+  expect(list.map((p) => p.tf)).toEqual(["5m", "15m", "1h", "4h"]);
+  expect(list.every((p) => p.displayLen > 0)).toBe(true);
+  await page.click("#next10");
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await expect(page.locator("#layoutSel")).toHaveValue("4");
+  expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "15m", "1h", "4h"]);
+});
+
+test("going back to one chart disposes the others", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "4");
+  await page.locator("#chart2").click({ position: { x: 80, y: 80 } });
+  await page.selectOption("#layoutSel", "1");
+  await expect(page.locator("#panes.n1 .pane")).toHaveCount(1);
+  expect(await R(page, () => [window.__replay.panes().length, window.__replay.session.layout.active])).toEqual([1, 0]);
+  await page.click("#next1");
+  await expect(page.locator("#layoutSel")).toHaveValue("1");
+});
+
+test("indicators are drawn in each pane from its own candles", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await page.selectOption("#paneTf1", "15m");
+  await page.click("#indBtn");
+  await page.check("#indFvg");
+  await page.keyboard.press("Escape");
+  const list = await panes(page);
+  expect(list[0].ind).toBeGreaterThan(0);
+  expect(list[1].ind).toBeGreaterThan(0);
+  expect(list[0].ind).not.toBe(list[1].ind);
+});
+
+test("on a narrow screen there is one chart and no layout selector", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 900 });
+  await open(page);
+  await expect(page.locator("#layoutSel")).toBeHidden();
+  expect((await panes(page)).length).toBe(1);
+});
+
+test("the crosshair is mirrored on the other pane while crosshair sync is on", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await expect.poll(() => R(page, () => window.__replay.panes()[1].crosshairTs)).not.toBeNull();
+  await page.click("#syncCross");
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
+  await page.mouse.move(5, 5);
+  await expect.poll(() => R(page, () => window.__replay.panes()[1].crosshairTs)).toBeNull();
+});

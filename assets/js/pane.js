@@ -11,7 +11,7 @@
    lines, tool state) is kept by app.js, never here.
 
    create(el, env) -> pane
-     el   the .pane element; the chart goes in its first child (made if absent)
+     el   the .pane element; the chart goes in its first child, `pane.host` (made if absent)
      env  { k, chart: the ReplayChart env, onCharted(pane) after every full redraw }
    ========================================================================== */
 (function (root) {

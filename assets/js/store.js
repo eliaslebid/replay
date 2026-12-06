@@ -20,6 +20,7 @@
     return {
       v: 2, id: id || "default", name: name || "Default", rev: 0, startBalance: 100000, createdAt: null,
       symbols: symbol ? [symbol] : [], symbol: symbol || null, tf: "5m", start: null, clockTs: null, clock: null,
+      layout: layoutOf(null, symbol || null, "5m"),
       book: { orders: [], seq: 0 }, journal: [], booked: {},
       drawings: {},
       prop: null, propState: null, status: null, statusReason: null, strategyId: null,
@@ -40,6 +41,33 @@
     });
     return out;
   }
+  /* The chart layout: 1, 2 or 4 panes on one clock, each { symbol, tf }; `active` is the
+     pane the top bar, the ticket and the tools work on. Whatever was stored is brought back
+     into shape: an unknown count is 1, the pane list is padded (the first pane's symbol at
+     the next of 5m, 15m, 1h, 4h not yet shown) or trimmed to the count, and `active` points
+     at a pane that exists. Without a stored layout, the one pane is `symbol` at `tf`. */
+  var LAYOUT_N = [1, 2, 4], LAYOUT_TFS = ["5m", "15m", "1h", "4h"];
+  var SYNC = { symbol: false, tf: false, crosshair: true, drawings: true };
+  function layoutOf(x, symbol, tf) {
+    var src = x && typeof x === "object" ? x : null;
+    var n = src && LAYOUT_N.indexOf(src.n) >= 0 ? src.n : 1;
+    var panes = (src && Array.isArray(src.panes) ? src.panes : []).filter(function (p) {
+      return p && typeof p === "object";
+    }).slice(0, n).map(function (p) {
+      return { symbol: typeof p.symbol === "string" ? p.symbol : null, tf: typeof p.tf === "string" ? p.tf : "5m" };
+    });
+    if (!panes.length) panes.push({ symbol: symbol || null, tf: typeof tf === "string" ? tf : "5m" });
+    while (panes.length < n) panes.push({ symbol: panes[0].symbol, tf: nextTf(panes) });
+    var active = src && typeof src.active === "number" && src.active % 1 === 0 && src.active >= 0 && src.active < n ? src.active : 0;
+    var sync = {}, given = src && src.sync && typeof src.sync === "object" ? src.sync : {};
+    Object.keys(SYNC).forEach(function (k) { sync[k] = typeof given[k] === "boolean" ? given[k] : SYNC[k]; });
+    return { n: n, active: active, panes: panes, sync: sync };
+  }
+  /* The first of 5m, 15m, 1h, 4h no pane shows (5m when all are). */
+  function nextTf(panes) {
+    var shown = panes.map(function (p) { return p.tf; });
+    return LAYOUT_TFS.filter(function (t) { return shown.indexOf(t) < 0; })[0] || LAYOUT_TFS[0];
+  }
   function migrate(st) {
     var s = fresh();
     var j = read(st, V1_JOURNAL) || [];
@@ -57,11 +85,12 @@
   }
   /* Sessions written by an older release gain the fields added since; nothing is dropped. */
   function backfill(s) {
-    var f = fresh();
+    var f = fresh(), layout = s.layout;
     Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
     Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
     s.prefs.ind = indPrefs(s.prefs.ind);
+    s.layout = layoutOf(layout, s.symbol, s.tf);
     // The clock is fixed when a session starts. One saved before 0.7.0 was traded on M5.
     if (s.clock !== "m1" && s.clock !== "m5") s.clock = s.clockTs != null || s.cursor != null ? "m5" : null;
     s.rev = revOf(s);
@@ -111,7 +140,7 @@
     return s && s.prefs && s.prefs.theme === "light" ? "light" : "dark";
   }
 
-  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, stale: stale, theme: theme, fresh: fresh, backfill: backfill, indPrefs: indPrefs, read: read, write: write };
+  var api = { INDEX: INDEX, PREFIX: PREFIX, load: load, save: save, stale: stale, theme: theme, fresh: fresh, backfill: backfill, indPrefs: indPrefs, layoutOf: layoutOf, nextTf: nextTf, read: read, write: write };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayStore = api;
 })(this);

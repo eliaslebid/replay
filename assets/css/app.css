@@ -501,3 +501,36 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .chartlegend.up { color: var(--up); }
 .chartlegend.down { color: var(--down); }
 #chart.hasfav .chartlegend { top: 40px; }
+
+/* --- layouts: 1, 2 or 4 charts on one clock --------------------------------- */
+#panes.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#panes.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+#panes:not(.n1) { gap: 1px; background: var(--line); }
+#panes:not(.n1) .pane { background: var(--ink); }
+#panes:not(.n1) .pane > div:first-child { top: 28px; }
+.panehead { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 4px;
+  padding: 0 6px; background: var(--ink-2); border-bottom: 1px solid var(--line); }
+#panes.n1 .panehead { display: none; }
+.panehead select { font-size: .72rem; padding: 1px 4px; border-radius: 4px; }
+.pane.active .panehead { box-shadow: inset 0 -2px 0 var(--amber); }
+/* The active chart is outlined above its canvases, which never take the outline's clicks. */
+#panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
+  pointer-events: none; z-index: 4; }
+#panes:not(.n1) #chart.hasfav .chartlegend { top: 6px; }
+.syncbox { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; border-left: 1px solid var(--line); }
+.syncbox[hidden] { display: none; }
+.synclabel { font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); padding: 0 3px; }
+/* With more than one chart the chart settings are a strip above the panes, out of their way. */
+.chartwrap.multi { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.chartwrap.multi > .chartbar { grid-row: 1; justify-self: stretch; justify-content: flex-end; margin: 0 0 0 var(--rail-w);
+  border-radius: 0; border-width: 0 0 1px 0; padding: 3px 8px; }
+.chartwrap.multi > .favbar { grid-row: 1; align-self: center; margin: 0 0 0 calc(var(--rail-w) + 4px); padding: 0; border: 0; z-index: 7; }
+.chartwrap.multi > .favbar button { height: 24px; }
+.chartwrap.multi > #panes { grid-row: 2; }
+.chartwrap.multi > .rail { grid-row: 1 / 3; }
+.chartwrap.multi > .positions { grid-row: 3; }
+.chartwrap.multi > .quickbar { grid-row: 4; }
+@media (max-width: 900px) {
+  /* One chart on a small screen; the stored layout waits for a wider window. */
+  #layoutSel, .syncbox { display: none; }
+}
