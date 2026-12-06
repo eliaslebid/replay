@@ -144,14 +144,23 @@
       var p = open;
       if (!p) return;
       open = null;
+      if (p.home) {   // kept content goes back where it came from, hidden again
+        p.content.hidden = true;
+        if (p.home.parentNode) p.home.parentNode.replaceChild(p.content, p.home);
+      }
       if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
       p.anchor.setAttribute("aria-expanded", "false");
       if (p.onClose) p.onClose();
       if (refocus) p.anchor.focus();
     }
     function popover(anchor, content, opts) {
-      var pop = el("div", "ui-pop" + (opts && opts.cls ? " " + opts.cls : "")), r, at;
+      var pop = el("div", "ui-pop" + (opts && opts.cls ? " " + opts.cls : "")), r, at, home = null;
       closePopover(false);
+      if (opts && opts.keep && content.parentNode) {   // keep: a marker holds the content's place until the popover closes
+        home = doc.createComment("popover");
+        content.parentNode.replaceChild(home, content);
+        content.hidden = false;
+      }
       pop.appendChild(content);
       // Inside a modal dialog the popover must live in the dialog, or it would sit under it.
       (anchor.closest("dialog[open]") || doc.body).appendChild(pop);
@@ -160,7 +169,7 @@
       at = api.place(r, pop.offsetWidth, pop.offsetHeight, root.innerWidth, root.innerHeight, 6);
       pop.style.left = at.left + "px";
       pop.style.top = at.top + "px";
-      open = { el: pop, anchor: anchor, onClose: opts && opts.onClose };
+      open = { el: pop, anchor: anchor, onClose: opts && opts.onClose, home: home, content: content };
       anchor.setAttribute("aria-expanded", "true");
       return pop;
     }

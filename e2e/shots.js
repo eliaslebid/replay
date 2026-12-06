@@ -16,7 +16,9 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   const next = async (n) => { for (let i = 0; i < n; i++) await page.keyboard.press("n"); await page.waitForTimeout(300); };
 
   await app(); await shot("01-workspace");
-  await page.click('.ui-select[data-for="layoutSel"]'); await shot("02-layout-menu"); await page.keyboard.press("Escape");
+  await page.click("#layoutBtn"); await shot("02-layout-menu");
+  await page.click('#layoutPop [data-layout="4"]'); await page.waitForTimeout(1500); await shot("02b-layout-menu-four"); await page.keyboard.press("Escape");
+  await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(800);
   await page.click('.ui-select[data-for="tf"]'); await shot("03-timeframes"); await page.keyboard.press("Escape");
   await page.click('.ui-date[data-for="start"]'); await shot("04-date"); await page.keyboard.press("Escape");
   await page.click("#indBtn"); await shot("05-indicators"); await page.keyboard.press("Escape");
@@ -44,7 +46,9 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("13-four-charts"); await page.selectOption("#layoutSel", "1");
   await page.click("#themeBtn"); await page.waitForTimeout(400); await shot("14-light");
   await page.click('.ui-date[data-for="start"]'); await shot("15-light-date"); await page.keyboard.press("Escape");
-  await page.click('.ui-select[data-for="layoutSel"]'); await shot("16-light-menu"); await page.keyboard.press("Escape");
+  await page.click("#layoutBtn"); await shot("16-light-menu");
+  await page.click('#layoutPop [data-layout="2"]'); await page.waitForTimeout(1200); await shot("16b-light-menu-split"); await page.keyboard.press("Escape");
+  await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(800);
   await page.click("#styleBtn"); await page.click('.ui-color[data-for="csBodyUp"]'); await shot("17-light-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("18-light-confirm"); await page.keyboard.press("Escape");
   await page.click("#themeBtn");

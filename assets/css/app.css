@@ -87,7 +87,6 @@ a:hover { color: var(--amber-lift); }
 .topbar .ui-select.ui-arrow { width: 22px; padding: 0; justify-content: center; }
 .chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .topbar #undoBtn, .topbar #redoBtn, .topbar #snap, .topbar #styleBtn, .topbar #themeBtn, .topbar #keysBtn { width: 30px; padding: 0; justify-content: center; }
-.synclabel { display: none; }
 /* The session and the statistics: flat chips before the icon buttons. */
 .sesschip, .statslink { position: relative; color: var(--text-2); text-decoration: none; }
 .sesschip:hover, .statslink:hover { background: var(--ink-3); color: var(--text); }
@@ -252,9 +251,7 @@ tbody tr:hover { background: var(--ink-3); }
 .veil[hidden] { display: none; }
 
 /* --- responsive ----------------------------------------------------------- */
-/* With more than one chart the sync switches still sit inline in the toolbar, and below 1280px
-   the chart column is too narrow for one row: the toolbar wraps and its grid row grows with it. */
-.chartwrap.multi .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+/* Below 1280px the chart column is too narrow for one row: the toolbar wraps and its grid row grows with it. */
 @media (max-width: 1279px) {
   .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
 }
@@ -569,14 +566,41 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* The active chart is outlined above its canvases, which never take the outline's clicks. */
 #panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
   pointer-events: none; z-index: 4; }
-.syncbox { display: inline-flex; align-items: center; gap: 1px; padding-left: 6px; margin-left: 3px; border-left: 1px solid var(--line); }
-.syncbox[hidden] { display: none; }
-.synclabel { font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); padding: 0 3px; }
+/* The layout picker (a popover holding #layoutPop): pictogram tiles, then the sync switches. */
+.topbar #layoutBtn { padding: 0 6px; gap: 2px; }
+.topbar .lchev { color: var(--text-3); }
+.topbar .lchev .ic { width: 14px; height: 14px; }
+.layoutpop[hidden] { display: none; }
+.ui-layout { width: 272px; padding: 10px; }
+.ui-layout .lp-h { font: 500 10px var(--ff); letter-spacing: .12em; text-transform: uppercase; color: var(--t3); padding: 2px 2px 8px; }
+.ui-layout .lp-note { margin: 0; padding: 0 2px 2px; font-size: 11px; line-height: 1.4; color: var(--t3); }
+.ui-layout .lp-note[hidden] { display: none; }
+.ui-layout .lp-hr { height: 1px; background: var(--ln); margin: 10px 0 8px; }
+.ui-layout .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ui-layout .tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 8px;
+  border: 1px solid var(--ln); background: transparent; color: var(--t2); font: inherit; font-size: 11px; }
+.ui-layout .tiles button:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); background: transparent; }
+.ui-layout .tiles button[aria-pressed="true"], .ui-layout .tiles button[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--am); background: var(--am-bg); color: var(--am); }
+.ui-layout .pic { display: grid; gap: 2px; width: 44px; height: 30px; }
+.ui-layout .pic i { border: 1.5px solid currentColor; border-radius: 2px; }
+.ui-layout .pic.p1 i:nth-child(n+2), .ui-layout .pic.p2 i:nth-child(n+3) { display: none; }
+.ui-layout .pic.p2, .ui-layout .pic.p4 { grid-template-columns: 1fr 1fr; }
+.ui-layout .syncbox { display: flex; flex-direction: column; }
+.ui-layout .syncbox[hidden] { display: none; }
+.ui-layout .syncbox button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 4px 0 2px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--t2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; }
+.ui-layout .syncbox button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.ui-layout .sw { flex: none; margin-left: auto; position: relative; width: 30px; height: 18px; border-radius: 9px; background: var(--c3);
+  border: 1px solid var(--ln); transition: background .15s, border-color .15s; }
+.ui-layout .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--t3);
+  transition: transform .15s, background .15s; }
+.ui-layout button[aria-pressed="true"] .sw { background: var(--am); border-color: var(--am); }
+.ui-layout button[aria-pressed="true"] .sw::after { transform: translateX(12px); background: var(--am-ink); }
 /* With more than one chart each pane has a head: the favourites strip sits under the first one. */
 .chartwrap.multi > .favbar { margin-top: 34px; }
 @media (max-width: 900px) {
   /* One chart on a small screen; the stored layout waits for a wider window. */
-  #layoutSel, [data-for="layoutSel"], .syncbox { display: none; }
+  #layoutSel, #layoutBtn { display: none; }
 }
 
 /* --- tool rail: groups, flyout, favourites as words ---------------------------- */

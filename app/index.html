@@ -36,16 +36,10 @@
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
       <button id="dxyBtn" aria-pressed="false" disabled title="Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis">DXY</button>
       <button id="indBtn" aria-expanded="false" aria-controls="indMenu" aria-label="Indicators" title="Indicators drawn from the bars revealed so far"><span class="tbi" data-icon="fx" aria-hidden="true"></span><span class="tlab">Indicators</span></button>
-      <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock" data-ui="icon">
-        <option value="1" data-icon="l1">1 chart</option><option value="2" data-icon="l2">2 charts</option><option value="4" data-icon="l4">4 charts</option>
+      <button id="layoutBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Chart layout: 1 chart" title="Charts on one clock"><span class="tbi" id="layoutIc" data-icon="l1" aria-hidden="true"></span><span class="tbi lchev" data-icon="chev" aria-hidden="true"></span></button>
+      <select id="layoutSel" class="ui-native" data-ui-native tabindex="-1" aria-hidden="true">
+        <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
       </select>
-      <span class="syncbox" id="syncBox" role="group" aria-label="Sync between charts" hidden>
-        <span class="synclabel" aria-hidden="true">sync</span>
-        <button id="syncSym" aria-pressed="false" title="Sync symbol: a new symbol on the active chart goes to every chart">Sym</button>
-        <button id="syncTf" aria-pressed="false" title="Sync timeframe: a new timeframe on the active chart goes to every chart">TF</button>
-        <button id="syncCross" aria-pressed="true" title="Sync crosshair: show the crosshair at the same time on every chart">Cross</button>
-        <button id="syncDraw" aria-pressed="true" title="Sync drawings: show a symbol's drawings on every chart of that symbol">Draw</button>
-      </span>
       </div>
       <span class="grow"></span>
       <span class="sesschip"><span class="tbi" data-icon="folder" aria-hidden="true"></span><a id="sessLink" href="sessions/" title="Sessions">Default</a></span>
@@ -72,6 +66,23 @@
     <div id="panes" class="n1"><div class="pane active" data-k="0"><div id="chart" tabindex="-1"></div></div></div>
     <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
     <div class="flyout" id="flyout" hidden role="menu" aria-label="Drawing tools"></div>
+    <div class="layoutpop" id="layoutPop" hidden role="dialog" aria-label="Chart layout">
+      <div class="lp-h">Charts on one clock</div>
+      <div class="tiles">
+        <button type="button" data-layout="1" aria-pressed="true" aria-label="1 chart"><span class="pic p1" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Single</span></button>
+        <button type="button" data-layout="2" aria-pressed="false" aria-label="2 charts"><span class="pic p2" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Split</span></button>
+        <button type="button" data-layout="4" aria-pressed="false" aria-label="4 charts"><span class="pic p4" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Grid</span></button>
+      </div>
+      <div class="lp-hr" role="presentation"></div>
+      <div class="lp-h" id="syncHead">Sync between charts</div>
+      <p class="lp-note" id="syncNote">Sync applies to 2 or 4 charts.</p>
+      <div class="syncbox" id="syncBox" role="group" aria-labelledby="syncHead" hidden>
+        <button type="button" id="syncSym" aria-pressed="false" title="Sync symbol: a new symbol on the active chart goes to every chart"><span>Symbol</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncTf" aria-pressed="false" title="Sync timeframe: a new timeframe on the active chart goes to every chart"><span>Timeframe</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncCross" aria-pressed="true" title="Sync crosshair: show the crosshair at the same time on every chart"><span>Crosshair</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncDraw" aria-pressed="true" title="Sync drawings: show a symbol's drawings on every chart of that symbol"><span>Drawings</span><i class="sw" aria-hidden="true"></i></button>
+      </div>
+    </div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
     <div id="indMenu" class="indmenu" hidden role="dialog" aria-label="Indicators">

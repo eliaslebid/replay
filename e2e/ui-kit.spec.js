@@ -109,14 +109,110 @@ test("a select added to the page after it loaded is enhanced too", async ({ page
   expect(await R(page, () => document.getElementById("late").classList.contains("ui-native"))).toBe(true);
 });
 
-test("the layout dropdown from the bug report is the app's own list, with pictograms", async ({ page }) => {
+test("the layout control from the bug report is a picker: three pictogram tiles and the sync switches, no native list", async ({ page }) => {
   await open(page);
-  await page.locator('.ui-select[data-for="layoutSel"]').click();
-  const opts = page.locator(".ui-pop [role=option]");
-  await expect(opts).toHaveText(["1 chart", "2 charts", "4 charts"]);
-  await expect(opts.locator("svg.ic")).toHaveCount(4);   // three pictograms, and the check on the layout in use
-  await opts.nth(1).click();
-  expect(await R(page, () => window.__replay.panes().length)).toBe(2);
+  const btn = page.locator("#layoutBtn"), pop = page.locator(".ui-pop #layoutPop");
+  const pathOf = () => btn.locator("#layoutIc svg path").getAttribute("d");
+  await expect(btn).toBeVisible();
+  await expect(page.locator('.ui-select[data-for="layoutSel"]')).toHaveCount(0);   // no kit dropdown, no native list: the select is only the value holder
+  expect(await R(page, () => document.getElementById("layoutSel").classList.contains("ui-native"))).toBe(true);
+  expect(await pathOf()).toBe(await R(page, () => Icons.PATHS.l1));
+  await expect(btn).toHaveAttribute("aria-haspopup", "dialog");
+  await expect(btn).toHaveAttribute("aria-label", "Chart layout: 1 chart");
+  await expect(page.locator("#layoutPop")).toBeHidden();
+  const home = () => R(page, () => { const e = document.getElementById("layoutPop"); return { parent: e.parentNode.classList.contains("chartwrap"), next: e.nextElementSibling ? e.nextElementSibling.id : null, prev: e.previousElementSibling.id }; });
+  const homeBefore = await home();
+  expect(homeBefore.parent).toBe(true);
+  await btn.click();
+  await expect(pop).toBeVisible();
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  const tiles = pop.locator("[data-layout]");
+  await expect(tiles).toHaveCount(3);
+  await expect(page.locator(".ui-pop [role=option]")).toHaveCount(0);   // not a dropdown list
+  // The words of the old dropdown stay reachable for assistive technology; the captions are the visible ones.
+  await expect(tiles).toHaveText(["Single", "Split", "Grid"]);
+  expect(await tiles.evaluateAll((t) => t.map((b) => b.getAttribute("aria-label")))).toEqual(["1 chart", "2 charts", "4 charts"]);
+  await expect(page.getByRole("button", { name: "4 charts" })).toHaveCount(1);
+  expect(await tiles.evaluateAll((t) => t.map((b) => b.querySelectorAll(".pic i").length))).toEqual([4, 4, 4]);
+  expect(await tiles.evaluateAll((t) => t.map((b) => b.getAttribute("aria-pressed")))).toEqual(["true", "false", "false"]);
+  // Three across, the one in use outlined in amber.
+  const g = await tiles.evaluateAll((t) => t.map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), left: r.left, w: r.width, edge: getComputedStyle(b).borderTopColor }; }));
+  expect(new Set(g.map((x) => x.top)).size).toBe(1);
+  expect(g[0].left).toBeLessThan(g[1].left);
+  expect(g[1].left).toBeLessThan(g[2].left);
+  expect(g[0].edge).not.toBe(g[1].edge);
+  expect(g[1].edge).toBe(g[2].edge);
+  // One chart: the sync rows are hidden and a muted line says why.
+  await expect(page.locator("#syncBox")).toBeHidden();
+  await expect(pop.locator("#syncNote")).toContainText("2 or 4 charts");
+  // Grid: four panes, the pictogram changes, the popover stays open and the switches show.
+  await pop.locator('[data-layout="4"]').click();
+  await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
+  expect(await R(page, () => document.getElementById("layoutSel").value)).toBe("4");
+  expect(await pathOf()).toBe(await R(page, () => Icons.PATHS.l4));
+  await expect(btn).toHaveAttribute("aria-label", "Chart layout: 4 charts");
+  await expect(pop).toBeVisible();
+  expect(await tiles.evaluateAll((t) => t.map((b) => b.getAttribute("aria-pressed")))).toEqual(["false", "false", "true"]);
+  await expect(page.locator("#syncBox")).toBeVisible();
+  await expect(pop.locator("#syncNote")).toBeHidden();
+  const rows = pop.locator("#syncBox button");
+  await expect(rows).toHaveText(["Symbol", "Timeframe", "Crosshair", "Drawings"]);
+  expect(await rows.evaluateAll((r) => r.map((b) => b.getBoundingClientRect().height))).toEqual([32, 32, 32, 32]);
+  // A switch is a pressed-state button drawn as a switch at the right of its row.
+  const sw = await rows.first().evaluate((b) => { const k = b.querySelector(".sw"), r = b.getBoundingClientRect(), s = k.getBoundingClientRect(); return { fromRight: r.right - s.right, w: s.width, role: b.getAttribute("aria-pressed") }; });
+  expect(sw.role).toBe("false");
+  expect(sw.w).toBeGreaterThan(20);
+  expect(sw.fromRight).toBeLessThan(14);
+  // A click flips the state in the page and in the session.
+  const syncSym = () => R(page, () => window.__replay.session.layout.sync.symbol);
+  expect(await syncSym()).toBe(false);
+  await rows.first().click();
+  await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#syncSym")).toHaveAttribute("aria-pressed", "true");
+  expect(await syncSym()).toBe(true);
+  await rows.first().click();
+  await expect(rows.first()).toHaveAttribute("aria-pressed", "false");
+  expect(await syncSym()).toBe(false);
+  // Escape closes it and the focus returns to the layout button; the switches stay in the document for app.js to write.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(btn).toBeFocused();
+  await expect(btn).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#layoutPop")).toBeHidden();
+  expect(await home()).toEqual(homeBefore);   // kept: back in the same place, not rebuilt
+  expect(await R(page, () => document.getElementById("layoutPop").hasAttribute("hidden"))).toBe(true);
+  for (const id of ["syncSym", "syncTf", "syncCross", "syncDraw"]) await expect(page.locator("#" + id)).toBeAttached();
+  // It opens again with its content intact, and the button toggles it.
+  await btn.click();
+  await expect(pop).toBeVisible();
+  await btn.click();
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await btn.click();
+  await expect(pop).toBeVisible();
+  await page.mouse.click(300, 400);   // outside: on the chart
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
+});
+
+test("the layout picker follows a value set from outside, and opens with the focus on the layout in use", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
+  const btn = page.locator("#layoutBtn");
+  expect(await btn.locator("#layoutIc svg path").getAttribute("d")).toBe(await R(page, () => Icons.PATHS.l2));
+  await btn.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.ui-pop #layoutPop [data-layout="2"]')).toBeFocused();
+  await expect(page.locator('#layoutPop [data-layout="2"]')).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('#layoutPop [data-layout="4"]')).toBeFocused();
+  expect(await R(page, () => window.__replay.S.cursor)).toBeGreaterThan(0);   // Enter and Space belonged to the picker, not to the replay
+  const before = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.press("Space");   // presses the focused tile: a grid
+  await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(before);
+  await page.keyboard.press("Escape");
+  await expect(btn).toBeFocused();
 });
 
 test("Space and Enter on a focused dropdown button open its list and leave the page's shortcuts alone", async ({ page }) => {
@@ -765,16 +861,22 @@ test("the chart-type button is an icon with the chevron: no visible text, a name
   expect(await R(page, () => document.getElementById("ctype").value)).toBe("line");
   expect(await pathOf()).toBe(await R(page, () => Icons.PATHS.line));
   await expect(btn).toHaveAttribute("aria-label", "Chart type: Line");
-  await expect(page.locator('.ui-select[data-for="layoutSel"] .ui-ic:not(.ui-chev) svg path')).toHaveAttribute("d", await R(page, () => Icons.PATHS.l1));
+  await expect(page.locator("#layoutBtn #layoutIc svg path")).toHaveAttribute("d", await R(page, () => Icons.PATHS.l1));
 });
 
-// Task 2: add the 2- and 4-chart cases once the sync switches live in the layout picker.
+// One row in every layout: the sync switches live in the layout picker, not in the bar.
 for (const clk of ["m5", "m1"]) {
+ for (const n of [1, 2, 4]) {
   for (const vp of [{ width: 1280, height: 800 }, { width: 1400, height: 900 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
-    test("the toolbar is one row with one chart at " + vp.width + " wide on the " + clk.toUpperCase() + " clock, and carries the session and the statistics", async ({ page }) => {
+    test("the toolbar is one row with " + (n === 1 ? "one chart" : n + " charts") + " at " + vp.width + " wide on the " + clk.toUpperCase() + " clock, and carries the session and the statistics", async ({ page }) => {
       await page.setViewportSize(vp);
       await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
       await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+      if (n > 1) {
+        await page.selectOption("#layoutSel", String(n));
+        await expect(page.locator("#panes.n" + n + " .pane")).toHaveCount(n);
+        await expect(page.locator("#syncBox")).toBeHidden();   // the switches are in the picker, which is closed
+      }
       const g = await R(page, () => {
         const bar = document.querySelector(".topbar");
         const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
@@ -806,6 +908,7 @@ for (const clk of ["m5", "m1"]) {
       expect(await R(page, () => document.getElementById("sessLink").title)).toContain("Default");
     });
   }
+ }
 }
 
 for (const clk of ["m5", "m1"]) {
@@ -829,10 +932,3 @@ for (const clk of ["m5", "m1"]) {
     await expect(page.locator("#keysDlg")).toBeVisible();
   });
 }
-
-test("in a layout with more than one chart the toolbar may wrap, so the sync switches stay reachable", async ({ page }) => {
-  await open(page);
-  await page.selectOption("#layoutSel", "4");
-  await expect(page.locator("#syncDraw")).toBeVisible();
-  expect(await R(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});

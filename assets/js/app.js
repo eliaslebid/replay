@@ -1069,13 +1069,19 @@
     tick();
     refresh();
   }
-  /* The page around the panes: the grid class, the selector, the sync buttons. */
+  /* The page around the panes: the grid class, the layout picker's button and tiles, the sync switches. */
   function layoutChrome() {
-    var n = panes.length, sync = session.layout.sync;
+    var n = panes.length, sync = session.layout.sync, ln = session.layout.n;
     $("panes").className = "n" + n;
     $("panes").closest(".chartwrap").classList.toggle("multi", n > 1);
-    $("layoutSel").value = String(session.layout.n);
+    $("layoutSel").value = String(ln);
+    $("layoutIc").innerHTML = Icons.svg("l" + ln);
+    $("layoutBtn").setAttribute("aria-label", "Chart layout: " + ln + (ln === 1 ? " chart" : " charts"));
+    Array.prototype.forEach.call($("layoutPop").querySelectorAll("[data-layout]"), function (t) {
+      t.setAttribute("aria-pressed", String(parseInt(t.getAttribute("data-layout"), 10) === ln));
+    });
     $("syncBox").hidden = n < 2;
+    $("syncNote").hidden = n >= 2;
     [["syncSym", "symbol"], ["syncTf", "tf"], ["syncCross", "crosshair"], ["syncDraw", "drawings"]].forEach(function (b) {
       $(b[0]).setAttribute("aria-pressed", String(!!sync[b[1]]));
     });
@@ -1125,6 +1131,36 @@
     layoutChrome();
   }
   $("layoutSel").onchange = function () { setLayout(parseInt(this.value, 10)); };
+  /* The layout picker: the tiles and the sync switches in a popover that keeps its content (and
+     so #syncSym… stay in the document, closed). The select above is its value holder. */
+  function layoutPopOpen() { return $("layoutBtn").getAttribute("aria-expanded") === "true"; }
+  function layoutPopKeys() {
+    return Array.prototype.slice.call($("layoutPop").querySelectorAll("[data-layout], #syncBox:not([hidden]) button"));
+  }
+  $("layoutBtn").onclick = function () {
+    if (layoutPopOpen()) { UI.closePopover(true); return; }
+    UI.popover($("layoutBtn"), $("layoutPop"), { keep: true, cls: "ui-layout" });
+    var on = $("layoutPop").querySelector('[data-layout][aria-pressed="true"]');
+    if (on) on.focus();
+  };
+  $("layoutBtn").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  $("layoutPop").addEventListener("click", function (e) {
+    var t = e.target.closest("[data-layout]");
+    if (!t) return;
+    $("layoutSel").value = t.getAttribute("data-layout");
+    $("layoutSel").onchange();
+  });
+  $("layoutPop").addEventListener("keydown", function (e) {
+    e.stopPropagation();   // the replay's shortcuts (N, Space, arrows…) stay out while the picker has the focus
+    var keys = layoutPopKeys(), i = keys.indexOf(document.activeElement), tiles = keys.filter(function (b) { return b.hasAttribute("data-layout"); });
+    if (e.key === "Tab" && ((!e.shiftKey && i === keys.length - 1) || (e.shiftKey && i === 0))) { e.preventDefault(); UI.closePopover(true); }
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tiles.indexOf(document.activeElement) >= 0) {
+      e.preventDefault();
+      tiles[(tiles.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : tiles.length - 1)) % tiles.length].focus();
+    }
+  });
   narrowMq.addEventListener("change", function () { if (S && S.inst && !loading()) { relayout(); refresh(); } });
 
   /* --- sync between panes -------------------------------------------------------- */
