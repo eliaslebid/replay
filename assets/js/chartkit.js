@@ -221,14 +221,15 @@
           text: s.k === "box" && s.tag === "asia" ? "Asia" : "" });
       } else if (s.k === "level" || s.k === "break") {
         out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
-          tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : LEVEL_TONE[s.text] || "midnight",
+          tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : s.tone || LEVEL_TONE[s.text] || "midnight",
           place: s.k === "break" && s.dir === "bear" ? "below" : "above", mid: s.k === "break" });
       } else if (s.k === "smt") {
         // The swept (or held) level, labelled above for a bearish divergence and below for a bullish one.
         out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
           tone: s.dir === "bull" ? "up" : "down", place: s.dir === "bull" ? "below" : "above", mid: true });
       } else if (s.k === "swing") {
-        out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below" });
+        out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below",
+          tone: s.tone || null });
       } else if (s.k === "line") {
         var pts = [];
         (s.points || []).forEach(function (p) {
@@ -626,6 +627,10 @@
         asia: light ? ["rgba(46,104,186,.75)", "rgba(46,104,186,.08)", "#2e68ba"] : ["rgba(98,152,226,.7)", "rgba(98,152,226,.08)", "#7eaae6"],
         pdhl: light ? ["rgba(168,116,26,.85)", null, "#8a5e12"] : ["rgba(217,164,65,.8)", null, "#d9a441"],
         midnight: light ? ["rgba(75,83,97,.7)", null, "#4b5361"] : ["rgba(152,160,173,.65)", null, "#a6adb9"],
+        // Swing terms: ITH / ITL, LTH / LTL, and a weak ITH (muted).
+        term: light ? ["rgba(37,110,178,.8)", null, "#1f63a3"] : ["rgba(102,170,236,.75)", null, "#6aaaea"],
+        termLong: light ? ["rgba(150,52,142,.85)", null, "#8a2f82"] : ["rgba(214,120,206,.8)", null, "#d678ce"],
+        termWeak: light ? ["rgba(110,122,140,.6)", null, "#6e7a8c"] : ["rgba(130,140,156,.55)", null, "#7f8a9a"],
         up: light ? ["rgba(31,157,97,.85)", "rgba(31,157,97,.13)", "#1a7f4f"] : ["rgba(76,194,134,.85)", "rgba(76,194,134,.13)", "#4cc286"],
         down: light ? ["rgba(200,64,79,.85)", "rgba(200,64,79,.12)", "#a8323f"] : ["rgba(224,104,122,.85)", "rgba(224,104,122,.13)", "#e0687a"],
       };
@@ -670,10 +675,10 @@
         geo.labels.forEach(function (l) {
           var x = ts.timeToCoordinate(l.time), py = y(l.price);
           if (x == null || py == null) return;
-          var above = l.place === "above";
-          ctx.fillStyle = labelInk;
-          ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, 1.5, 0, 2 * Math.PI); ctx.fill();
-          if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", labelInk);
+          var above = l.place === "above", ink = l.tone ? tone(l.tone, light)[2] : labelInk;
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, l.tone ? 2 : 1.5, 0, 2 * Math.PI); ctx.fill();
+          if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", ink);
         });
         var taken = [];
         texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {

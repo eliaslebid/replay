@@ -222,3 +222,15 @@ test("rising is the bar's own open, or the previous close when the style says so
   assert.equal(C.rising({ prevClose: true }, gapDownUp, undefined), true);          // the first bar has no previous close
   assert.equal(C.rising({ prevClose: true }, { open: 1.3, close: 1.2 }, prev), true);  // equal to the previous close counts as rising
 });
+
+test("swing labels and levels carry a term tone through the layout", () => {
+  const times = [100, 200, 300];
+  const g = C.layoutComputed([
+    { k: "swing", id: "a", side: "high", time: 200, price: 1.2, text: "ITH", tone: "term" },
+    { k: "swing", id: "b", side: "low", time: 300, price: 1.1, text: "LL" },
+    { k: "level", id: "c", text: "LTH", tone: "termLong", from: 100, to: 300, price: 1.3 },
+    { k: "level", id: "d", text: "PDH", from: 100, to: 300, price: 1.4 },
+  ], (t) => t, times);
+  assert.deepEqual(g.labels.map((l) => l.tone), ["term", null]);
+  assert.deepEqual(g.segments.map((s) => s.tone), ["termLong", "pdhl"]);
+});
