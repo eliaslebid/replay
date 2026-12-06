@@ -236,6 +236,24 @@ test("indicator settings are backfilled and clamped", () => {
   assert.equal(St.backfill({ v: 2, id: "e", prefs: { ind: { smt: true } } }).prefs.ind.smt, true);
 });
 
+test("TradingView indicator settings: fresh, backfilled, cleaned, kept through a load", () => {
+  const TS = require("../assets/js/tvschema.js");
+  assert.deepEqual(St.fresh().prefs.tv, TS.prefs(null));
+  assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.tv, TS.prefs(null));
+  assert.deepEqual(St.backfill({ v: 2, id: "b", prefs: { tv: "junk" } }).prefs.tv, TS.prefs(null));
+  const g = St.backfill({ v: 2, id: "c", prefs: { tv: { ranges: { on: "yes", v: { in_12: "x", bogus: 1 } } } } }).prefs.tv;
+  assert.deepEqual(g, TS.prefs(null));
+  const st = mem();
+  const s = St.load(st);
+  s.prefs.tv.ranges.on = true;
+  s.prefs.tv.ranges.v.in_12 = 1;
+  St.save(st, s);
+  const back = St.load(st, s.id);
+  assert.equal(back.prefs.tv.ranges.on, true);
+  assert.equal(back.prefs.tv.ranges.v.in_12, 1);
+  assert.equal(back.prefs.tv.sessions.on, false);
+});
+
 test("the layout is backfilled from the saved symbol and timeframe, and kept consistent", () => {
   assert.deepEqual(St.fresh("EURUSD").layout, { n: 1, active: 0, panes: [{ symbol: "EURUSD", tf: "5m" }],
     sync: { symbol: false, tf: false, crosshair: true, drawings: true } });

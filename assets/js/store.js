@@ -9,6 +9,7 @@
   var INDEX = "smcreplay.sessions.v1", PREFIX = "smcreplay.s.";
   var V1_JOURNAL = "smcreplay.journal.v1", V1_SESSION = "smcreplay.session.v1";
   var LEGACY_ACCOUNT = 100000;
+  var TV = typeof module !== "undefined" && module.exports ? require("./tvschema.js") : root.ReplayTvSchema;
 
   function read(st, key) {
     try { var raw = st.getItem(key); return raw == null ? null : JSON.parse(raw); } catch (e) { return null; }
@@ -25,7 +26,7 @@
       drawings: {},
       prop: null, propState: null, status: null, statusReason: null, strategyId: null,
       prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock",
-        ind: indPrefs(null) },
+        ind: indPrefs(null), tv: TV.prefs(null) },
     };
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
@@ -90,6 +91,7 @@
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
     Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
     s.prefs.ind = indPrefs(s.prefs.ind);
+    s.prefs.tv = TV.prefs(s.prefs.tv);
     s.layout = layoutOf(layout, s.symbol, s.tf);
     // The clock is fixed when a session starts. One saved before 0.7.0 was traded on M5.
     if (s.clock !== "m1" && s.clock !== "m5") s.clock = s.clockTs != null || s.cursor != null ? "m5" : null;
