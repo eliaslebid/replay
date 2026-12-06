@@ -92,7 +92,7 @@ test("R1: a drawing is shown only from the bar it was made on", async ({ page })
   await page.fill("#start", "2025-02-24");
   await page.click("#load");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
-  expect(await R(page, () => window.__replay.S.start)).toBe("2025-02-24");
+  expect(await R(page, () => window.__replay.start)).toBe("2025-02-24");
   await expect(page.locator("#tree li")).toHaveCount(0);
   expect(await onChart()).toBe(false);
   expect(await R(page, () => window.__replay.session.drawings.EURUSD.length)).toBe(1);

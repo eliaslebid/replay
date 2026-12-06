@@ -28,6 +28,11 @@
      its ReplayChart. Both are set where the panes are made, under "chart". */
   var panes = [], active = 0, S = null, chart = null;
   function activePane() { return panes[active]; }
+  /* Session state that belongs to no one chart. */
+  var autoTimer = null;            // the auto-play interval
+  var loadedStart = null;          // the date string of the session actually loaded (not the date input)
+  var draft = {}, draftSig = null; // the ticket's preview lines on the active chart: {entry, sl, tp: [ids]}
+  var keepId = null;               // set while keep-drawing holds a tool armed after a drawing
 
   var O = window.ReplayOrders, St = window.ReplayStore, Co = window.ReplayCosts, P = window.ReplayPositions;
   var Dr = window.ReplayDrawings;
@@ -181,7 +186,7 @@
       },
     },
     // The drawings are keyed by the same unit and zone as the bars.
-    onCharted: function () { if (S.inst) mountAll(); },
+    onCharted: function (p) { if (p.view.inst) mountAll(p); },
   }));
   S = activePane().view;
   chart = activePane().chart;
@@ -206,11 +211,11 @@
   /* --- draft bracket (the ticket) -------------------------------------------- */
   function removeBracket() {
     ["entry", "sl"].forEach(function (k) {
-      if (S.draft[k]) chart.removePriceLine(S.draft[k]);
+      if (draft[k]) chart.removePriceLine(draft[k]);
     });
-    (S.draft.tp || []).forEach(function (id) { if (id) chart.removePriceLine(id); });
-    S.draft = {};
-    S.draftSig = null;
+    (draft.tp || []).forEach(function (id) { if (id) chart.removePriceLine(id); });
+    draft = {};
+    draftSig = null;
   }
 
   function priceLineDraft(v, color) {
@@ -220,14 +225,14 @@
   /* The ticket's preview lines. Rebuilt only when a level or the bar changed, so
      a click on the ticket never races a redraw. */
   function drawDraft(o) {
-    if (!o || !curBar()) { if (S.draftSig) removeBracket(); return; }
+    if (!o || !curBar()) { if (draftSig) removeBracket(); return; }
     var sig = [curBar().time, o.entry, o.sl].concat(o.targets.map(function (t) { return t.price; })).join(":");
-    if (sig === S.draftSig) return;
+    if (sig === draftSig) return;
     removeBracket();
-    S.draftSig = sig;
-    S.draft.entry = priceLineDraft(o.entry, "#8a93a3");
-    S.draft.sl = priceLineDraft(o.sl, "#e0687a");
-    S.draft.tp = o.targets.map(function (t) { return priceLineDraft(t.price, "#4cc286"); });
+    draftSig = sig;
+    draft.entry = priceLineDraft(o.entry, "#8a93a3");
+    draft.sl = priceLineDraft(o.sl, "#e0687a");
+    draft.tp = o.targets.map(function (t) { return priceLineDraft(t.price, "#4cc286"); });
   }
 
 
@@ -367,7 +372,7 @@
     renderProp();
     session.symbol = S.inst.symbol;
     session.tf = S.tf;
-    session.start = S.start;
+    session.start = loadedStart;
     save();
     renderWatch();
     $("prev1").disabled = !canBack();
@@ -469,7 +474,7 @@
   function restoreInputs() {
     if (!S.inst) return;
     $("symbol").value = S.inst.symbol;
-    $("start").value = S.start;
+    $("start").value = loadedStart;
     $("start").min = S.inst.start;
     $("start").max = S.inst.end;
   }
@@ -693,7 +698,7 @@
     if (my !== epoch) return false;
 
     S.cursor = Math.max(0, O.idxAt(S.bars, session.clockTs));
-    S.start = session.start = dateStr;
+    loadedStart = session.start = dateStr;
     session.symbol = chartSym;
     lastState = null;
     dragging = false;
@@ -729,9 +734,9 @@
     if (S.inst && sym === S.inst.symbol) return;
     if (loading()) { restoreInputs(); return; }   // a session or another symbol is still loading
     if (!SER[sym]) {
-      var bad = validSymbol(sym, S.start);
+      var bad = validSymbol(sym, loadedStart);
       if (bad) { toast(bad); restoreInputs(); return; }
-      if (session.clock === "m1" && !D.hasM1(sym, S.start)) {
+      if (session.clock === "m1" && !D.hasM1(sym, loadedStart)) {
         toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
         restoreInputs();
         return;
@@ -741,7 +746,7 @@
       $("veil").hidden = false;
       $("veil").textContent = "loading " + sym + "…";
       var ser;
-      try { ser = await loadSeries(sym, S.start, session.clockTs, session.clock); }
+      try { ser = await loadSeries(sym, loadedStart, session.clockTs, session.clock); }
       catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); restoreInputs(); } return; }
       if (my !== epoch) return;
       if (!SER[sym]) SER[sym] = ser;
@@ -988,13 +993,13 @@
   }
 
   function stopAuto() {
-    if (S.timer) { clearInterval(S.timer); S.timer = null; $("play").textContent = "Auto"; }
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("play").textContent = "Auto"; }
   }
   function toggleAuto() {
-    if (S.timer) return stopAuto();
+    if (autoTimer) return stopAuto();
     if ($("next1").disabled || staleLocked) return;
     $("play").textContent = "Pause";
-    S.timer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
+    autoTimer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -1202,7 +1207,7 @@
   function shareLink() {
     if (!S.inst) return;
     var url = location.origin + location.pathname +
-      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + S.start + "&at=" + S.cursor + "&clk=" + session.clock;
+      "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + loadedStart + "&at=" + S.cursor + "&clk=" + session.clock;
     function done() { toast("Link copied — it reopens this exact bar."); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this link:", url); });
@@ -1617,24 +1622,37 @@
   };
 
   $("speed").onchange = function () {
-    if (S.timer) { stopAuto(); toggleAuto(); }
+    if (autoTimer) { stopAuto(); toggleAuto(); }
   };
 
   /* --- drawings: persisted per symbol, undoable ---------------------------------- */
   /* A drawing appears only from the replay bar it was made on (madeAt, seconds), so an
      earlier date of the same symbol never shows a level drawn with later bars in view. */
-  function shownAt(d) { var b = curBar(); return d.madeAt == null || !b || d.madeAt <= b.time; }
-  function shownList() { return drawList().filter(shownAt); }
+  function shownAt(d) { return visibleOn(activePane(), d); }
+  /* Whether drawing `d` (of the pane's symbol) is on pane `p` at its clock bar. */
+  function visibleOn(p, d) {
+    var b = p.view.bars[p.view.cursor];
+    return d.madeAt == null || !b || d.madeAt <= b.time;
+  }
+  /* The drawings on pane `p`'s chart. */
+  function paneDrawings(p) {
+    var sym = p.view.inst ? p.view.inst.symbol : null;
+    return sym ? (session.drawings[sym] || []).filter(function (d) { return visibleOn(p, d); }) : [];
+  }
+  function shownList() { return paneDrawings(activePane()); }
   function drawList() {
     var k = S.inst ? S.inst.symbol : "_";
     return session.drawings[k] || (session.drawings[k] = []);
   }
   function findDrawing(id) { return drawList().filter(function (d) { return d.id === id; })[0] || null; }
   function setList(list) {
-    session.drawings[S.inst.symbol] = list;
+    var sym = S.inst.symbol;
+    session.drawings[sym] = list;
     S.shown = shownList().map(function (d) { return d.id; });
     save();
     renderTree();
+    // Every other pane on this symbol shows the change, locked.
+    panes.forEach(function (p) { if (p !== activePane() && p.view.inst && p.view.inst.symbol === sym) mountAll(p); });
   }
 
   var CURSOR_BTN = document.querySelector('.rail button[data-tool="cursor"]');
@@ -1660,7 +1678,7 @@
     /* The chart dropped its tool (a drawing was finished, or Esc): the rail follows. */
     tool: function (name) {
       if (name) return;
-      S.keepId = null;
+      keepId = null;
       armTool(CURSOR_BTN);
     },
     /* A double-click on a label: edit its text, as one undoable change. */
@@ -1674,31 +1692,45 @@
       doCmd({ op: "modify", before: d, after: after });
     },
   });
-  function overlaySpec(d) {
-    return { id: d.id, name: d.name, points: d.points, lock: !!d.lock, visible: d.visible !== false, extendData: d.extendData };
+  /* A drawing as the chart mounts it; `locked` for a pane that is not the active one. */
+  function overlaySpec(d, locked) {
+    return { id: d.id, name: d.name, points: d.points, lock: !!locked || !!d.lock, visible: d.visible !== false, extendData: d.extendData };
   }
-  /* (Re)mount the drawings shown at the cursor. Runs after every redraw of the charted
-     window, since index-mounted points must be recomputed. When a drawing drops out
-     because the cursor went back, the undo history goes too: it could otherwise
-     remove or restore a drawing that is not on the chart. */
-  function mountAll() {
-    var list = drawList(), shown = list.filter(shownAt);
-    var ids = shown.map(function (d) { return d.id; });
-    if (S.shown && S.shown.some(function (id) { return ids.indexOf(id) < 0 && findDrawing(id); })) stack.clear();
-    list.forEach(function (d) { chart.removeOverlay(d.id); });
-    shown.forEach(function (d) { chart.createOverlay(overlaySpec(d)); });
-    S.shown = ids;
-    renderTree();
+  /* (Re)mount the drawings shown on pane `p` (the active one when absent) at its clock bar.
+     Runs after every redraw of that chart, since the points are keyed with the bars. Only
+     the active pane takes input: elsewhere every drawing is mounted locked. When a drawing
+     drops out of the active pane because the clock went back, the undo history goes too:
+     it could otherwise remove or restore a drawing that is not on the chart. */
+  function mountAll(p) {
+    p = p || activePane();
+    var v = p.view, mine = p === activePane();
+    if (!v.inst) return;
+    var shown = paneDrawings(p), ids = shown.map(function (d) { return d.id; });
+    if (mine && v.shown && v.shown.some(function (id) { return ids.indexOf(id) < 0 && findDrawing(id); })) stack.clear();
+    // The active chart may hold an armed tool, which removing the whole group would drop.
+    if (mine) drawList().forEach(function (d) { p.chart.removeOverlay(d.id); });
+    else p.chart.removeOverlay({ groupId: "drawings" });
+    shown.forEach(function (d) { p.chart.createOverlay(overlaySpec(d, !mine)); });
+    v.shown = ids;
+    if (mine) renderTree();
   }
-  /* After a step forward: remount only when the set of shown drawings changed. */
+  /* After a step forward: remount a pane only when the set of drawings it shows changed. */
   function syncShown() {
-    if (!S.inst) return;
-    var ids = shownList().map(function (d) { return d.id; });
-    if (!S.shown || ids.join("|") !== S.shown.join("|")) mountAll();
+    panes.forEach(function (p) {
+      if (!p.view.inst) return;
+      var ids = paneDrawings(p).map(function (d) { return d.id; });
+      if (!p.view.shown || ids.join("|") !== p.view.shown.join("|")) mountAll(p);
+    });
   }
-  function unmountAll() { hideChartPopups(); chart.removeOverlay({ groupId: "drawings" }); S.shown = null; }
+  /* Take every drawing off pane `p` (the active one when absent). */
+  function unmountAll(p) {
+    p = p || activePane();
+    if (p === activePane()) hideChartPopups();
+    p.chart.removeOverlay({ groupId: "drawings" });
+    p.view.shown = null;
+  }
   function disarmTool() {
-    S.keepId = null;
+    keepId = null;
     chart.cancelTool();
     armTool(CURSOR_BTN);
   }
@@ -1732,7 +1764,7 @@
     // A position always hands back to the cursor, so its Place-order button can be used.
     if (isPositionTool(ov.name)) { disarmTool(); showPlace(ov); return; }
     // With keep-drawing on, the chart holds the tool armed for the next drawing.
-    if (session.prefs.keepDrawing && chart.armed()) S.keepId = Dr.newId();
+    if (session.prefs.keepDrawing && chart.armed()) keepId = Dr.newId();
   }
 
   function startTool(tool) { chart.startTool(tool); }
@@ -1925,6 +1957,7 @@
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
     get chart() { return activePane().chart; }, get S() { return activePane().view; },
+    get start() { return loadedStart; }, get keepId() { return keepId; },
     panes: function () { return panes.map(paneInfo); },
     ind: function () { return activePane().view.ind; },
     indMounted: function () { return activePane().chart.computedCount(); },

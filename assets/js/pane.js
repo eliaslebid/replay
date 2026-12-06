@@ -6,7 +6,9 @@
    (and their Heikin Ashi), session shading, exit marks, and the chart's type,
    theme, time zone, volume pane and price scale. app.js keeps the session, the
    book, the clock, orders and drawings, and works on the active pane through
-   `pane.view` (the object it calls S) and `pane.chart`.
+   `pane.view` (the object it calls S) and `pane.chart`. What belongs to the session
+   rather than to one chart (the auto-play timer, the loaded date, the ticket's draft
+   lines, tool state) is kept by app.js, never here.
 
    create(el, env) -> pane
      el   the .pane element; the chart goes in its first child (made if absent)
@@ -36,11 +38,9 @@
       bars: [],      // the clock's bars (M1 or M5) from the session start onward
       display: [],   // `bars` revealed so far, folded into the display timeframe
       cursor: 0,
-      start: null,   // the date string of the session actually loaded (not the date input)
-      timer: null,
       lines: {},     // order id -> [price line ids] for live order lines
-      draft: {},     // the ticket's preview lines: {entry, sl, tp: [ids]}
-      keepId: null,  // set while keep-drawing holds a tool armed after a drawing
+      linesSig: null,
+      shown: null,   // ids of the drawings mounted on this chart
       ind: [],       // the indicator overlays on this chart (ReplayIndicators.run specs)
     };
 
@@ -136,7 +136,7 @@
     }
 
     var pane = {
-      k: env.k || 0, el: el, chart: chart, view: view,
+      k: env.k || 0, el: el, host: host, chart: chart, view: view,
       setSeries: setSeries, setTimeframe: setTimeframe, render: render, step: step,
       series: series, applyCharted: applyCharted, applyChartType: applyChartType,
       applyTheme: function (palette) { chart.setTheme(palette); },

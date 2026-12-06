@@ -83,12 +83,12 @@ test("keep-drawing re-arms the tool; the magnet cycles and persists", async ({ p
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6);
   await page.waitForTimeout(600);
   expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
-  const pending = await R(page, () => window.__replay.S.keepId);
+  const pending = await R(page, () => window.__replay.keepId);
   expect(pending).not.toBeNull();
   await page.keyboard.press("Escape");
   expect(await R(page, (id) => window.__replay.chart.getOverlayById(id), pending)).toBeNull();
   expect(await page.getAttribute('.rail button[data-tool="cursor"]', "aria-pressed")).toBe("true");
-  expect(await R(page, () => window.__replay.S.keepId)).toBeNull();
+  expect(await R(page, () => window.__replay.keepId)).toBeNull();
   expect(await names(page)).toEqual(["horizontalStraightLine", "horizontalStraightLine"]);
   await page.click("#magnet");
   expect(await page.getAttribute("#magnet", "data-mode")).toBe("weak_magnet");
