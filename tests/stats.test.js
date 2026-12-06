@@ -233,3 +233,11 @@ test("collect does not let an imported row's own __proto__ replace the copy's pr
   assert.equal(out.r, 1);
   assert.equal(out.injected, undefined);
 });
+
+test("ambiguous bars are counted per clock", () => {
+  const row = (extra) => Object.assign({ r: 1, cash: 100, exitTime: ts("2025-03-03T09:00:00Z"), symbol: "EURUSD", dir: "long", costs: "research" }, extra);
+  const s = S.summary([row({ r: 1, ambiguousBars: 2, clock: "m1" }), row({ r: -1, ambiguousBars: 1 }),
+    row({ r: 1, ambiguousBars: 3, clock: "m5" })]);
+  assert.equal(s.ambiguous, 6);
+  assert.deepEqual(s.ambiguousByClock, { m5: 4, m1: 2 });
+});

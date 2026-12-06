@@ -19,7 +19,7 @@
   function fresh(symbol, id, name) {
     return {
       v: 2, id: id || "default", name: name || "Default", rev: 0, startBalance: 100000, createdAt: null,
-      symbols: symbol ? [symbol] : [], symbol: symbol || null, tf: "5m", start: null, clockTs: null,
+      symbols: symbol ? [symbol] : [], symbol: symbol || null, tf: "5m", start: null, clockTs: null, clock: null,
       book: { orders: [], seq: 0 }, journal: [], booked: {},
       drawings: {},
       prop: null, propState: null, status: null, statusReason: null, strategyId: null,
@@ -47,6 +47,8 @@
     Object.keys(f).forEach(function (k) { if (s[k] === undefined) s[k] = f[k]; });
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
     Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
+    // The clock is fixed when a session starts. One saved before 0.7.0 was traded on M5.
+    if (s.clock !== "m1" && s.clock !== "m5") s.clock = s.clockTs != null || s.cursor != null ? "m5" : null;
     s.rev = revOf(s);
     return s;
   }

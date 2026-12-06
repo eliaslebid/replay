@@ -174,7 +174,7 @@
     });
     return best;
   }
-  function journalRow(o, r, bars) {
+  function journalRow(o, r, bars, clock) {
     var exitTime = bars[r.exitIdx].time;
     return {
       id: o.id, key: o.id + "@" + exitTime, symbol: o.symbol, dir: o.dir, type: o.type,
@@ -187,7 +187,7 @@
       mfeR: r.mfeR, maeR: r.maeR, ambiguousBars: r.ambiguousBars,
       costs: (o.costs && o.costs.name) || "research",
       tags: o.tags || [], model: o.model || null, session: o.session || null,
-      digits: o.digits || 5, actions: o.actions.length,
+      digits: o.digits || 5, clock: clock === "m1" ? "m1" : "m5", actions: o.actions.length,
       strategyId: o.strategyId || null, checks: o.checks || null, notes: "",
       sim: { entry: o.entry, pip: o.pip || 0.0001, pipValue: o.pipValue || 10, be: o.be || null,
         costs: o.costs || C.snapshot("research") },

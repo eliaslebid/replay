@@ -54,7 +54,7 @@
     return rows.reduce(function (chain, row) {
       return chain.then(function () {
         if (!orderFromRow(row)) { out.skipped += 1; return null; }
-        return loadBars(row.symbol, months(row, extra)).then(function (bars) {
+        return loadBars(row.symbol, months(row, extra), row.clock === "m1" ? "1m" : "5m").then(function (bars) {
           var res = reprice(row, bars, change, clockOf ? clockOf(row) : null);
           if (!res) { out.skipped += 1; return; }
           if (res.status !== "closed") {

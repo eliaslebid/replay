@@ -105,3 +105,22 @@ test("foldStep counts M5 bars to the next / previous candle's first bar", () => 
   // No previous candle at all: 0.
   assert.equal(T.foldStep(bars, 3, "W", -1), 0);
 });
+
+test("display folds M1 bars after an M5 context, and keeps the context as it is below M5", () => {
+  const bar = (t, p) => ({ time: t, open: p, high: p + 1, low: p - 1, close: p, session: 0, volume: 1 });
+  const context = [bar(0, 10), bar(300, 11)];
+  const bars = [bar(600, 12), bar(660, 13), bar(720, 14), bar(900, 15)];
+  const m5 = T.display(context, bars, 300);
+  assert.deepEqual(m5.map((b) => b.time), [0, 300, 600, 900]);
+  assert.equal(m5[2].open, 12);
+  assert.equal(m5[2].close, 14);
+  assert.equal(m5[2].high, 15);
+  assert.equal(m5[2].volume, 3);
+  assert.deepEqual(T.display(context, bars, 120).map((b) => b.time), [0, 300, 600, 720, 840]);
+  assert.deepEqual(T.display(context, bars, 60).map((b) => b.time), [0, 300, 600, 660, 720, 900]);
+  const h1 = T.display(context, bars, 3600);
+  assert.equal(h1.length, 1);
+  assert.equal(h1[0].open, 10);
+  assert.equal(h1[0].close, 15);
+  assert.equal(T.display(context, bars, "D").length, 1);
+});

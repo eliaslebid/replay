@@ -67,7 +67,8 @@
     var n = rows.length;
     if (!n) return null;
     var s = { n: n, wins: 0, losses: 0, breakevens: 0, totalR: 0, netCash: 0, maxR: -Infinity, minR: Infinity,
-      maxWinStreak: 0, maxLossStreak: 0, maxDDR: 0, ambiguous: 0 };
+      maxWinStreak: 0, maxLossStreak: 0, maxDDR: 0, ambiguous: 0,
+      ambiguousByClock: { m5: 0, m1: 0 } };
     var gw = 0, gl = 0, winR = 0, lossR = 0, cashN = 0, ws = 0, ls = 0, dur = 0, durN = 0, peak = 0, presets = Object.create(null);
     rows.forEach(function (t) {
       var r = t.r;
@@ -87,6 +88,7 @@
       if (a != null && t.exitTime != null) { dur += t.exitTime - a; durN += 1; }
       presets[keys.preset(t)] = true;
       s.ambiguous += t.ambiguousBars || 0;
+      s.ambiguousByClock[t.clock === "m1" ? "m1" : "m5"] += t.ambiguousBars || 0;
     });
     s.winRate = (s.wins / n) * 100;
     s.expectancyR = s.totalR / n;

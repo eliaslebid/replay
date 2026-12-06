@@ -134,3 +134,11 @@ test("no look-ahead: a run never reads bars past the session's clock", async () 
   const free = await Sim.run([row], () => Promise.resolve(BARS), { rr: 1 });   // no clockOf: as before
   assert.equal(free.n, 1);
 });
+
+test("the simulators load each row's bars at the clock it was traded on", async () => {
+  const seen = [];
+  const row = (clock) => ({ key: "k" + clock, symbol: "EURUSD", dir: "long", type: "market", sl: 1.09, targets: [], lots: 1, r: 1,
+    placedTime: 1741000000, exitTime: 1741003600, clock: clock, sim: { entry: 1.1, pip: 0.0001, pipValue: 10, costs: C.snapshot("research") } });
+  await Sim.run([row("m1"), row("m5"), row(undefined)], (sym, months, tf) => { seen.push(tf); return Promise.resolve([]); }, { stopScale: 1 }, null);
+  assert.deepEqual(seen, ["1m", "5m", "5m"]);
+});

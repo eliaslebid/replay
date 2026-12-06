@@ -51,3 +51,79 @@ test("volumeDigits follows the chunk's vd", async () => {
     global.fetch = saved;
   }
 });
+
+const MANIFEST = {
+  timeframes: [{ id: "1m", label: "M1", seconds: 60, m1: true }, { id: "5m", label: "M5", seconds: 300 },
+    { id: "1h", label: "H1", seconds: 3600 }],
+  instruments: [
+    { symbol: "EURUSD", months: ["2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07"], m1: true, m1_start: "2025-03-01" },
+    { symbol: "XAUUSD", months: ["2025-03"] },
+  ],
+};
+function routed(routes, seen) {
+  return (url) => {
+    if (seen) seen.push(url.replace(/^.*data\//, ""));
+    const hit = Object.keys(routes).find((k) => url.endsWith(k));
+    return Promise.resolve(hit ? { ok: true, json: () => Promise.resolve(routes[hit]) } : { ok: false, json: () => Promise.resolve({}) });
+  };
+}
+
+test("M1 months load from the m1 folder and are cached apart from M5", async () => {
+  const saved = global.fetch, seen = [];
+  const m1 = Object.assign({}, PAYLOAD, { tf: 60, t: [29000000] });
+  try {
+    global.fetch = routed({ "EURUSD/m1/2025-04.json": m1, "EURUSD/2025-04.json": PAYLOAD }, seen);
+    const a = await D.loadChunk("EURUSD", "2025-04", "1m");
+    const b = await D.loadChunk("EURUSD", "2025-04");
+    assert.equal(a[0].time, 29000000 * 60);
+    assert.equal(b[0].time, 300);
+    await D.loadChunk("EURUSD", "2025-04", "1m");
+    await D.loadChunk("EURUSD", "2025-04", "5m");
+    assert.deepEqual(seen, ["EURUSD/m1/2025-04.json", "EURUSD/2025-04.json"]);
+  } finally {
+    global.fetch = saved;
+  }
+});
+
+test("the clock is M1 only when every symbol has M1 from the start date", async () => {
+  const saved = global.fetch;
+  try {
+    global.fetch = routed({ "manifest.json": MANIFEST });
+    await D.init();
+  } finally {
+    global.fetch = saved;
+  }
+  assert.equal(D.hasM1("EURUSD", "2025-03-01"), true);
+  assert.equal(D.hasM1("EURUSD", "2025-02-28"), false);
+  assert.equal(D.hasM1("XAUUSD", "2025-03-10"), false);
+  assert.equal(D.hasM1("NOPE", "2025-03-10"), false);
+  assert.equal(D.clockFor(["EURUSD"], "2025-03-10"), "m1");
+  assert.equal(D.clockFor(["EURUSD", "XAUUSD"], "2025-03-10"), "m5");
+  assert.equal(D.clockFor([], "2025-03-10"), "m5");
+  assert.equal(D.baseSeconds("m1"), 60);
+  assert.equal(D.baseSeconds("m5"), 300);
+  assert.equal(D.baseSeconds(null), 300);
+  assert.equal(D.tfOf("m1"), "1m");
+  assert.equal(D.tfOf("m5"), "5m");
+  assert.deepEqual(D.timeframes("m5").map((t) => t.id), ["5m", "1h"]);
+  assert.deepEqual(D.timeframes("m1").map((t) => t.id), ["1m", "5m", "1h"]);
+});
+
+test("loadWindow takes exactly the months asked for, at the asked timeframe", async () => {
+  const saved = global.fetch, seen = [];
+  try {
+    global.fetch = routed({}, seen);
+    await D.loadWindow("EURUSD", "2025-06", 0, 1, "1m");   // back 0: May is not asked for
+    await D.loadWindow("EURUSD", "2025-02", 2, 0);         // months the instrument lacks are skipped
+    assert.deepEqual(seen, ["EURUSD/m1/2025-06.json", "EURUSD/m1/2025-07.json", "EURUSD/2025-02.json"]);
+  } finally {
+    global.fetch = saved;
+  }
+});
+
+test("aggregate leaves bars at the base unit alone and folds everything else", () => {
+  const m1 = [0, 60, 120, 300].map((t) => ({ time: t, open: 1, high: 2, low: 0, close: 1, session: 0 }));
+  assert.equal(D.aggregate(m1, 60, 60), m1);
+  assert.equal(D.aggregate(m1, 300, 60).length, 2);
+  assert.equal(D.aggregate(m1, 300), m1);
+});

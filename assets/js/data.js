@@ -2,10 +2,10 @@
    SMC Replay — data layer.
 
    Loads the static manifest and the delta-encoded monthly chunks produced by
-   scripts/build_replay_data.py, and folds the M5 base series into whatever
-   timeframe the chart is showing. M5 always stays the replay clock: higher
-   timeframes are a view, never a separate data source, so a bar can never
-   disagree with the bars it is made of.
+   scripts/build_replay_data.py, and folds the clock's base series into whatever
+   timeframe the chart is showing. The clock is M1 where every symbol of the
+   session has 1-minute bars, M5 otherwise. Higher timeframes are a view, never
+   a separate data source, so a bar can never disagree with the bars it is made of.
    ========================================================================== */
 
 (function (root) {
@@ -16,7 +16,7 @@
   // The app lives at /app/, its sub-pages at /app/<name>/; those set REPLAY_ROOT to "../../".
   var BASE = (typeof root.REPLAY_ROOT === "string" ? root.REPLAY_ROOT : "../") + "data/";
   var manifest = null;
-  var chunks = new Map(); // "SYMBOL/YYYY-MM" -> bar array
+  var chunks = new Map(); // "SYMBOL/YYYY-MM" (M5) or "SYMBOL/m1/YYYY-MM" -> bar array
   var inflight = new Map();
   var vdigits = {};       // symbol -> volume decimals of its chunks
 
@@ -85,18 +85,19 @@
 
   /* --- chunk loading ----------------------------------------------------- */
 
-  function monthKey(symbol, month) {
-    return symbol + "/" + month;
+  function monthKey(symbol, month, tf) {
+    return symbol + "/" + (tf === "1m" ? "m1/" : "") + month;
   }
 
-  async function loadChunk(symbol, month) {
-    var key = monthKey(symbol, month);
+  /* `tf` is "1m" for the M1 months; anything else is M5. */
+  async function loadChunk(symbol, month, tf) {
+    var key = monthKey(symbol, month, tf);
     if (chunks.has(key)) return chunks.get(key);
     if (inflight.has(key)) return inflight.get(key);
 
     // Only a successful decode is cached; a failed fetch returns [] this time and
     // is retried on the next call instead of hiding the month for the whole visit.
-    var job = fetch(BASE + symbol + "/" + month + ".json")
+    var job = fetch(BASE + key + ".json")
       .then(function (res) {
         if (!res.ok) return null;
         return res.json().then(function (payload) {
@@ -135,17 +136,17 @@
 
   /* Load `month` plus neighbours: one behind for higher-timeframe context,
      two ahead so a trade opened late in the window can still resolve. */
-  async function loadWindow(symbol, month, back, forward) {
+  async function loadWindow(symbol, month, back, forward, tf) {
     var inst = instrument(symbol);
     if (!inst) throw new Error("unknown instrument " + symbol);
     var wanted = [];
-    for (var d = -(back || 1); d <= (forward === undefined ? 2 : forward); d++) {
+    for (var d = -(back == null ? 1 : back); d <= (forward === undefined ? 2 : forward); d++) {
       var m = shiftMonth(month, d);
       if (inst.months.indexOf(m) !== -1) wanted.push(m);
     }
     var loaded = await Promise.all(
       wanted.map(function (m) {
-        return loadChunk(symbol, m);
+        return loadChunk(symbol, m, tf);
       })
     );
     var bars = [];
@@ -155,12 +156,34 @@
 
   /* --- timeframe folding -------------------------------------------------- */
 
-  /* Fold M5 into the display timeframe (see transform.js for the anchoring rules).
-     A partial trailing bucket is emitted: during replay the newest higher-timeframe
-     bar is still forming, exactly as a live chart shows it. */
-  function aggregate(bars, unit) {
-    if (!unit || unit === 300) return bars;
+  /* Fold the clock's bars into the display timeframe (see transform.js for the anchoring
+     rules). `base` is the bars' own length in seconds (300 when omitted). A partial
+     trailing bucket is emitted: during replay the newest higher-timeframe bar is still
+     forming, exactly as a live chart shows it. */
+  function aggregate(bars, unit, base) {
+    if (!unit || unit === (base || 300)) return bars;
     return T.fold(bars, unit);
+  }
+
+  /* --- the clock ----------------------------------------------------------- */
+
+  /* True when the instrument ships 1-minute bars from `dateStr` (YYYY-MM-DD) on. */
+  function hasM1(symbol, dateStr) {
+    var inst = instrument(symbol);
+    return !!(inst && inst.m1 && inst.m1_start && dateStr >= inst.m1_start);
+  }
+  /* One clock per session: M1 only when every symbol has it from the start date. */
+  function clockFor(symbols, dateStr) {
+    if (!symbols.length) return "m5";
+    for (var i = 0; i < symbols.length; i++) if (!hasM1(symbols[i], dateStr)) return "m5";
+    return "m1";
+  }
+  function baseSeconds(clock) { return clock === "m1" ? 60 : 300; }
+  function tfOf(clock) { return clock === "m1" ? "1m" : "5m"; }
+  /* The chart timeframes a session on `clock` can show: the sub-M5 ones need M1 bars. */
+  function timeframes(clock) {
+    var list = (manifest && manifest.timeframes) || [];
+    return clock === "m1" ? list.slice() : list.filter(function (t) { return !t.m1; });
   }
 
   /* --- instrument maths --------------------------------------------------- */
@@ -183,6 +206,11 @@
     timeframe: timeframe,
     loadWindow: loadWindow,
     aggregate: aggregate,
+    hasM1: hasM1,
+    clockFor: clockFor,
+    baseSeconds: baseSeconds,
+    tfOf: tfOf,
+    timeframes: timeframes,
     pipValue: pipValue,
     decodeMonth: decodeMonth,
     shiftMonth: shiftMonth,

@@ -209,3 +209,13 @@ test("theme reads the current session's theme and never writes", () => {
   const blocked = { getItem: () => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("no writes"); } };
   assert.equal(St.theme(blocked), "dark");
 });
+
+test("a session saved before 0.7.0 keeps the M5 clock; one never opened has none", () => {
+  assert.equal(St.fresh().clock, null);
+  assert.equal(St.backfill({ v: 2, id: "a", clockTs: 1741000000 }).clock, "m5");
+  assert.equal(St.backfill({ v: 2, id: "b", cursor: 60 }).clock, "m5");
+  assert.equal(St.backfill({ v: 2, id: "c" }).clock, null);
+  assert.equal(St.backfill({ v: 2, id: "d", clock: "m1", clockTs: 1 }).clock, "m1");
+  assert.equal(St.backfill({ v: 2, id: "e", clock: "h1", clockTs: 1 }).clock, "m5");
+  assert.equal(St.backfill({ v: 2, id: "f", clock: "m1" }).clock, "m1");
+});

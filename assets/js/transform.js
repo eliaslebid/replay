@@ -88,7 +88,15 @@
     return cursor - j;
   }
 
-  var api = { bucketStart: bucketStart, unitOf: unitOf, fold: fold, haStep: haStep, heikinAshi: heikinAshi,
+  /* The revealed series at a display unit. `context` is M5 and ends on a 5-minute
+     boundary; `bars` may be M1. Below M5 the context is shown as it is (one candle per
+     five minutes) and only `bars` are folded. */
+  function display(context, bars, unit) {
+    if (typeof unit === "number" && unit < 300) return context.concat(fold(bars, unit));
+    return fold(context.concat(bars), unit);
+  }
+
+  var api = { bucketStart: bucketStart, unitOf: unitOf, fold: fold, display: display, haStep: haStep, heikinAshi: heikinAshi,
     foldLabel: foldLabel, foldStep: foldStep };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayTransform = api;

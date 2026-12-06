@@ -153,3 +153,11 @@ test("floatingLow marks open positions at their worst price since a time", () =>
   O.add(b2, mk({ symbol: "A", dir: "short", type: "market", entry: 1.1, placedTs: at(0), sl: 1.11, targets: [] }));
   assert.ok(Math.abs(O.floatingLow(O.stateAt(b2, MAP, at(4)), at(3)) - -250) < 1e-6);   // slot 4 high 1.1025
 });
+
+test("a journal row records the clock it was priced on", () => {
+  const bars = [{ time: 60 }, { time: 120 }];
+  const o = { id: 1, symbol: "EURUSD", dir: "long", type: "market", placedTs: 60, sl: 1, targets: [], lots: 1, actions: [] };
+  const r = { exitIdx: 1, fillIdx: 0, fillPrice: 1.1, r: 1, realizedCash: 10, reason: "target", legs: [], mfeR: 1, maeR: 0, ambiguousBars: 0 };
+  assert.equal(O.journalRow(o, r, bars, "m1").clock, "m1");
+  assert.equal(O.journalRow(o, r, bars).clock, "m5");
+});
