@@ -299,3 +299,18 @@ test("rising is the bar's own open, or the previous close when the style says so
   assert.equal(C.rising({ prevClose: true }, gapDownUp, undefined), true);          // the first bar has no previous close
   assert.equal(C.rising({ prevClose: true }, { open: 1.3, close: 1.2 }, prev), true);  // equal to the previous close counts as rising
 });
+
+test("offPane: a tv shape is culled only when its whole x extent is outside the pane", () => {
+  const W = 800;
+  assert.equal(C.offPane(-300, -10, W, 0), true);      // entirely left
+  assert.equal(C.offPane(810, 1200, W, 0), true);      // entirely right
+  assert.equal(C.offPane(-300, 5, W, 0), false);       // reaches into the pane
+  assert.equal(C.offPane(-50, 900, W, 0), false);      // spans the pane
+  assert.equal(C.offPane(795, 2000, W, 0), false);
+  assert.equal(C.offPane(1200, 810, W, 0), true);      // either order
+  // a point (mark, text) with a margin: kept while it could still reach the edge
+  assert.equal(C.offPane(-8, -8, W, 12), false);
+  assert.equal(C.offPane(-20, -20, W, 12), true);
+  assert.equal(C.offPane(W + 8, W + 8, W, 12), false);
+  assert.equal(C.offPane(W + 20, W + 20, W, 12), true);
+});

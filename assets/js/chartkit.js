@@ -267,6 +267,9 @@
     return out;
   }
 
+  /* How far past the pane a mark's or a text's anchor may sit and still reach into it:
+     half a mark (at most 12 px wide), half a centred label of about 20 characters. */
+  var MARK_MARGIN = 12, TEXT_MARGIN = 160;
   /* The font of TradingView's labels and tables. */
   var TV_FONT = "-apple-system, BlinkMacSystemFont, \"Trebuchet MS\", Roboto, Ubuntu, sans-serif";
   /* False for no colour and a fully transparent one (alpha 0 in rgba(), #rrggbb00, #rgb0). */
@@ -275,6 +278,11 @@
     var m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\s*\)$/.exec(color);
     if (m) return parseFloat(m[1]) > 0;
     return !/^#([0-9a-f]{6}00|[0-9a-f]{3}0)$/i.test(color);
+  }
+  /* True when the x extent [x0, x1] (either order) lies wholly left of 0 or right of the
+     pane's width, `margin` px included: paintTv skips such a shape. */
+  function offPane(x0, x1, width, margin) {
+    return Math.max(x0, x1) < -margin || Math.min(x0, x1) > width + margin;
   }
   /* A watermark table ({ pos, cells }, cells stacked top to bottom) in pane pixels. A cell is
      `widthPct` % of the pane wide or its text + 8 px (`measure(text, size)` -> px), and
@@ -748,7 +756,7 @@
        coordinate is skipped, and so is a fully transparent fill or stroke. */
     function paintTv(target, tv, series) {
       target.useMediaCoordinateSpace(function (scope) {
-        var ts = chart.timeScale(), bs = ts.options().barSpacing, ctx = scope.context;
+        var ts = chart.timeScale(), bs = ts.options().barSpacing, ctx = scope.context, W = scope.mediaSize.width;
         function X(pos) { var x = ts.timeToCoordinate(pos.key); return x == null ? null : x + pos.ahead * bs; }
         function Y(p) { return series.priceToCoordinate(p); }
         function stroke(color, width, dash) {
@@ -760,20 +768,20 @@
         ctx.save();
         tv.boxes.forEach(function (b) {
           var x0 = X(b.from), x1 = X(b.to), y0 = Y(b.top), y1 = Y(b.bottom);
-          if (x0 == null || x1 == null || y0 == null || y1 == null) return;
+          if (x0 == null || x1 == null || y0 == null || y1 == null || offPane(x0, x1, W, 0)) return;
           if (visible(b.fill)) { ctx.fillStyle = b.fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
           if (visible(b.stroke)) { stroke(b.stroke, b.width, b.dash); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
         });
         tv.lines.forEach(function (l) {
           var x0 = X(l.from), x1 = X(l.to), py = Y(l.price);
-          if (x0 == null || x1 == null || py == null || !visible(l.color)) return;
+          if (x0 == null || x1 == null || py == null || !visible(l.color) || offPane(x0, x1, W, 0)) return;
           stroke(l.color, l.width, l.dash);
           ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
         });
         ctx.setLineDash([]);
         tv.marks.forEach(function (m) {
           var x = X(m.time), py = Y(m.price);
-          if (x == null || py == null || !visible(m.color)) return;
+          if (x == null || py == null || !visible(m.color) || offPane(x, x, W, MARK_MARGIN)) return;
           // Its near edge 5 px beyond the price: the tip when it points at the price, else the flat side.
           var w = Math.min(12, Math.max(5, bs)), h = 0.75 * w, s = m.side === "below" ? 1 : -1, tip = py + 5 * s, base = tip + h * s;
           if ((m.shape === "triangleup") !== (s > 0)) { tip = base; base = py + 5 * s; }
@@ -784,7 +792,7 @@
         ctx.textBaseline = "alphabetic";
         tv.texts.forEach(function (t) {
           var x = X(t.time), py = Y(t.price);
-          if (x == null || py == null || !t.text || !visible(t.color)) return;
+          if (x == null || py == null || !t.text || !visible(t.color) || offPane(x, x, W, TEXT_MARGIN)) return;
           ctx.font = t.size + "px " + TV_FONT;
           ctx.fillStyle = t.color;
           ctx.fillText(t.text, x, py - 4);
@@ -1384,7 +1392,7 @@
 
   var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
     mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras, cleanCandles: cleanCandles, rising: rising, CANDLES: CANDLES,
-    layoutComputed: layoutComputed, tableLayout: tableLayout };
+    layoutComputed: layoutComputed, tableLayout: tableLayout, offPane: offPane };
   if (node) module.exports = api;
   else root.ReplayChart = api;
 })(this);
