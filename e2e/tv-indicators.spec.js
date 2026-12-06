@@ -238,3 +238,49 @@ test("on M1 the ports read five days of candles: the previous evening's ranges a
   expect(ids).toContain("ranges:asia:" + asia + ":box");
   expect(ids).toContain("ranges:cbdr:" + cbdr + ":box");
 });
+
+/* The session record as stored in localStorage. */
+const stored = (page) => R(page, () => JSON.parse(localStorage.getItem(window.ReplayStore.PREFIX + window.__replay.session.id)));
+
+test("the gear previews a switched-off indicator while the dialog is open; Cancel removes it and leaves it off", async ({ page }) => {
+  await open(page);
+  expect(await count(page, "fractals", "tvmark")).toBe(0);
+  await settings(page, "fractals");
+  expect(await count(page, "fractals", "tvmark")).toBeGreaterThan(0);
+  expect(await R(page, () => window.__replay.session.prefs.tv.fractals.on)).toBe(false);
+  await page.click("#tvCancel");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+  expect(await count(page, "fractals", "tvmark")).toBe(0);
+  expect(await R(page, () => window.__replay.session.prefs.tv.fractals.on)).toBe(false);
+  expect((await stored(page)).prefs.tv.fractals.on).toBe(false);
+});
+
+test("the dialog's values stay out of the stored session until Ok, also when the replay steps", async ({ page }) => {
+  await open(page);
+  await turnOn(page, ["ranges"]);
+  const before = await count(page, "ranges", "tvline");
+  await settings(page, "ranges");
+  await page.fill("#tv-ranges-in_12", "1");
+  expect(await count(page, "ranges", "tvline")).toBeLessThan(before);   // previewed
+  expect(await R(page, () => window.__replay.session.prefs.tv.ranges.v.in_12)).toBe(4);
+  expect((await stored(page)).prefs.tv.ranges.v.in_12).toBe(4);
+  // a step of the replay saves the session; the draft is not in it
+  const at = await R(page, () => window.__replay.session.clockTs);
+  await R(page, () => window.__replay.advanceTo(window.__replay.S.cursor + 1));
+  const now = await R(page, () => window.__replay.session.clockTs);
+  expect(now).toBeGreaterThan(at);
+  const rec = await stored(page);
+  expect(rec.clockTs).toBe(now);
+  expect(rec.prefs.tv.ranges.v.in_12).toBe(4);
+  expect(await count(page, "ranges", "tvline")).toBeLessThan(before);   // still previewed after the step
+  await page.click("#tvCancel");
+  expect((await stored(page)).prefs.tv.ranges.v.in_12).toBe(4);
+  // Ok writes the values and saves them
+  await settings(page, "ranges");
+  await page.fill("#tv-ranges-in_12", "1");
+  await page.click("#tvOk");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+  const ok = await stored(page);
+  expect(ok.prefs.tv.ranges.v.in_12).toBe(1);
+  expect(ok.prefs.tv.ranges.on).toBe(true);
+});

@@ -1958,10 +1958,20 @@
     return { candles: v.display.slice(-n), base: tvBase(p), tfSec: v.tfSec, intraday: typeof v.unit === "number",
       symbol: v.inst.symbol, mintick: Math.pow(10, -v.inst.digits), forex: v.inst.klass !== "metal" };
   }
-  function tvAny() { return TVS.LIST.some(function (x) { return session.prefs.tv[x.id].on; }); }
+  /* The values of an open settings dialog, { id, v }: drawn as if that port were on, never
+     stored, so a save while the dialog is open (an auto-play tick) keeps the settings in force. */
+  var tvDraft = null;
+  function tvPrefs() {
+    if (!tvDraft) return session.prefs.tv;
+    var out = {};
+    TVS.LIST.forEach(function (x) { out[x.id] = session.prefs.tv[x.id]; });
+    out[tvDraft.id] = { on: true, v: tvDraft.v };
+    return out;
+  }
+  function tvAny() { var tv = tvPrefs(); return TVS.LIST.some(function (x) { return tv[x.id].on; }); }
   /* Compute and draw one pane's indicators. A pane with none on and none drawn is left alone. */
   function drawIndicators(p) {
-    var tv = tvAny() ? TVI.run(session.prefs.tv, tvCtx(p)) : { specs: [], watermark: null };
+    var tv = tvAny() ? TVI.run(tvPrefs(), tvCtx(p)) : { specs: [], watermark: null };
     var smt = smtSpecs(p), specs = indicatorSpecs(p).concat(smt.main, tv.specs);
     if (specs.length || p.view.ind.length) p.setIndicators(specs);
     if (smt.ref.length || p.view.refInd.length) p.setRefOverlays(smt.ref);
@@ -2004,9 +2014,9 @@
     });
     el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
   });
-  /* One row per TradingView port: its switch and the gear that opens its settings. The dialog
-     applies every edit at once without saving; Ok saves (and switches the port on), Cancel
-     puts the earlier values back. */
+  /* One row per TradingView port: its switch and the gear that opens its settings. While the
+     dialog is open the port is drawn with its values (tvDraft), on or not; Ok stores and saves
+     them and switches the port on, Cancel drops them and leaves the stored settings as they were. */
   TVS.LIST.forEach(function (x) {
     var row = document.createElement("div");
     row.className = "chk tvrow";
@@ -2018,14 +2028,15 @@
     $("tvRows").appendChild(row);
     $("tvOn-" + x.id).addEventListener("change", function () { session.prefs.tv[x.id].on = this.checked; indChanged(); });
     $("tvSet-" + x.id).addEventListener("click", function () {
-      var pref = session.prefs.tv[x.id], was = pref.v;
       closeIndMenu();
-      ReplayTvSettings.open({ id: x.id, values: was,
-        onChange: function (v) { pref.v = v; panes.forEach(drawIndicators); },
+      tvDraft = { id: x.id, v: session.prefs.tv[x.id].v };
+      panes.forEach(drawIndicators);
+      ReplayTvSettings.open({ id: x.id, values: tvDraft.v,
+        onChange: function (v) { if (tvDraft) { tvDraft.v = v; panes.forEach(drawIndicators); } },
         onDone: function (v) {
-          if (!v) { pref.v = was; panes.forEach(drawIndicators); return; }
-          pref.v = v;
-          pref.on = true;
+          tvDraft = null;
+          if (!v) { panes.forEach(drawIndicators); return; }
+          session.prefs.tv[x.id] = { on: true, v: v };
           indChanged();
         } });
     });
