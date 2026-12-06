@@ -249,8 +249,13 @@
     c.on(chartHandlers(p));
     c.onCrosshair(function (ts, price) { mirrorCrosshair(p, ts, price); });
     c.setInteractive(false);
-    // A press anywhere on a pane makes it the active one before the chart sees the press.
-    p.el.addEventListener("pointerdown", function () { if (p !== activePane()) activate(panes.indexOf(p)); }, true);
+    // A press on a pane that is not the active one only makes it active: it stops here, so
+    // the chart never takes it as the start of a line drag, a selection or a drawing.
+    p.el.addEventListener("pointerdown", function (e) {
+      if (p === activePane()) return;
+      activate(panes.indexOf(p));
+      e.stopPropagation();
+    }, true);
     host.addEventListener("contextmenu", function (e) { chartMenu(p, e); });
     // A stale Place-order button must not outlive the position it belongs to.
     host.addEventListener("pointerdown", function () { $("posPlace").hidden = true; }, true);
@@ -2300,6 +2305,7 @@
     get start() { return loadedStart; }, get keepId() { return keepId; },
     panes: function () { return panes.map(paneInfo); },
     activate: function (k) { activate(k); },
+    paneChart: function (k) { return panes[k] ? panes[k].chart : null; },
     ind: function () { return activePane().view.ind; },
     indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,

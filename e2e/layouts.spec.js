@@ -147,3 +147,55 @@ test("the crosshair is mirrored on the other pane while crosshair sync is on", a
   await page.mouse.move(5, 5);
   await expect.poll(() => R(page, () => window.__replay.panes()[1].crosshairTs)).toBeNull();
 });
+
+// A pending long limit with a stop and a target: entry, stop and target lines, all in view.
+async function pendingOrder(page) {
+  await R(page, () => {
+    const r = window.__replay, c = r.S.bars[r.S.cursor].close, e = c - 0.0004;
+    r.place({ dir: "long", type: "limit", entry: e, sl: e - 0.0006, targets: [{ price: e + 0.0010, pct: 1 }], lots: 1 });
+  });
+  return R(page, () => { const o = window.__replay.session.book.orders[0]; return [o.entry, o.sl, o.targets[0].price]; });
+}
+const book = (page) => R(page, () => JSON.stringify(window.__replay.session.book));
+// The page y of price `v` on pane k's chart.
+async function yOn(page, k, v) {
+  const box = await page.locator(k ? "#chart" + k : "#chart").boundingBox();
+  const y = await R(page, ([k, v]) => {
+    const r = window.__replay;
+    return r.paneChart(k).convertToPixel([{ timestamp: r.session.clockTs * 1000, value: v }])[0].y;
+  }, [k, v]);
+  expect(y).toBeGreaterThan(10);
+  expect(y).toBeLessThan(box.height - 40);
+  return { x: box.x + box.width * 0.3, y: box.y + y };
+}
+async function press(page, pt) {
+  await page.mouse.move(pt.x, pt.y); await page.mouse.down(); await page.mouse.up();
+  await page.waitForTimeout(200);
+}
+
+test("the press that makes a pane active never moves an order line", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "2");
+  const levels = await pendingOrder(page), before = await book(page);
+  for (const v of levels) {
+    await R(page, () => window.__replay.activate(0));
+    await press(page, await yOn(page, 1, v));
+    await expect(page.locator('.pane[data-k="1"]')).toHaveClass(/active/);
+    expect(await book(page)).toBe(before);
+  }
+  // A second press on the now-active pane drags the stop as usual.
+  const pt = await yOn(page, 1, levels[1]);
+  await page.mouse.move(pt.x, pt.y); await page.mouse.down();
+  await page.mouse.move(pt.x, pt.y + 25, { steps: 5 }); await page.mouse.up();
+  await page.waitForTimeout(200);
+  expect(await R(page, () => window.__replay.state().pending[0].res.sl)).toBeLessThan(levels[1]);
+});
+
+test("a click on an order line that does not move it changes nothing", async ({ page }) => {
+  await open(page);
+  const levels = await pendingOrder(page), before = await book(page);
+  for (const v of levels) {
+    await press(page, await yOn(page, 0, v));
+    expect(await book(page)).toBe(before);
+  }
+});

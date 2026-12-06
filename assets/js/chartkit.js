@@ -556,7 +556,8 @@
       if (!d) return;
       drag = null;
       chart.applyOptions({ handleScroll: true, handleScale: true });
-      if (commit && d.line.onMoveEnd) d.line.onMoveEnd(d.line.value);
+      // A press that never moved the line is a click, not an edit: nothing is committed.
+      if (commit && d.line.value !== d.start && d.line.onMoveEnd) d.line.onMoveEnd(d.line.value);
     }
 
     /* --- drawings -------------------------------------------------------------------------- */
@@ -722,7 +723,7 @@
       if (line) {
         e.stopPropagation();
         e.preventDefault();
-        drag = { line: line };
+        drag = { line: line, start: line.value };
         chart.applyOptions({ handleScroll: false, handleScale: false });
         if (line.onMoveStart) line.onMoveStart();
         return;
