@@ -119,8 +119,12 @@ both at `<user>.github.io/replay/` and at a domain root.
 
 ## Credits and licence
 
-- Charting: [KLineChart](https://github.com/klinecharts/KLineChart) (Apache-2.0),
-  vendored in `assets/js/`.
+- Charting: [TradingView Lightweight Charts™](https://www.tradingview.com/) 5.3.0
+  (Apache-2.0, Copyright © 2025 TradingView, Inc.) and
+  [lightweight-charts-drawing](https://github.com/deepentropy/lightweight-charts-drawing) 0.11.2
+  (MIT), both vendored in `assets/js/` with their notices in
+  `assets/js/THIRD-PARTY-NOTICES.txt`. `assets/js/chartkit.js` is the only file that
+  talks to either.
 - Historical data: Dukascopy Bank SA public historical feed, aggregated to M5.
   Educational use only; not a real-time feed and not for commercial use.
 - Fonts: IBM Plex Sans/Mono and Instrument Serif (SIL Open Font License),

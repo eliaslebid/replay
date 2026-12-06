@@ -1,6 +1,8 @@
 /* ==========================================================================
    Drawings: the persisted shape of a chart drawing and an undo/redo stack of
    create / modify / remove commands. Pure — app.js applies commands to the chart.
+   A point is { timestamp (ms, real UTC), value }; a point right of the last bar is
+   an ordinary later time, which chartkit.js places by the bar length.
    ========================================================================== */
 (function (root) {
   "use strict";
@@ -10,43 +12,19 @@
 
   function finite(x) { return typeof x === "number" && isFinite(x); }
 
-  /* klinecharts gives a point outside the charted bars only a dataIndex (it has no
-     timestamp to look up), so such a point would be saved with no x at all. `ref`
-     describes the charted window — {firstTs, lastTs (ms), lastIdx, barMs} — and an
-     index-only point gets a timestamp extrapolated at the nominal bar length. */
-  function pointTs(p, ref) {
-    if (finite(p.timestamp)) return p.timestamp;
-    if (ref && finite(p.dataIndex)) {
-      if (p.dataIndex > ref.lastIdx) return ref.lastTs + (p.dataIndex - ref.lastIdx) * ref.barMs;
-      if (p.dataIndex < 0) return ref.firstTs + p.dataIndex * ref.barMs;
-    }
-    return p.timestamp;
-  }
-
   /* `madeAt` is the replay bar time (seconds) the drawing was made at: it is only
      shown from that bar on, so an earlier date never shows a level drawn later. */
-  function serialize(ov, ref) {
+  function serialize(ov) {
     return {
       id: ov.id,
       name: ov.name,
-      points: (ov.points || []).map(function (p) { return { timestamp: pointTs(p, ref), value: p.value }; }),
+      points: (ov.points || []).map(function (p) { return { timestamp: p.timestamp, value: p.value }; }),
       styles: ov.styles == null ? null : clone(ov.styles),
       lock: !!ov.lock,
       visible: ov.visible !== false,
       extendData: ov.extendData == null ? null : clone(ov.extendData),
       madeAt: finite(ov.madeAt) ? ov.madeAt : null,
     };
-  }
-
-  /* The inverse for mounting: a stored time outside the charted bars becomes a bar
-     index (klinecharts would otherwise clamp it to the first or last bar). */
-  function mountPoints(points, ref) {
-    return (points || []).map(function (p) {
-      var ts = p.timestamp;
-      if (ref && finite(ts) && ts > ref.lastTs) return { dataIndex: ref.lastIdx + Math.round((ts - ref.lastTs) / ref.barMs), value: p.value };
-      if (ref && finite(ts) && ts < ref.firstTs) return { dataIndex: Math.round((ts - ref.firstTs) / ref.barMs), value: p.value };
-      return { timestamp: ts, value: p.value };
-    });
   }
 
   function apply(list, cmd) {
@@ -104,7 +82,7 @@
     return approx ? "\u2248" + k : k;
   }
 
-  var api = { serialize: serialize, mountPoints: mountPoints, apply: apply, createStack: createStack, newId: newId,
+  var api = { serialize: serialize, apply: apply, createStack: createStack, newId: newId,
     priceRangeText: priceRangeText, dateRangeText: dateRangeText, countCandles: countCandles };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayDrawings = api;

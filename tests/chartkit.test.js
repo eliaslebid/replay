@@ -1,0 +1,94 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const C = require("../assets/js/chartkit.js");
+const T = require("../assets/js/transform.js");
+
+const u = (s) => Date.parse(s) / 1000;
+const iso = (t) => new Date(t * 1000).toISOString().slice(0, 16);
+
+test("UTC intraday keys are the bar times themselves", () => {
+  const k = C.keys(300, "UTC");
+  assert.equal(k.toKey(u("2025-03-03T16:35Z")), u("2025-03-03T16:35Z"));
+  assert.equal(k.fromKey(u("2025-03-03T16:35Z")), u("2025-03-03T16:35Z"));
+});
+
+test("an intraday key is the wall clock of the display zone, on both sides of a clock change", () => {
+  const ny = C.keys(300, "America/New_York"), prg = C.keys(3600, "Europe/Prague");
+  assert.equal(iso(ny.toKey(u("2025-03-03T16:35Z"))), "2025-03-03T11:35");   // EST, UTC-5
+  assert.equal(iso(ny.toKey(u("2025-03-10T16:35Z"))), "2025-03-10T12:35");   // EDT, UTC-4
+  assert.equal(iso(prg.toKey(u("2025-03-03T16:00Z"))), "2025-03-03T17:00");  // CET
+  assert.equal(iso(prg.toKey(u("2025-07-03T16:00Z"))), "2025-07-03T18:00");  // CEST
+});
+
+test("keys round-trip to the real time for every trading M5 bar of a year, in every offered zone", () => {
+  for (const zone of ["UTC", "America/New_York", "Europe/London", "Europe/Prague"]) {
+    const k = C.keys(300, zone);
+    let prev = -Infinity;
+    for (let t = u("2025-01-01T22:00Z"); t < u("2026-01-01T00:00Z"); t += 300) {
+      const day = new Date(t * 1000).getUTCDay(), hour = new Date(t * 1000).getUTCHours();
+      // FX is shut from Friday 22:00 UTC to Sunday 21:00 UTC at the widest: no bars there.
+      if (day === 6 || (day === 5 && hour >= 22) || (day === 0 && hour < 21)) continue;
+      const key = k.toKey(t);
+      assert.equal(k.fromKey(key), t, zone + " " + iso(t));
+      assert.ok(key > prev, zone + " keys ascend at " + iso(t));
+      prev = key;
+    }
+  }
+});
+
+test("a D1 / W1 / MN candle is keyed by the UTC midnight of the FX day it trades", () => {
+  const day = T.bucketStart(u("2025-03-04T10:00Z"), "D");    // opens Mon 3 Mar 17:00 New York
+  assert.equal(iso(day), "2025-03-03T22:00");
+  assert.equal(iso(C.keys("D", "UTC").toKey(day)), "2025-03-04T00:00");
+  const week = T.bucketStart(u("2025-03-12T10:00Z"), "W");   // opens Sun 9 Mar 17:00 New York (EDT)
+  assert.equal(iso(week), "2025-03-09T21:00");
+  assert.equal(iso(C.keys("W", "UTC").toKey(week)), "2025-03-10T00:00");
+  const month = T.bucketStart(u("2025-03-12T10:00Z"), "M");
+  assert.equal(iso(month), "2025-02-28T22:00");
+  assert.equal(iso(C.keys("M", "UTC").toKey(month)), "2025-03-01T00:00");
+});
+
+test("a time inside a D1 candle keeps its offset into the candle and round-trips, in winter and summer", () => {
+  const k = C.keys("D", "America/New_York");   // the display zone does not move D1 candles
+  for (const s of ["2025-01-15T09:35Z", "2025-07-15T09:35Z", "2025-03-10T20:55Z", "2025-11-03T03:00Z"]) {
+    const t = u(s), b = T.bucketStart(t, "D"), key = k.toKey(t);
+    assert.equal(key - k.toKey(b), t - b, s);
+    assert.equal(k.fromKey(key), t, s);
+  }
+});
+
+test("labels: month for MN, day for D1 and W1, date and time for intraday", () => {
+  const key = u("2025-03-04T00:00Z");
+  assert.equal(C.keyLabel(key, "M"), "2025-03");
+  assert.equal(C.keyLabel(key, "D"), "2025-03-04");
+  assert.equal(C.keyLabel(key, "W"), "2025-03-04");
+  assert.equal(C.keyLabel(u("2025-03-03T11:35Z"), 300), "2025-03-03 11:35");
+});
+
+test("a two-point drawing maps to keyed points and back unchanged", () => {
+  const k = C.keys(300, "America/New_York");
+  const points = [{ timestamp: u("2025-03-03T15:00Z") * 1000, value: 1.04 }, { timestamp: u("2025-03-03T16:00Z") * 1000, value: 1.05 }];
+  const shape = C.toShape("segment", points, k, 300);
+  assert.equal(shape.style, null);
+  assert.deepEqual(shape.points.map((p) => iso(p.time)), ["2025-03-03T10:00", "2025-03-03T11:00"]);
+  assert.deepEqual(C.fromShape("segment", { points: shape.points, style: {} }, k), points);
+});
+
+test("a position is stored as entry, stop, target and drawn as entry, right edge and two offsets", () => {
+  const k = C.keys(300, "UTC"), t0 = u("2025-03-03T15:00Z") * 1000, t1 = u("2025-03-03T17:00Z") * 1000;
+  const long = [{ timestamp: t0, value: 1.05 }, { timestamp: t1, value: 1.048 }, { timestamp: t1, value: 1.054 }];
+  const s = C.toShape("longPosition", long, k, 300);
+  assert.deepEqual(s.points, [{ time: t0 / 1000, price: 1.05 }, { time: t1 / 1000, price: 1.05 }]);
+  assert.ok(Math.abs(s.style.stopLevel - 0.002) < 1e-12 && Math.abs(s.style.profitLevel - 0.004) < 1e-12);
+  const back = C.fromShape("longPosition", { points: s.points, style: s.style }, k);
+  assert.deepEqual(back.map((p) => p.timestamp), [t0, t1, t1]);
+  assert.ok(Math.abs(back[1].value - 1.048) < 1e-12 && Math.abs(back[2].value - 1.054) < 1e-12);
+
+  // A short puts the stop above and the target below.
+  const short = C.fromShape("shortPosition", { points: s.points, style: { stopLevel: 0.002, profitLevel: 0.004 } }, k);
+  assert.ok(short[1].value > 1.05 && short[2].value < 1.05);
+
+  // Three clicks of the old tool could leave both levels at the entry's time: the box still gets a width.
+  const flat = C.toShape("longPosition", long.map((p) => ({ timestamp: t0, value: p.value })), k, 300);
+  assert.equal(flat.points[1].time, t0 / 1000 + 20 * 300);
+});

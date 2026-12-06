@@ -234,7 +234,8 @@
     <tr><td><kbd>R</kbd></td><td>Random date</td></tr>
     <tr><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo the last drawing change</td></tr>
     <tr><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></td><td>Redo</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Close menus; stop keep-drawing</td></tr>
+    <tr><td><kbd>Delete</kbd></td><td>Remove the selected drawing (⌘Z brings it back)</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close menus; drop the armed tool, then the selection</td></tr>
     <tr><td><kbd>?</kbd></td><td>This sheet</td></tr>
   </table>
   <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
@@ -258,7 +259,8 @@
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="../assets/js/klinecharts.min.js"></script>
+<script src="../assets/js/lightweight-charts.standalone.production.js"></script>
+<script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
 <script src="../assets/js/calendar.js"></script>
 <script src="../assets/js/transform.js"></script>
 <script src="../assets/js/data.js"></script>
@@ -271,6 +273,7 @@
 <script src="../assets/js/prop.js"></script>
 <script src="../assets/js/stats.js"></script>
 <script src="../assets/js/drawings.js"></script>
+<script src="../assets/js/chartkit.js"></script>
 <script src="../assets/js/shots.js"></script>
 <script src="../assets/js/positions.js"></script>
 <script src="../assets/js/ticket.js"></script>

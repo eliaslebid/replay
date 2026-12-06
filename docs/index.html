@@ -82,8 +82,8 @@
               stop. An entry at the current close is a market order; an entry away from it rests as a
               limit or stop order until price reaches it (see
               <a href="#pricing">how fills are priced</a>). You can also use the quick Buy/Sell bar,
-              right-click the chart at a price to prefill an order, or drag the long/short position
-              tool and press <strong>Place order</strong>.</li>
+              right-click the chart at a price to prefill an order, or place the long/short position
+              tool, drag its stop and target, and press <strong>Place order</strong>.</li>
           <li>Place as many orders as you like. When a trade closes it is booked to the journal
               automatically, with the cost preset it was priced under.</li>
         </ol>
@@ -111,7 +111,8 @@
             <tr><td><code>⌘</code> + <code>Z</code></td><td>Undo the last drawing change</td></tr>
             <tr><td><code>⇧</code> + <code>⌘</code> + <code>Z</code></td><td>Redo</td></tr>
             <tr><td><code>?</code></td><td>Show every shortcut</td></tr>
-            <tr><td><code>Esc</code></td><td>Close menus and stop keep-drawing</td></tr>
+            <tr><td><code>Delete</code></td><td>Remove the selected drawing</td></tr>
+            <tr><td><code>Esc</code></td><td>Close menus; drop the tool in hand, then the selection</td></tr>
           </tbody>
         </table>
         <p>On Windows and Linux, <code>Ctrl</code> stands in for <code>⌘</code>. Shortcuts are
@@ -152,6 +153,13 @@
         text, price range, date range, and date &amp; price range. The long and short position
         tools sit beside them and feed the order ticket.</p>
         <ul>
+          <li><strong>Editing.</strong> Click a drawing to select it, then drag it, or one of its
+              handles, to move or reshape it; a press-and-drag on a line does both at once.
+              <kbd>Delete</kbd> removes the selected drawing and <kbd>Esc</kbd> lets go of it.
+              Double-click a text label to change its text.</li>
+          <li><strong>Position tools.</strong> One click sets the entry. Drag the stop and target
+              handles to size the trade; the box shows both distances in pips and the reward as a
+              multiple of the risk.</li>
           <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
               for each instrument of each <a href="#sessions">session</a>, and come back after a reload. A drawing appears only from the bar it
               was made on, so replaying an earlier date never shows levels drawn later.</li>
@@ -725,7 +733,7 @@
     <div class="foot-legal">
       <span>© 2026 SMC Replay</span>
       <span>Historical data: Dukascopy Bank SA public feed</span>
-      <span>Charting: <a href="https://github.com/klinecharts/KLineChart">KLineChart</a> (Apache-2.0)</span>
+      <span>Charting: <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a> (Apache-2.0)</span>
       <span class="spacer"></span>
       <span>Not financial advice. Trading carries risk of loss.</span>
     </div>

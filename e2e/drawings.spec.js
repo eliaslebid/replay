@@ -18,7 +18,7 @@ async function open(page, sym) {
   await page.goto("/app/?sym=" + (sym || "EURUSD") + "&tf=5m&from=2025-03-03&at=200");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
 }
-// klinecharts swallows a click inside its ~500 ms double-click window: space the clicks.
+// Space the clicks the way a person would; a finished drawing is recorded a tick after its last click.
 async function draw(page, tool, pts) {
   await page.click('.rail button[data-tool="' + tool + '"]');
   const box = await page.locator("#chart").boundingBox();
@@ -113,4 +113,43 @@ test("each symbol shows its own drawings", async ({ page }) => {
   expect(await mounted(page)).toBe(0);
   await page.click("#next1");
   expect(await mounted(page)).toBe(1);
+});
+
+test("a position saved by 0.6.0 as three clicked points still mounts, with its entry, stop and target", async ({ page }) => {
+  await open(page);
+  const t = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor - 40].time * 1000);
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  // Entry, stop and target as the old three-click tool stored them (stop and target at later bars).
+  const old = { id: "legacy1", name: "longPosition", styles: null, lock: false, visible: true, extendData: null, madeAt: null,
+    points: [{ timestamp: t, value: px }, { timestamp: t + 20 * 300000, value: px - 0.001 }, { timestamp: t + 30 * 300000, value: px + 0.002 }] };
+  await R(page, (d) => {
+    const key = "smcreplay.s." + window.__replay.session.id, s = JSON.parse(localStorage.getItem(key));
+    s.drawings = { EURUSD: [d] };
+    s.rev = (s.rev || 0);
+    localStorage.setItem(key, JSON.stringify(s));
+  }, old);
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  const ov = await R(page, () => window.__replay.chart.getOverlayById("legacy1"));
+  expect(ov.name).toBe("longPosition");
+  expect(ov.points[0]).toEqual(old.points[0]);
+  expect(ov.points[1].value).toBeCloseTo(px - 0.001, 9);
+  expect(ov.points[2].value).toBeCloseTo(px + 0.002, 9);
+  expect(ov.points[1].timestamp).toBe(t + 30 * 300000);   // the box runs to the later of the two old clicks
+  expect(await R(page, () => window.__replay.drawings()[0].points)).toEqual(old.points);   // nothing is rewritten on load
+});
+
+test("double-clicking a label edits its text as one undoable change", async ({ page }) => {
+  await open(page);
+  page.once("dialog", (d) => d.accept("First"));
+  await draw(page, "textLabel", [[0.45, 0.3]]);
+  expect(await R(page, () => window.__replay.drawings()[0].extendData)).toBe("First");
+  const box = await page.locator("#chart").boundingBox();
+  page.once("dialog", (d) => d.accept("Second"));
+  await page.mouse.dblclick(box.x + box.width * 0.45 + 10, box.y + box.height * 0.3 + 10);   // the box hangs below-right of its anchor
+  await page.waitForTimeout(300);
+  expect(await R(page, () => window.__replay.drawings()[0].extendData)).toBe("Second");
+  expect(await R(page, () => window.__replay.chart.getOverlayById(window.__replay.drawings()[0].id).extendData)).toBe("Second");
+  await page.keyboard.press("Meta+z");
+  expect(await R(page, () => window.__replay.drawings()[0].extendData)).toBe("First");
 });

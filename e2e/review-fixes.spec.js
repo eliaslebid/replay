@@ -34,23 +34,23 @@ const cursor = (page) => R(page, () => window.__replay.S.cursor);
 test("C1: points right of the last bar keep their time through save, reload and a timeframe switch", async ({ page }) => {
   await open(page);
   await draw(page, "rectBox", [[0.5, 0.4], [0.92, 0.55]]);
-  await draw(page, "longPosition", [[0.5, 0.5], [0.92, 0.6], [0.92, 0.35]]);
-  // Precondition: the second clicks really landed right of the last charted bar.
+  await draw(page, "longPosition", [[0.88, 0.5]]);   // one click: the entry, right of the last bar
+  // Precondition: the box's second corner and the position's right edge really are right of the last charted bar.
   const live = await R(page, () => {
-    const r = window.__replay, n = r.chart.getDataList().length;
-    return r.drawings().map((d) => ({ idx: r.chart.getOverlayById(d.id).points[1].dataIndex, last: n - 1 }));
+    const r = window.__replay, list = r.chart.getDataList();
+    return r.drawings().map((d) => ({ ts: r.chart.getOverlayById(d.id).points[1].timestamp, last: list[list.length - 1].timestamp }));
   });
-  for (const l of live) expect(l.idx).toBeGreaterThan(l.last);
+  for (const l of live) expect(l.ts).toBeGreaterThan(l.last);
 
   const check = () => R(page, () => {
     const r = window.__replay, list = r.chart.getDataList(), last = list.length - 1, lastTs = list[last].timestamp;
     return r.drawings().map((d) => {
       const ov = r.chart.getOverlayById(d.id);
-      const px = r.chart.convertToPixel(ov.points, { paneId: "candle_pane" });
+      const px = r.chart.convertToPixel(ov.points);
       return {
         name: d.name, stored: d.points,
         finite: d.points.every((p) => Number.isFinite(p.timestamp) && Number.isFinite(p.value)),
-        right: ov.points[1].dataIndex > last || ov.points[1].timestamp > lastTs,
+        right: ov.points[1].timestamp > lastTs,
         x0: px[0].x, x1: px[1].x,
       };
     });
@@ -159,20 +159,20 @@ test("I5: a symbol switch never writes drawings into the other symbol", async ({
 
 test("I6: D1/W1/MN candles are labelled with the FX day or month they trade; intraday is unchanged", async ({ page }) => {
   await open(page, "sym=EURUSD&tf=1M&from=2025-03-03&at=600");
-  const label = (fmt) => R(page, (fmt) => {
-    const ch = window.__replay.chart, st = ch.getChartStore(), list = ch.getDataList(), ts = list[list.length - 1].timestamp;
-    return { ts, text: st.getCustomApi().formatDate(st.getTimeScaleStore().getDateTimeFormat(), ts, fmt, 0),
-      fx: window.ReplayCalendar.fxDayKey(ts / 1000 + 1) };
-  }, fmt);
-  let l = await label("YYYY-MM-DD HH:mm");
+  // The text the chart shows for the last candle (crosshair and legend).
+  const label = () => R(page, () => {
+    const ch = window.__replay.chart, list = ch.getDataList(), ts = list[list.length - 1].timestamp;
+    return { ts, text: ch.labelOf(ts), fx: window.ReplayCalendar.fxDayKey(ts / 1000 + 1) };
+  });
+  let l = await label();
   expect(new Date(l.ts).toISOString().slice(0, 16)).toBe("2025-02-28T22:00");   // the 17:00 New York boundary
   expect(l.text).toBe("2025-03");
   await page.selectOption("#tf", "1d");
-  l = await label("YYYY-MM-DD HH:mm");
+  l = await label();
   expect(l.text).toBe(l.fx);
   expect(l.text).not.toBe(new Date(l.ts).toISOString().slice(0, 10));
   await page.selectOption("#tf", "5m");
-  l = await label("YYYY-MM-DD HH:mm");
+  l = await label();
   expect(l.text).toBe(new Date(l.ts).toISOString().slice(0, 16).replace("T", " "));
 });
 
