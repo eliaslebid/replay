@@ -71,10 +71,11 @@ a:hover { color: var(--amber-lift); }
   font-size: 12px; white-space: nowrap;
 }
 .topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"] { background: var(--am-bg); color: var(--amber); }
+.topbar .ui-select.ui-icononly { padding: 0 6px; gap: 2px; }
 .topbar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--amber); border-color: transparent; }
 .topbar .tbi { display: inline-flex; flex: none; }
 .topbar #volBtn, .topbar #dxyBtn { padding: 0 6px; }
-.topbar .tbi .ic, .topbar .ui-icononly .ui-ic .ic { width: 16px; height: 16px; }
+.topbar .tbi .ic, .topbar .ui-icononly .ui-ic:not(.ui-chev) .ic { width: 16px; height: 16px; }
 .topbar #symbol, .topbar [data-for="symbol"] { font-weight: 600; font-size: 13px; color: var(--text); }
 .topbar [data-for="symbol"] .tbi { color: var(--text-3); }
 .topbar [data-for="symbol"] .ui-chev { display: none; }
@@ -251,8 +252,12 @@ tbody tr:hover { background: var(--ink-3); }
 .veil[hidden] { display: none; }
 
 /* --- responsive ----------------------------------------------------------- */
-/* With more than one chart the sync switches still sit inline in the toolbar, so it may wrap. */
+/* With more than one chart the sync switches still sit inline in the toolbar, and below 1280px
+   the chart column is too narrow for one row: the toolbar wraps and its grid row grows with it. */
 .chartwrap.multi .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+@media (max-width: 1279px) {
+  .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+}
 @media (max-width: 1399px) {
   /* The toolbar's words give way to their icons; the names stay in the DOM, in aria-labels and titles. */
   .topbar .tlab { display: none; }
@@ -272,8 +277,7 @@ tbody tr:hover { background: var(--ink-3); }
   .appmain { grid-template-columns: 1fr; height: auto; }
   .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto; }
   .panel { max-height: none; overflow: visible; }
-  /* No room for a row of timeframes: the list takes its place, and the toolbar may wrap. */
-  .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+  /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
   .topbar .ui-select.ui-arrow .ui-label { display: inline; }
   .rangebar .clock { flex-basis: 100%; order: 9; }

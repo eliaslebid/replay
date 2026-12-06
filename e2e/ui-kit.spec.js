@@ -770,7 +770,7 @@ test("the chart-type button is an icon with the chevron: no visible text, a name
 
 // Task 2: add the 2- and 4-chart cases once the sync switches live in the layout picker.
 for (const clk of ["m5", "m1"]) {
-  for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 1400, height: 900 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
     test("the toolbar is one row with one chart at " + vp.width + " wide on the " + clk.toUpperCase() + " clock, and carries the session and the statistics", async ({ page }) => {
       await page.setViewportSize(vp);
       await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
@@ -779,20 +779,19 @@ for (const clk of ["m5", "m1"]) {
         const bar = document.querySelector(".topbar");
         const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
         const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-        const first = kids[0].getBoundingClientRect(), last = kids[kids.length - 1].getBoundingClientRect();
         return { n: kids.length, sw: bar.scrollWidth, cw: bar.clientWidth, h: bar.getBoundingClientRect().height,
           off: Math.max.apply(null, kids.map((e) => Math.abs(mid(e) - mid(kids[0])))),
-          // the free space in the row: what the spacer got, and what is left between the first and last child
+          // the free space in the row is what the spacer got (the span between the first and last child always fills the bar)
           slack: bar.querySelector(".grow").getBoundingClientRect().width,
-          span: bar.clientWidth - (last.right - first.left),
           panelhead: document.querySelectorAll(".panelhead").length };
       });
       expect(g.n).toBeGreaterThan(12);
       expect(g.off, "every child on the bar's centre line").toBeLessThanOrEqual(2);   // the children differ in height, so the centre line stands for "top within 2px"
       expect(g.h).toBeLessThanOrEqual(42);
       expect(g.sw).toBeLessThanOrEqual(g.cw + 1);
-      expect(g.slack).toBeGreaterThanOrEqual(8);
-      expect(g.span).toBeGreaterThanOrEqual(8);
+      // The next phase takes about 28px from the chart column: the tightest layout keeps 36px for it.
+      const need = vp.width === 1280 && clk === "m1" ? 36 : 8;
+      expect(g.slack).toBeGreaterThanOrEqual(need);
       expect(g.panelhead).toBe(0);
       for (const sel of ["#sessLink", 'a[href="analytics/"]', "a.mark"]) {
         await expect(page.locator(".topbar " + sel)).toBeVisible();
@@ -807,6 +806,28 @@ for (const clk of ["m5", "m1"]) {
       expect(await R(page, () => document.getElementById("sessLink").title)).toContain("Default");
     });
   }
+}
+
+for (const clk of ["m5", "m1"]) {
+  test("at 1000 wide the toolbar wraps and every control stays inside it and reachable, on the " + clk.toUpperCase() + " clock", async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
+    await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+    const g = await R(page, () => {
+      const bar = document.querySelector(".topbar"), b = bar.getBoundingClientRect(), p = document.querySelector(".panel").getBoundingClientRect();
+      const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
+      return { outside: kids.filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1; }).map((e) => e.id || e.className),
+        n: kids.length, barRight: b.right, panelLeft: p.left, h: b.height, chartTop: document.querySelector("#panes").getBoundingClientRect().top, barBottom: b.bottom };
+    });
+    expect(g.n).toBeGreaterThan(12);
+    expect(g.outside).toEqual([]);
+    expect(g.barRight).toBeLessThanOrEqual(g.panelLeft + 1);   // the toolbar does not run under the side panel
+    expect(g.h).toBeGreaterThan(40);                           // it did wrap
+    expect(g.chartTop).toBeGreaterThanOrEqual(g.barBottom - 0.5);   // and the chart row follows its real height
+    await expect(page.locator("#keysBtn")).toBeVisible();
+    await page.click("#keysBtn");
+    await expect(page.locator("#keysDlg")).toBeVisible();
+  });
 }
 
 test("in a layout with more than one chart the toolbar may wrap, so the sync switches stay reachable", async ({ page }) => {
