@@ -64,19 +64,7 @@
     <div class="rail" role="toolbar" aria-label="Drawing tools">
       <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor">✛</button>
       <hr />
-      <button data-tool="segment" aria-pressed="false" title="Trend line" aria-label="Trend line">╱</button>
-      <button data-tool="rayLine" aria-pressed="false" title="Ray" aria-label="Ray">↗</button>
-      <button data-tool="horizontalStraightLine" aria-pressed="false" title="Horizontal line" aria-label="Horizontal line">―</button>
-      <button data-tool="verticalStraightLine" aria-pressed="false" title="Vertical line" aria-label="Vertical line">│</button>
-      <button data-tool="rectBox" aria-pressed="false" title="Rectangle" aria-label="Rectangle">□</button>
-      <button data-tool="fvgBox" aria-pressed="false" title="Zone / fair value gap box" aria-label="Zone or fair value gap box">▭</button>
-      <button data-tool="fibonacciLine" aria-pressed="false" title="Fibonacci retracement" aria-label="Fibonacci retracement">𝑓</button>
-      <button data-tool="textLabel" aria-pressed="false" title="Text label" aria-label="Text label">T</button>
-      <button data-tool="priceRange" aria-pressed="false" title="Price range (pips and $ per lot)" aria-label="Price range">↕</button>
-      <button data-tool="dateRange" aria-pressed="false" title="Date range (bars and time)" aria-label="Date range">↔</button>
-      <button data-tool="datePriceRange" aria-pressed="false" title="Date and price range" aria-label="Date and price range">⤡</button>
-      <button data-tool="longPosition" aria-pressed="false" title="Long position" aria-label="Long position">⬈</button>
-      <button data-tool="shortPosition" aria-pressed="false" title="Short position" aria-label="Short position">⬊</button>
+      <div id="railGroups" class="rgroups"></div>
       <hr />
       <button id="magnet" aria-pressed="false" title="Magnet: off (click to cycle)" aria-label="Magnet">🧲</button>
       <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing">∞</button>
@@ -85,6 +73,7 @@
     </div>
     <div id="panes" class="n1"><div class="pane active" data-k="0"><div id="chart" tabindex="-1"></div></div></div>
     <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
+    <div class="flyout" id="flyout" hidden role="menu" aria-label="Drawing tools"></div>
     <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
       <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
         <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
@@ -302,11 +291,14 @@
 <script src="../assets/js/prop.js"></script>
 <script src="../assets/js/stats.js"></script>
 <script src="../assets/js/drawings.js"></script>
+<script src="../assets/js/tools.js"></script>
 <script src="../assets/js/chartkit.js"></script>
 <script src="../assets/js/shots.js"></script>
 <script src="../assets/js/positions.js"></script>
 <script src="../assets/js/ticket.js"></script>
 <script src="../assets/js/pane.js"></script>
+<script src="../assets/js/rail.js"></script>
+<script src="../assets/js/stylebar.js"></script>
 <script src="../assets/js/app.js"></script>
 </body>
 </html>

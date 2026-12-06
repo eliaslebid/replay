@@ -1,7 +1,8 @@
 const { test, expect } = require("@playwright/test");
+const { arm } = require("./arm");
 // A position is one click: the entry. Its stop and target are handles dragged from there.
 async function drawPosition(page, tool, dy) {
-  await page.click('.rail button[data-tool="' + tool + '"]');
+  await arm(page, tool);
   const box = await page.locator("#chart").boundingBox();
   await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.5 + (dy || 0));
   await page.waitForTimeout(300);

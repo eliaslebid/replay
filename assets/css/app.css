@@ -534,3 +534,51 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
   /* One chart on a small screen; the stored layout waits for a wider window. */
   #layoutSel, .syncbox { display: none; }
 }
+
+/* --- tool rail: groups, flyout, favourites as words ---------------------------- */
+.rgroups { display: contents; }
+.rgroup { position: relative; flex: 0 0 auto; }
+.rail button svg { display: block; margin: auto; }
+.rail .rgroup .rmore {
+  position: absolute; right: -5px; top: 0; width: 10px; height: 32px; padding: 0; font-size: 8px;
+  border: 0; background: transparent; color: var(--text-3);
+}
+.rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--amber); border: 0; }
+.flyout {
+  position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 4px 0 6px;
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+}
+.flyout[hidden] { display: none; }
+.flyout h4 { margin: 8px 12px 3px; font: 500 .62rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+.flyout .frow { display: flex; align-items: stretch; }
+.flyout button { background: transparent; border: 0; color: var(--text-2); font-size: .78rem; padding: 5px 12px; text-align: left; cursor: pointer; }
+.flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 8px; }
+.flyout button:hover { background: var(--ink-3); color: var(--text); }
+.flyout button[aria-current="true"] { color: var(--amber); }
+.flyout button[data-star] { flex: 0 0 auto; padding: 5px 10px; color: var(--text-3); }
+.flyout button[data-star][aria-pressed="true"] { color: var(--amber); }
+.flyout .fface { width: 18px; text-align: center; color: var(--text-3); flex: 0 0 auto; }
+.flyout .fface svg { width: 16px; height: 16px; display: block; margin: auto; }
+.favbar button.word { width: auto; padding: 0 7px; font-size: .68rem; white-space: nowrap; }
+
+/* --- toolbar of the selected drawing --------------------------------------------- */
+.drawbar {
+  position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
+  padding: 3px 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; white-space: nowrap;
+  font-size: .72rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.drawbar[hidden] { display: none; }
+.drawbar .dname { padding: 0 8px 0 4px; color: var(--text-3); }
+.drawbar button, .drawbar select {
+  height: 26px; min-width: 26px; padding: 0 5px; background: transparent; border: 1px solid transparent; color: var(--text-2); font-size: .72rem;
+}
+.drawbar button:hover:not(:disabled), .drawbar select:hover:not(:disabled) { border-color: var(--line); color: var(--text); }
+.drawbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.drawbar :disabled { opacity: .4; }
+.drawbar .sw { display: block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .6); }
+.drawbar .sw.fill { opacity: .7; }
+.dpal {
+  position: absolute; top: 34px; z-index: 7; display: grid; grid-template-columns: repeat(8, 20px); gap: 5px; padding: 8px;
+  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+}
+.drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
