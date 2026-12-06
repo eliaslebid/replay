@@ -301,3 +301,112 @@ test("with no journal only the empty state shows, centred, with a link to the wo
   const g = await none.evaluate((n) => { const r = n.getBoundingClientRect(), l = n.querySelector("a").getBoundingClientRect(); return { mid: r.left + r.width / 2, link: l.left + l.width / 2 }; });
   expect(Math.abs(g.mid - g.link)).toBeLessThan(2);
 });
+
+/* ---- the Sessions page: review fixes ---------------------------------------------------------- */
+test("a file dropped outside the drop zone does not leave the page; only a file drag lights the zone", async ({ page }) => {
+  await open(page, "/app/sessions/");
+  await loaded(page);
+  const url = page.url();
+  const prevented = await R(page, () => {
+    const dt = new DataTransfer();
+    dt.items.add(new File(["{}"], "elsewhere.json", { type: "application/json" }));
+    const over = new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true });
+    const drop = new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(over);
+    document.body.dispatchEvent(drop);
+    return [over.defaultPrevented, drop.defaultPrevented];
+  });
+  expect(prevented).toEqual([true, true]);   // the browser's default would open the file in the tab
+  expect(page.url()).toBe(url);
+  await expect(page.locator("article.sess")).toHaveCount(0);
+  const zone = page.locator("label.dropzone");
+  const lit = await zone.evaluate((z) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", "just words");
+    z.dispatchEvent(new DragEvent("dragenter", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    z.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true }));
+    return z.classList.contains("is-over");
+  });
+  expect(lit).toBe(false);
+  await newSession(page, "After the miss");   // the page still works
+});
+
+function seedThree() {   // one session with three closed trades: +2R, -1R, +0.5R at $100 a unit
+  const t0 = Date.parse("2025-03-03T08:00:00Z") / 1000;
+  const journal = [2, -1, 0.5].map((r, i) => ({
+    id: i + 1, key: (i + 1) + "@" + (t0 + i * 3600 + 1800), symbol: "EURUSD", dir: "long", type: "market",
+    placedTime: t0 + i * 3600, fillTime: t0 + i * 3600, exitTime: t0 + i * 3600 + 1800, entry: 1.05, sl: 1.049,
+    targets: [{ price: 1.052, pct: 1 }], lots: 1, r: r, cash: r * 100, reason: r > 0 ? "target" : "stop", legs: [],
+    mfeR: 1, maeR: -0.4, ambiguousBars: 0, costs: "research", tags: [], model: null, session: "LO", digits: 5, actions: 0,
+  }));
+  const s = { v: 2, id: "three", name: "Three trades", startBalance: 10000, symbols: ["EURUSD"], symbol: "EURUSD", tf: "5m",
+    start: "2025-03-03", clockTs: null, book: { orders: [], seq: 3 }, journal: journal, booked: {}, drawings: {},
+    prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+  if (!localStorage.getItem("smcreplay.s.three")) {
+    localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "three", ids: ["three"] }));
+    localStorage.setItem("smcreplay.s.three", JSON.stringify(s));
+  }
+}
+
+test("a card with two or more trades shows an equity sparkline: trades + 1 points from zero, up-coloured when the net is up", async ({ page }) => {
+  await page.addInitScript(seedThree);
+  await page.goto("/app/sessions/");
+  await loaded(page);
+  const c = card(page, "Three trades");
+  const spark = c.locator(".sesshead svg.spark");
+  await expect(spark).toHaveCount(1);
+  await expect(spark).toHaveAttribute("aria-hidden", "true");
+  const pts = await spark.locator("polyline").getAttribute("points");
+  expect(pts.trim().split(/\s+/)).toHaveLength(4);   // 0, +200, +100, +150: the start and one point per trade
+  expect(await spark.locator("polyline").evaluate((n) => getComputedStyle(n).stroke)).toBe(await token(page, "--up"));
+  const box = await spark.boundingBox();
+  expect(Math.round(box.width)).toBe(120);
+  expect(Math.round(box.height)).toBe(36);
+  await newSession(page, "Fresh");
+  await expect(card(page, "Fresh").locator("svg.spark")).toHaveCount(0);   // no trades: no sparkline, no empty box
+});
+
+test("the theme button's icon follows the flip and stays; a store that throws still leaves the page in the shown theme", async ({ page }) => {
+  await open(page, "/app/sessions/");
+  const d = () => page.locator("#themeBtn svg path").getAttribute("d");
+  const paths = await R(page, () => ({ sun: window.Icons.PATHS.sun, moon: window.Icons.PATHS.moon }));
+  expect(await d()).toBe(paths.sun);
+  await page.click("#themeBtn");
+  expect(await d()).toBe(paths.moon);
+  await page.waitForTimeout(200);
+  expect(await d()).toBe(paths.moon);
+  await page.click("#themeBtn");
+  expect(await d()).toBe(paths.sun);
+  await newSession(page, "Alpha");
+  await R(page, () => { window.ReplayStore.save = () => { throw new Error("blocked"); }; });
+  await page.click("#themeBtn");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(page.locator("#themeBtn")).toHaveAttribute("aria-pressed", "true");
+  expect(await d()).toBe(paths.moon);
+});
+
+test("the file input is out of sight and the storage meter's width is a real percentage", async ({ page }) => {
+  await open(page, "/app/sessions/");
+  await loaded(page);
+  expect(await page.locator("#importFile").evaluate((n) => n.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+  const check = async () => {
+    const w = await page.locator("#quotaMeter > *").first().evaluate((n) => n.style.width);
+    expect(w).toMatch(/^\d+(\.\d+)?%$/);
+    const v = parseFloat(w);
+    expect(v).toBeGreaterThanOrEqual(0);
+    expect(v).toBeLessThanOrEqual(100);
+  };
+  await check();
+  await newSession(page, "Alpha");
+  await check();
+});
+
+for (const w of [430, 470, 510, 1280]) {
+  test("a card's four figures are " + (w < 560 ? "2 by 2" : "4 in a row") + " at " + w + " wide, never with an empty cell", async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 900 });
+    await open(page, "/app/sessions/");
+    await newSession(page, "Alpha");
+    const cols = await card(page, "Alpha").locator(".stats").evaluate((s) => getComputedStyle(s).gridTemplateColumns.split(" ").length);
+    expect(cols).toBe(w < 560 ? 2 : 4);
+  });
+}

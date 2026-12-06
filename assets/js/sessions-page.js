@@ -96,6 +96,23 @@
   }
 
   /* --- the list ------------------------------------------------------------ */
+  /* The running net $ trade by trade, from zero, as a 120x36 line; numbers only. Legacy rows add
+     nothing, as in the Net figure. Fewer than two trades: no line. */
+  function spark(id, net) {
+    var s = Se.get(storage, id), j = s && Array.isArray(s.journal) ? s.journal : [], v = [0], lo = 0, hi = 0, i, c;
+    if (j.length < 2) return "";
+    for (i = 0; i < j.length; i++) {
+      c = v[i] + (j[i].legacy ? 0 : Number(j[i].cash) || 0);
+      v.push(c);
+      if (c < lo) lo = c;
+      if (c > hi) hi = c;
+    }
+    if (hi === lo) hi = lo + 1;
+    return '<svg class="spark ' + (net < 0 ? "dn" : "up") + '" viewBox="0 0 120 36" width="120" height="36" aria-hidden="true" focusable="false">' +
+      '<polyline points="' + v.map(function (x, k) {
+        return (Math.round(k / (v.length - 1) * 1180) / 10) + "," + (Math.round((2 + (hi - x) / (hi - lo) * 32) * 10) / 10);
+      }).join(" ") + '" /></svg>';
+  }
   function card(r) {
     var meta = [];
     if (r.symbols.length) meta.push(esc(r.symbols.join(", ")));
@@ -115,7 +132,7 @@
     var cur = r.current ? '<span class="tag am">Current</span>' : "";
     function fig(cap, val, cls) { return '<div><span class="cap">' + cap + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + val + "</b></div>"; }
     return '<article class="card sess" data-id="' + esc(r.id) + '"' + (r.current ? ' aria-current="true"' : "") + ">" +
-      '<div class="sesshead"><h3 class="sname">' + esc(r.name) + "</h3>" + cur + badge + "</div>" +
+      '<div class="sesshead"><h3 class="sname">' + esc(r.name) + "</h3>" + cur + badge + spark(r.id, r.net) + "</div>" +
       '<p class="smeta">' + meta.join(" · ") + "</p>" +
       '<div class="stats">' +
       fig("Trades", String(r.trades)) +
@@ -297,8 +314,12 @@
     if (!zone) return;
     if (window.Icons) window.Icons.fill(zone);
     function over(on) { zone.classList.toggle("is-over", on); }
-    zone.addEventListener("dragenter", function (ev) { ev.preventDefault(); over(true); });
-    zone.addEventListener("dragover", function (ev) { ev.preventDefault(); if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy"; over(true); });
+    function files(ev) { return !!(ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], "Files") !== -1); }
+    // A file dropped anywhere else on the page would replace the page with the file: a near miss loses the form.
+    window.addEventListener("dragover", function (ev) { if (files(ev)) ev.preventDefault(); });
+    window.addEventListener("drop", function (ev) { if (files(ev)) ev.preventDefault(); });
+    zone.addEventListener("dragenter", function (ev) { if (!files(ev)) return; ev.preventDefault(); over(true); });
+    zone.addEventListener("dragover", function (ev) { if (!files(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; over(true); });
     zone.addEventListener("dragleave", function (ev) { if (!zone.contains(ev.relatedTarget)) over(false); });
     zone.addEventListener("drop", function (ev) {
       ev.preventDefault();

@@ -34,5 +34,9 @@
 
   if (window.Icons) window.Icons.fill(bar);
   paint();
-  if (btn) btn.addEventListener("click", function () { light = !light; store(); paint(); });
+  if (btn) btn.addEventListener("click", function () {
+    light = !light;
+    paint();                              // the page shows the flip even when it cannot be kept
+    try { store(); } catch (e) { /* storage blocked or full: the flip holds for this visit */ }
+  });
 })();

@@ -512,6 +512,11 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .sess[aria-current="true"] { border-color: var(--am); }
 .sesshead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .sname, .stname { margin: 0; font: 600 16px/1.3 var(--ff); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sesshead .spark { margin-left: auto; flex: none; overflow: visible; }
+.spark polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.spark.up polyline { stroke: var(--up); }
+.spark.dn polyline { stroke: var(--dn); }
+.page .sess .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* 4 in a row, 2 by 2 below 560px: never an empty cell */
 .smeta { margin: 0; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
 .smeta .clk { margin-left: 4px; padding: 0 5px; border: 1px solid var(--ln); border-radius: 4px; color: var(--t1); font-size: 10px; letter-spacing: .06em; }
 .page .stats {
@@ -609,7 +614,9 @@ body.page input[type="checkbox"].switch:checked {
 .page .keys .field input { height: 32px; background: var(--c2); font: 12px var(--ff); }
 .page .keys .field input:focus { outline: 0; border-color: var(--am); }
 .page .keys h2 { font: 500 10px var(--ff); letter-spacing: .14em; color: var(--t3); }
+body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input; out of sight means 1px */
 @media (max-width: 560px) {
+  .page .sess .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sesspage { padding: 20px 16px 40px; }
   .sesspage h1 { font-size: 24px; }
   .sess, .strat { padding: 14px; }
