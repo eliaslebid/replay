@@ -5,7 +5,7 @@
    ========================================================================== */
 (function () {
   "use strict";
-  var St = window.ReplayStore, Se = window.ReplaySessions, S = window.ReplayStats, G = window.ReplaySvg;
+  var Se = window.ReplaySessions, S = window.ReplayStats, G = window.ReplaySvg;
   var Sim = window.ReplaySim, D = window.ReplayData;
   var $ = function (id) { return document.getElementById(id); };
   var storage = (function () {
@@ -36,11 +36,7 @@
   }
   function fmtPf(v) { return v === Infinity ? "∞" : v.toFixed(2); }
   function cell(label, value, c) {
-    return "<div><dt>" + esc(label) + "</dt><dd" + (c ? ' class="' + c + '"' : "") + ">" + value + "</dd></div>";
-  }
-
-  function applyTheme() {
-    document.documentElement.dataset.theme = St.theme(storage);
+    return '<div><dt class="cap">' + esc(label) + "</dt><dd" + (c ? ' class="' + c + '"' : "") + ">" + value + "</dd></div>";
   }
 
   /* --- filters --------------------------------------------------------------- */
@@ -78,13 +74,13 @@
   /* --- sections ---------------------------------------------------------------- */
   function renderSummary(s) {
     $("summary").innerHTML =
-      cell("Trades", s.n) +
-      cell("Win rate", s.winRate.toFixed(1) + "%") +
-      cell("Breakevens", s.breakevens) +
       cell("Total R", fmtR(s.totalR), cls(s.totalR)) +
-      cell("Expectancy R", fmtR(s.expectancyR), cls(s.expectancyR)) +
-      cell("Expectancy $", fmtMoney(s.expectancyCash), cls(s.expectancyCash)) +
+      cell("Win rate", s.winRate.toFixed(1) + "%") +
       cell("Profit factor", fmtPf(s.profitFactor)) +
+      cell("Expectancy R", fmtR(s.expectancyR), cls(s.expectancyR)) +
+      cell("Trades", s.n) +
+      cell("Breakevens", s.breakevens) +
+      cell("Expectancy $", fmtMoney(s.expectancyCash), cls(s.expectancyCash)) +
       cell("Avg win / loss R", s.avgWinR.toFixed(2) + " / " + s.avgLossR.toFixed(2)) +
       cell("Best / worst R", fmtR(s.maxR) + " / " + fmtR(s.minR)) +
       cell("Streaks", s.maxWinStreak + "W / " + s.maxLossStreak + "L") +
@@ -103,9 +99,9 @@
     var pts = S.equity(view, base);
     var labelCash = base > 0 ? "Account balance ($)" : "Net $ (all sessions, running)";
     $("equity").innerHTML =
-      '<figure><figcaption>' + esc(labelCash) + "</figcaption>" +
+      '<figure class="card"><figcaption class="cap">' + esc(labelCash) + "</figcaption>" +
       G.line([{ values: pts.map(function (p) { return p.cash; }) }], { label: labelCash, width: 900, height: 200 }) + "</figure>" +
-      '<figure><figcaption>Cumulative R</figcaption>' +
+      '<figure class="card"><figcaption class="cap">Cumulative R</figcaption>' +
       G.line([{ values: pts.map(function (p) { return p.r; }) }], { label: "Cumulative R", width: 900, height: 200 }) + "</figure>";
   }
 
@@ -304,10 +300,12 @@
     var none = view.length === 0;
     $("noTrades").hidden = !none;
     $("sections").hidden = none;
+    $("filters").hidden = !rows.length;     // with no journal at all there is nothing to filter
     if (none) {
-      $("noTrades").textContent = rows.length
+      $("noTradesText").textContent = rows.length
         ? "No trades match these filters."
         : "No trades yet. Close a trade in a replay session and it will show up here.";
+      $("noTradesLink").hidden = !!rows.length;
       return;
     }
     var s = S.summary(view), base = startBalance(f);
@@ -329,7 +327,7 @@
   }
 
   function boot() {
-    applyTheme();
+    if (window.Icons) window.Icons.fill($("noTrades"));
     sessions = Se.list(storage).map(function (r) { return Se.get(storage, r.id); }).filter(Boolean);
     sessions.forEach(function (s) { names[s.id] = s.name; clocks[s.id] = sessionClock(s); });
     rows = S.collect(sessions);

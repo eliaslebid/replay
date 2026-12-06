@@ -172,3 +172,132 @@ test("a card shows four figures and a checklist; its Delete asks through the kit
   await page.locator('dialog.ui-ask[open] [data-ask="cancel"]').click();
   await expect(c).toHaveCount(1);
 });
+
+/* ---- the Analytics page: filter chips, figure tiles, chart cards ---------------------------- */
+function seedJournal() {   // the journal analytics.spec.js seeds: 12 trades, two symbols, one tag, one day
+  const t0 = Date.parse("2025-03-03T08:00:00Z") / 1000;
+  const rs = [2, -1, -1, 1, 0.05, 3, -1, 2, -0.5, 1, 1.5, -1];
+  const journal = rs.map((r, i) => ({
+    id: i + 1, key: (i + 1) + "@" + (t0 + i * 3600 + 1800), symbol: i < 8 ? "EURUSD" : "GBPUSD", dir: i % 2 ? "short" : "long",
+    type: "market", placedTime: t0 + i * 3600, fillTime: t0 + i * 3600, exitTime: t0 + i * 3600 + 1800,
+    entry: 1.05, sl: 1.049, targets: [{ price: 1.052, pct: 1 }], lots: 1, r: r, cash: r * 100, reason: r > 0 ? "target" : "stop",
+    legs: [], mfeR: Math.max(r, 0) + 0.5, maeR: -0.4, ambiguousBars: i === 2 ? 1 : 0, costs: i >= 10 ? "off" : "research",
+    tags: i === 0 ? ["sweep"] : [], model: i % 3 === 0 ? "OFC" : null, session: i < 4 ? "LO" : i < 7 ? "NY" : null, digits: 5, actions: 0,
+  }));
+  const s = { v: 2, id: "seed", name: "Seeded", startBalance: 10000, symbols: ["EURUSD", "GBPUSD"], symbol: "EURUSD", tf: "5m",
+    start: "2025-03-03", clockTs: null, book: { orders: [], seq: 12 }, journal: journal, booked: {}, drawings: {},
+    prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock" } };
+  localStorage.setItem("smcreplay.sessions.v1", JSON.stringify({ current: "seed", ids: ["seed"] }));
+  localStorage.setItem("smcreplay.s.seed", JSON.stringify(s));
+}
+async function analytics(page) {
+  await page.addInitScript(seedJournal);
+  await page.goto("/app/analytics/");
+  await expect(page.locator("#count")).toHaveText("12 trades");
+}
+const FILTERS = ["fSession", "fSymbol", "fSide", "fModel", "fTag", "fKillzone", "fWeekday", "fHour", "fPreset"];
+/* A token as the browser resolves it for one CSS property, to compare with a computed style. */
+const token = (page, name, prop) => R(page, ([n, p]) => {
+  const d = document.createElement("i");
+  d.style[p] = "var(" + n + ")";
+  document.body.appendChild(d);
+  const v = getComputedStyle(d)[p];
+  d.remove();
+  return v;
+}, [name, prop || "color"]);
+const chip = (page, id) => page.locator('.ui-select[data-for="' + id + '"]');
+
+test("the nine analytics filters are chips in one wrapping row with Reset at its end; their labels stay, out of sight", async ({ page }) => {
+  await analytics(page);
+  const row = page.locator("#filters");
+  for (const id of FILTERS) {
+    await expect(chip(page, id)).toHaveClass(/\bui-chip\b/);
+    const label = page.locator('label[for="' + id + '"]');
+    await expect(label).toHaveCount(1);
+    await expect(chip(page, id).locator(".ui-name")).toHaveText((await label.textContent()).trim());
+    expect(await label.evaluate((l) => l.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+    expect(await chip(page, id).evaluate((b, r) => r.contains(b), await row.elementHandle())).toBe(true);
+  }
+  await expect(row.locator(".ui-select:not(.ui-chip)")).toHaveCount(0);   // none is a plain dropdown
+  await expect(chip(page, "fSide")).toHaveAttribute("aria-label", /^Side: /);
+  expect(await row.evaluate((r) => [getComputedStyle(r).display, getComputedStyle(r).flexWrap])).toEqual(["flex", "wrap"]);
+  expect(await row.evaluate((r) => { const v = [...r.children].filter((n) => getComputedStyle(n).position !== "absolute"); return v[v.length - 1].id; })).toBe("fReset");
+  await expect(page.locator("#fReset")).toHaveText("Reset");
+  // the count is an amber tag in the title row
+  const count = page.locator("#count");
+  await expect(count).toHaveClass(/\btag\b/);
+  expect(await count.evaluate((c) => getComputedStyle(c).color)).toBe(await token(page, "--am"));
+  expect(await count.evaluate((c) => c.parentElement.contains(document.querySelector("h1")))).toBe(true);
+});
+
+test("a chosen filter turns its chip amber and narrows the count; Reset clears every chip; selectOption still filters", async ({ page }) => {
+  await analytics(page);
+  const am = await token(page, "--am");
+  const sym = chip(page, "fSymbol");
+  await expect(page.locator(".ui-chip.is-on")).toHaveCount(0);
+  const off = await sym.evaluate((b) => getComputedStyle(b).borderTopColor);
+  expect(off).not.toBe(am);
+  await sym.click();
+  await page.locator(".ui-pop [role=option]", { hasText: "GBPUSD" }).click();
+  await expect(page.locator("#count")).toHaveText("4 trades");
+  await expect(sym).toHaveClass(/\bis-on\b/);
+  await expect(sym).toContainText("GBPUSD");
+  await expect.poll(() => sym.evaluate((b) => getComputedStyle(b).borderTopColor)).toBe(am);   // buttons ease their colours
+  await expect(page.locator(".ui-chip.is-on")).toHaveCount(1);
+  await page.click("#fReset");
+  await expect(page.locator("#count")).toHaveText("12 trades");
+  await expect(page.locator(".ui-chip.is-on")).toHaveCount(0);
+  await page.selectOption("#fTag", "sweep");
+  await expect(page.locator("#count")).toHaveText("1 trade");
+  await expect(chip(page, "fTag")).toHaveClass(/\bis-on\b/);
+});
+
+for (const vp of [{ width: 1280, height: 900, cols: 4 }, { width: 390, height: 844, cols: 2 }]) {
+  test("the summary is figure tiles, " + vp.cols + " a row at " + vp.width + " wide, the first four larger; nothing scrolls sideways", async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await analytics(page);
+    const sum = page.locator("#summary");
+    await expect(sum).toHaveClass(/\bstats\b/);
+    expect(await sum.evaluate((s) => getComputedStyle(s).gridTemplateColumns.split(" ").length)).toBe(vp.cols);
+    const size = (i) => sum.locator(":scope > div").nth(i).locator("dd").evaluate((d) => parseFloat(getComputedStyle(d).fontSize));
+    expect(await size(0)).toBeGreaterThan(await size(4));
+    expect(await size(3)).toBe(await size(0));
+    expect(await R(page, () => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test("the sections are cards with small uppercase captions; day tiles are tinted by sign; chart colours come from the tokens", async ({ page }) => {
+  await analytics(page);
+  const caps = page.locator("#sections .card h2.cap, #sections .card figcaption.cap");
+  expect(await caps.count()).toBeGreaterThanOrEqual(12);
+  for (const c of await caps.all()) {
+    if (!(await c.isVisible())) continue;
+    expect(await c.evaluate((n) => [getComputedStyle(n).fontSize, getComputedStyle(n).textTransform])).toEqual(["10px", "uppercase"]);
+  }
+  await expect(page.locator("#equity > figure.card")).toHaveCount(2);
+  for (const id of ["#byKillzone", "#byTag", "#monthly", "#calendar", "#mfeHist", "#drawdown", "#mc", "#simStop"]) {
+    expect(await page.locator(id).evaluate((n) => !!n.closest(".card")), id).toBe(true);
+  }
+  const day = page.locator("#calendar .day.pos");
+  await expect(day).toHaveCount(1);
+  expect(await day.evaluate((d) => getComputedStyle(d).backgroundColor)).toBe(await token(page, "--up-bg", "backgroundColor"));
+  expect(await page.locator("#equity .ln").first().evaluate((n) => getComputedStyle(n).stroke)).toBe(await token(page, "--am"));
+  expect(await page.locator("#byKillzone rect.bar.pos").first().evaluate((n) => getComputedStyle(n).fill)).toBe(await token(page, "--up"));
+  expect(await page.locator("#byHour rect.bar.neg").first().evaluate((n) => getComputedStyle(n).fill)).toBe(await token(page, "--dn"));
+  await expect(page.locator("#simStopRun")).toHaveClass(/\bbtn\b/);
+  expect(await page.locator("#simStopVal").evaluate((n) => getComputedStyle(n).fontFamily)).toMatch(/JetBrains Mono/);
+});
+
+test("with no journal only the empty state shows, centred, with a link to the workspace", async ({ page }) => {
+  await open(page, "/app/analytics/");
+  const none = page.locator("#noTrades");
+  await expect(none).toBeVisible();
+  await expect(page.locator("#sections")).toBeHidden();
+  await expect(page.locator("#filters")).toBeHidden();
+  await expect(page.locator("#count")).toHaveText("0 trades");
+  const link = none.locator('a[href="../"]');
+  await expect(link).toBeVisible();
+  expect(await none.evaluate((n) => getComputedStyle(n).textAlign)).toBe("center");
+  const g = await none.evaluate((n) => { const r = n.getBoundingClientRect(), l = n.querySelector("a").getBoundingClientRect(); return { mid: r.left + r.width / 2, link: l.left + l.width / 2 }; });
+  expect(Math.abs(g.mid - g.link)).toBeLessThan(2);
+});

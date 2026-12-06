@@ -615,46 +615,86 @@ body.page input[type="checkbox"].switch:checked {
   .sess, .strat { padding: 14px; }
 }
 
-/* --- analytics page --------------------------------------------------------- */
+/* --- analytics page: filter chips, figure tiles, chart cards ------------------------- */
 .pagemain [hidden] { display: none; }
-.pagemain .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.pagemain .box > h2 { justify-content: space-between; }
-.pagemain .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
-.pagemain .cols .box { margin-top: 14px; min-width: 0; overflow-x: auto; }
-.pagemain .statgrid { grid-template-columns: repeat(4, 1fr); }
-.pagemain figure { margin: 0 0 14px; }
-.pagemain figure:last-child { margin-bottom: 0; }
-.pagemain figcaption { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 0 0 4px; }
-.pagemain .box table { margin-top: 8px; }
+.anpage [hidden] { display: none !important; }   /* #sections, #filters, the empty state's link: their own display must not show them */
+.anpage { max-width: 1120px; padding: 28px 20px 48px; }
+.anpage .pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
+.anpage .pagehead .grow { flex: 1 1 320px; }
+.anpage h1 { font: 600 28px/1.15 var(--ff); letter-spacing: -.02em; margin: 0; }
+.anpage .pagehead .hint { margin: 6px 0 0; max-width: 72ch; font-size: 12px; color: var(--t2); }
+.anpage #count { font-size: 11px; padding: 3px 8px; text-transform: none; letter-spacing: .04em; }
+.anpage .chips { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.anpage .chips .btn { height: 30px; }
+.anpage #sections { display: flex; flex-direction: column; gap: 16px; }
+.anpage #sections > .hint, .anpage #sections > .readout { margin: -6px 0 0; }
+.anpage .card { padding: 16px 18px; min-width: 0; }
+.anpage .card > h2.cap, .anpage .cardhead { margin: 0 0 10px; }
+.anpage .cardhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.anpage .cardhead .cap { margin: 0; }
+.anpage .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.anpage .grid2 > .card { overflow-x: auto; }
+.anpage .stack { display: flex; flex-direction: column; gap: 16px; }   /* the 900-wide charts keep their axis text legible at full width */
+.anpage figure { margin: 0; }
+.anpage figcaption.cap { margin-bottom: 10px; }
+.anpage .card table { margin-top: 8px; font-size: 11px; }
+.anpage .card th { font-size: 10px; letter-spacing: .1em; }
+.anpage .hint { font-size: 11px; }
+.anpage .readout { font-size: 12px; }
+/* the summary: figure tiles, four a row, the first four the headline */
+.anpage #summary { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.anpage #summary > div { padding: 12px 14px; gap: 4px; }
+.anpage #summary dd { margin: 0; font: 500 15px var(--ff); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anpage #summary > div:nth-child(-n+4) dd { font-size: 22px; }
+.anpage #summary dt.cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* charts: the existing classes on the tokens */
 .svgc { width: 100%; height: auto; display: block; }
-.svgc .ln { fill: none; stroke: var(--amber); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.svgc .band { fill: var(--text-3); fill-opacity: .22; stroke: none; }
-.svgc .bar { fill: var(--text-3); }
+.svgc .ln { fill: none; stroke: var(--am); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.svgc .band { fill: var(--t3); fill-opacity: .22; stroke: none; }
+.svgc .bar { fill: var(--t3); }
 .svgc .bar.pos { fill: var(--up); }
-.svgc .bar.neg { fill: var(--down); }
-.svgc .ax, .svgc .none { font-family: var(--mono); font-size: 10px; fill: var(--text-3); }
-.svgc .zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
-.pagemain .inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
-.pagemain .inline input { width: 72px; }
-.pagemain .sim { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 10px; align-items: center; margin-top: 10px; }
-.pagemain .sim label { font-family: var(--mono); font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-.pagemain .sim output { font-family: var(--mono); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) { .pagemain .sim { grid-template-columns: 1fr 56px; } .pagemain .sim label { grid-column: 1 / -1; } }
-.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.svgc .bar.neg { fill: var(--dn); }
+.svgc .ax, .svgc .none { font-family: var(--ff); font-size: 10px; fill: var(--t3); }
+.svgc .zero { stroke: var(--ln); stroke-width: 1; stroke-dasharray: 3 3; }
+.pagemain .inline { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t3); }
+.pagemain .inline input { width: 72px; height: 28px; padding: 0 8px; background: var(--c2); font: 12px var(--ff); }
+.pagemain .inline .ui-select { height: 28px; padding: 0 9px; font-size: 12px; max-width: 260px; background: var(--c2); }
+/* simulators: sliders, a value, the run button */
+.pagemain .sim { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 12px; align-items: center; margin-top: 12px; }
+.pagemain .sim label { font: 500 10px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); }
+.pagemain .sim output { font: 500 12px var(--ff); text-align: right; font-variant-numeric: tabular-nums; color: var(--t1); }
+.pagemain .sim input[type="range"] { width: 100%; }
+@media (max-width: 560px) { .pagemain .sim { grid-template-columns: minmax(0, 1fr) 56px auto; } .pagemain .sim label { grid-column: 1 / -1; } }
+/* days: a tile per trading day, tinted by its sign */
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr)); gap: 8px; }
 .day {
-  display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
-  background: var(--ink-2); font-family: var(--mono); font-size: .68rem; color: var(--text-3);
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border: 1px solid var(--ln); border-radius: 8px;
+  background: var(--c1); font: 11px var(--ff); color: var(--t3);
 }
-.day b { font-weight: 400; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.day.pos { border-color: var(--up); }
-.day.neg { border-color: var(--down); }
+.day b { font: 500 14px var(--ff); font-variant-numeric: tabular-nums; color: var(--t1); }
+.day.pos { background: var(--up-bg); border-color: transparent; }
+.day.neg { background: var(--dn-bg); border-color: transparent; }
 .day.pos b { color: var(--up); }
-.day.neg b { color: var(--down); }
-#noTrades { margin-top: 18px; }
+.day.neg b { color: var(--dn); }
+/* honesty notes: a muted list */
+.anpage .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--t2); }
+.anpage .notes li { position: relative; padding-left: 14px; }
+.anpage .notes li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 6px; height: 1px; background: var(--t3); }
+.anpage .notes .warn { margin: 0; font-size: 12px; color: var(--am); }
+/* no trades: a centred card with the way back */
+.anpage .emptystate { padding: 40px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.anpage .emptystate p { margin: 0; max-width: 46ch; font-size: 12px; color: var(--t2); }
+.anpage .emptystate .emic { color: var(--t3); }
+.anpage .emptystate .emic .ic { width: 28px; height: 28px; }
 @media (max-width: 760px) {
-  .pagemain .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pagemain .cols { grid-template-columns: minmax(0, 1fr); }
-  .pagemain .statgrid { grid-template-columns: repeat(2, 1fr); }
+  .anpage .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .anpage #summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .anpage { padding: 20px 16px 40px; }
+  .anpage h1 { font-size: 24px; }
+  .anpage .card { padding: 14px; }
+  .anpage #summary > div:nth-child(-n+4) dd { font-size: 18px; }
 }
 /* --- trade entry dialog ------------------------------------------------------ */
 .jrow { cursor: pointer; }

@@ -134,3 +134,12 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 5px 10px
 .ui-ask-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .btn-danger { background: var(--dn); border-color: var(--dn); color: var(--dn-ink); font-weight: 600; }
 .btn-danger:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--dn); }
+
+/* --- filter chip: a dropdown as a chip (data-ui="chip"), amber off its first option ----- */
+.ui-select.ui-chip { height: 30px; max-width: 100%; padding: 0 8px 0 10px; border: 1px solid var(--ln); border-radius: 15px;
+  background: var(--c1); color: var(--t1); font: 12px var(--ff); gap: 6px; justify-content: flex-start; }
+.ui-select.ui-chip .ui-name { flex: none; color: var(--t3); }
+.ui-select.ui-chip .ui-label { min-width: 0; }
+.ui-select.ui-chip:hover:not(:disabled) { border-color: var(--t3); }
+.ui-select.ui-chip.is-on, .ui-select.ui-chip.is-on:hover:not(:disabled) { border-color: var(--am); background: var(--am-bg); }
+.ui-select.ui-chip.is-on .ui-chev { color: var(--am); }
