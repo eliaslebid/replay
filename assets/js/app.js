@@ -1520,7 +1520,7 @@
     }).join("");
 
     var tfSel = $("tf");
-    tfSel.innerHTML = manifest.timeframes.map(function (t) {
+    tfSel.innerHTML = manifest.timeframes.filter(function (t) { return !t.m1; }).map(function (t) {
       return '<option value="' + t.id + '">' + t.label + "</option>";
     }).join("");
 
