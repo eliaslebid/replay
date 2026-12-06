@@ -263,8 +263,10 @@
         <a href="#smt">SMT divergence</a> and five <a href="#tradingview">indicators from
         TradingView</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
-        Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
-        only once the bars that confirm it have printed. On a higher timeframe the newest candle is
+        Stepping forward never changes what one of the app's own indicators drew at an earlier time, and a swing
+        appears only once the bars that confirm it have printed. The TradingView ports follow their
+        scripts' own rules instead, which can replace or remove an earlier drawing: a range with history
+        off, prioritization, Friday's ranges once Sunday trades, and a 5-bar fractal on the forming candle. On a higher timeframe the newest candle is
         still forming, so anything that rests on it can change until it closes.</p>
         <table>
           <thead><tr><th>Indicator</th><th>What it draws</th></tr></thead>
@@ -394,7 +396,8 @@
         <p><strong>Settings.</strong> The tick box beside a name switches the indicator on; the gear
         beside it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
         controls: the same fields, in the same order and groups, with a colour field and an opacity in
-        percent wherever the script has a colour. Every change shows on the chart at once.
+        percent wherever the script has a colour. Every change shows on the chart at once, also for an
+        indicator that is switched off, and nothing is saved until <strong>Ok</strong>.
         <strong>Ok</strong> keeps the changes and switches the indicator on; <strong>Cancel</strong> or
         <kbd>Esc</kbd> puts back the values the dialog opened with. <strong>Reset settings</strong>
         restores the script's own defaults, and <strong>Apply site preset</strong> loads the values this
@@ -483,11 +486,15 @@
         <p><strong>Known differences from TradingView.</strong></p>
         <ul>
           <li>History reaches back over the chart's newest 1,500 candles, the same window as the other
-              indicators. TradingView keeps about the last 500 boxes, lines and labels of each script, so
+              indicators; on M1, M2 and M3, where that is about a day, the ports read five days of
+              candles instead. A session or range that only partly lies inside that window is left out
+              rather than drawn from part of its bars. TradingView keeps about the last 500 boxes, lines and labels of each script, so
               with history on the app can show older sessions and ranges than TradingView does.</li>
           <li>The scripts' default colours were made for TradingView's light chart and are kept as they
               are, so on the dark theme the black labels and opens are hard to read. The colour fields
               or the site preset change them.</li>
+          <li>The ranges' <em>Level</em> is limited to 0–10 (TradingView takes any number, but its
+              500-line limit leaves larger values unusable).</li>
           <li>Some details could not be measured on TradingView and are this app's choice: whether the
               prioritization limits include their ends (they do here), how the evening still in progress
               is drawn under prioritization (as above), opens on W1 and MN (not drawn), the
