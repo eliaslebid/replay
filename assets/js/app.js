@@ -1901,7 +1901,7 @@
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
   var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
+    structure: "indStructure", terms: "indTerms", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
   var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
@@ -1913,6 +1913,25 @@
     while (j >= 0 && v.context[j].time >= from) j--;
     return v.context.slice(j + 1).concat(head);
   }
+  /* Term levels: the anchor unit of a pane (Auto: up to H1 → D, up to H4 → W, D1 → M; none
+     from W1 up, or when the chosen unit is not longer than the chart's), and its anchor
+     candles, folded from everything the pane has revealed (the M5 context, then the clock's
+     bars to the cursor). The last of them is still forming: it never closes, so it makes no
+     gap the classifier would credit (see IND.terms). Kept per pane until the cursor moves. */
+  var ANCHOR_SEC = { D: 86400, W: 604800, M: 2419200 };
+  function anchorUnit(v) {
+    var pick = session.prefs.ind.termsAnchor, u;
+    if (pick === "auto") u = v.tfSec <= 3600 ? "D" : v.tfSec <= 14400 ? "W" : v.tfSec <= 86400 ? "M" : null;
+    else u = pick;
+    return u && ANCHOR_SEC[u] > v.tfSec ? u : null;
+  }
+  function anchorBars(v) {
+    var u = anchorUnit(v);
+    if (!u) return null;
+    var key = u + ":" + v.cursor + ":" + v.context.length + ":" + v.bars.length + ":" + (v.bars[0] ? v.bars[0].time : 0);
+    if (v.anchorKey !== key) { v.anchorKey = key; v.anchorBars = T.fold(v.context.concat(v.bars.slice(0, v.cursor + 1)), u); }
+    return v.anchorBars;
+  }
   /* The overlay specs of every indicator that is on, for one pane. Session levels and VWAP
      belong to intraday charts: a D1, W1 or MN candle spans several sessions. */
   function indicatorSpecs(p) {
@@ -1921,7 +1940,9 @@
     function add(name, bars, params) { out = out.concat(IND.run(name, bars, params)); }
     var candles = v.display.slice(-IND_CANDLES), intraday = typeof v.unit === "number";
     if (on.fvg) add("fvg", candles, { showFilled: on.fvgFilled });
-    if (on.structure) add("structure", candles, { strength: on.swing });
+    if (on.structure) {
+      add("structure", candles, on.terms ? { strength: on.swing, terms: true, anchorBars: anchorBars(v) } : { strength: on.swing });
+    }
     if (on.ema) add("ema", candles, { length: on.emaLen });
     if (on.vwap && intraday && paneHasVolume(v)) add("vwap", candles, {});
     if (intraday && (on.asia || on.pdhl || on.midnight)) {
@@ -1956,10 +1977,16 @@
     var on = session.prefs.ind, vol = paneHasVolume(S);
     Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
+    $("indTermsAnchor").value = on.termsAnchor;
+    $("indTermsAnchor").disabled = $("indTerms").disabled = !on.structure;
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
+  $("indTermsAnchor").addEventListener("change", function () {
+    session.prefs.ind = St.indPrefs(Object.assign({}, session.prefs.ind, { termsAnchor: this.value }));
+    indChanged();
+  });
   /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
      pane can be switched off again); either way the index is loaded or dropped to match. */
   $("indSmt").addEventListener("change", function () {
