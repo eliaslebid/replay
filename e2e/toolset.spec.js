@@ -2,6 +2,7 @@
 // name and comes back after a reload; the flyouts, the favourites and the toolbar of the
 // selected drawing.
 const { test, expect } = require("@playwright/test");
+const { tipOf } = require("./tip");
 const { arm } = require("./arm");
 const { chartsReady } = require("./ready");
 
@@ -98,7 +99,7 @@ test("a flyout lists its group; picking a tool puts it on the rail and it is sti
   const held = page.locator('.rail .rgroup[data-group="lines"] button[data-tool]');
   await expect(held).toHaveAttribute("data-tool", "pitchfork");
   await expect(held).toHaveAttribute("aria-pressed", "true");
-  await expect(held).toHaveAttribute("title", "Pitchfork");
+  expect(await tipOf(held)).toBe("Pitchfork");
   await expect(page.locator('.rail button[data-tool="cursor"]')).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Escape");            // lets go of the tool
   await expect(held).toHaveAttribute("aria-pressed", "false");

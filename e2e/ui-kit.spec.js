@@ -1,5 +1,6 @@
 // The control kit: the app's own controls stand in for every browser default.
 const { test, expect } = require("@playwright/test");
+const { tipOf } = require("./tip");
 
 async function open(page, path) {
   await page.addInitScript(() => {
@@ -323,4 +324,37 @@ test("a month step by the buttons into the edge month keeps a day in focus", asy
   await page.locator('.ui-nav[aria-label="Next month"]').click();
   expect((await focusOn(page)).day).toBe(true);
   await expect(page.locator(".ui-cal-title")).toContainText(max.slice(0, 4));
+});
+
+test("a tooltip is the app's own, with the shortcut as a key; the system bubble has nothing to show", async ({ page }) => {
+  await open(page);
+  const btn = page.locator("#undoBtn");
+  await btn.hover();
+  const tip = page.locator(".ui-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText("Undo the last drawing change⌘Z");
+  await expect(tip.locator("kbd")).toHaveText("⌘Z");
+  expect(await btn.getAttribute("title")).toBeNull();
+  expect(await tipOf(btn)).toBe("Undo the last drawing change (⌘Z)");
+  await page.mouse.move(700, 400);
+  await expect(tip).toHaveCount(0);
+  expect(await btn.getAttribute("title")).toBe("Undo the last drawing change (⌘Z)");
+});
+
+test("a title changed under the pointer is held too", async ({ page }) => {
+  await open(page);
+  const m = page.locator("#magnet");
+  await m.click();
+  expect(await m.getAttribute("title")).toBeNull();
+  expect(await tipOf(m)).toBe("Magnet: weak (click to cycle)");
+});
+
+test("checkboxes, sliders and the file button wear the app's styles", async ({ page }) => {
+  await open(page);
+  expect(await R(page, () => getComputedStyle(document.getElementById("qBrackets")).appearance)).toBe("none");
+  await open(page, "/app/analytics/");
+  expect(await R(page, () => getComputedStyle(document.getElementById("simStop")).appearance)).toBe("none");
+  await open(page, "/app/sessions/");
+  expect(await R(page, () => getComputedStyle(document.getElementById("newProp")).appearance)).toBe("none");
+  expect(await R(page, () => getComputedStyle(document.getElementById("importFile")).fontFamily)).toMatch(/JetBrains Mono/);
 });

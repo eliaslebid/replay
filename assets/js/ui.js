@@ -491,6 +491,64 @@
     extend("input[type=color]", color);
     api.date = date;
     api.color = color;
+    /* ---- tooltips ----------------------------------------------------------- */
+    var tip = null, tipFor = null, tipTimer = null, tipWatch = null;
+    function hold(t) {   // the title comes off so the system bubble never shows; release() puts it back
+      var s = t.getAttribute("title");
+      if (!s) return;
+      t.setAttribute("data-tip", s);
+      t.setAttribute("data-tip-held", "1");
+      t.removeAttribute("title");
+    }
+    function dropTip() {
+      clearTimeout(tipTimer);
+      if (tip && tip.parentNode) tip.parentNode.removeChild(tip);
+      tip = null;
+    }
+    function release() {
+      var t = tipFor;
+      dropTip();
+      if (tipWatch) { tipWatch.disconnect(); tipWatch = null; }
+      tipFor = null;
+      if (!t || !t.hasAttribute("data-tip-held")) return;
+      if (!t.getAttribute("title")) t.setAttribute("title", t.getAttribute("data-tip"));
+      t.removeAttribute("data-tip-held");
+      t.removeAttribute("data-tip");
+    }
+    function showTip() {
+      var t = tipFor, s = t && t.getAttribute("data-tip"), parts, r, at;
+      if (!s || !doc.body.contains(t)) return;
+      parts = api.splitKey(s);
+      tip = el("div", "ui-tip");
+      tip.setAttribute("role", "tooltip");
+      tip.appendChild(el("span", null, parts.text));
+      if (parts.key) tip.appendChild(el("kbd", "ui-key", parts.key));
+      (t.closest("dialog[open]") || doc.body).appendChild(tip);
+      r = t.getBoundingClientRect();
+      at = api.place({ left: r.left + r.width / 2 - tip.offsetWidth / 2, top: r.top, bottom: r.bottom }, tip.offsetWidth, tip.offsetHeight, root.innerWidth, root.innerHeight, 8);
+      tip.style.left = at.left + "px";
+      tip.style.top = at.top + "px";
+    }
+    doc.addEventListener("mouseover", function (e) {
+      var t = e.target.closest ? e.target.closest("[title], [data-tip]") : null;
+      if (t === tipFor) return;
+      release();
+      if (!t) return;
+      hold(t);
+      if (!t.getAttribute("data-tip")) return;
+      tipFor = t;
+      tipWatch = new MutationObserver(function () {   // the page set a new title while the pointer is here
+        if (!t.getAttribute("title")) return;
+        hold(t);
+        if (tip) { dropTip(); showTip(); }
+      });
+      tipWatch.observe(t, { attributes: true, attributeFilter: ["title"] });
+      tipTimer = setTimeout(showTip, 350);
+    });
+    doc.addEventListener("mouseout", function (e) { if (tipFor && !tipFor.contains(e.relatedTarget)) release(); });
+    doc.addEventListener("pointerdown", dropTip, true);
+    doc.addEventListener("keydown", dropTip, true);
+
     api.popover = popover;
     api.closePopover = closePopover;
     api.list = list;

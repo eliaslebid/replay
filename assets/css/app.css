@@ -363,6 +363,7 @@ tbody tr:hover { background: var(--ink-3); }
 .indmenu .chk { margin-top: 5px; display: flex; align-items: center; gap: 6px; color: var(--text); }
 .indmenu .chk label { display: inline-flex; align-items: center; gap: 6px; }
 .indmenu .chk.sub { margin-left: 20px; color: var(--text-2); }
+.indmenu input[type="checkbox"] { margin-right: 0; }   /* the label's gap already spaces the text */
 .indmenu input[type="number"] { width: 3.6rem; padding: 1px 4px; font-size: .72rem; }
 .indmenu label:has(input:disabled) { color: var(--text-3); }
 .indmenu .hint { margin: 8px 0 0; font-size: .64rem; }
@@ -428,7 +429,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .symset legend { font-size: .7rem; color: var(--text-3); padding: 0 4px; }
 .symlist { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .symopt { font-family: var(--mono); font-size: .78rem; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
-.symopt input, .chk input[type="checkbox"] { padding: 0; }
+.symopt input[type="checkbox"] { margin-right: 0; }   /* the flex gap already spaces the label */
 .propfields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 .sesslist { display: grid; gap: 10px; }

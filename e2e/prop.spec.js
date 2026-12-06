@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { tipOf } = require("./tip");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function propSession(page, daily, symbols) {
@@ -125,7 +126,7 @@ test("step back is off in a prop session even when flat after a closed trade", a
   expect(await R(page, () => window.__replay.state().open.length)).toBe(0);
   // Flat and past the last close: without prop rules this would step back.
   await expect(page.locator("#prev1")).toBeDisabled();
-  await expect(page.locator("#prev1")).toHaveAttribute("title", "Step back is off in a session with prop rules");
+  expect(await tipOf(page.locator("#prev1"))).toBe("Step back is off in a session with prop rules");
   const clock = await R(page, () => window.__replay.session.clockTs);
   await page.keyboard.press("Shift+ArrowLeft");
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
