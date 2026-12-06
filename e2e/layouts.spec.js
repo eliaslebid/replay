@@ -214,3 +214,45 @@ test("a click on an order line that does not move it changes nothing", async ({ 
     expect(await book(page)).toBe(before);
   }
 });
+
+// F2: with drawing sync off, one chart on screen shows every drawing of its symbol.
+test("on a narrow screen standing in for pane 1, a new drawing stays shown with drawing sync off", async ({ page }) => {
+  await open(page);
+  await layout(page, "2");
+  await page.locator("#chart1").click({ position: { x: 80, y: 80 } });
+  await expect(page.locator('.pane[data-k="1"]')).toHaveClass(/active/);
+  await page.click("#syncDraw");
+  await expect(page.locator("#syncDraw")).toHaveAttribute("aria-pressed", "false");
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.locator("#panes.n1 .pane")).toHaveCount(1);
+  await chartsReady(page);
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+  expect(await R(page, () => window.__replay.drawings()[0].pane)).toBe(1);
+  await page.click("#next1");
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1]);
+  await expect(page.locator("#tree li")).toHaveCount(1);
+  // Wide again: the drawing is on pane 1, where it was made, and only there.
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([0, 1]);
+});
+
+test("a drawing made on pane 1 with drawing sync off is shown after going back to one chart", async ({ page }) => {
+  await open(page);
+  await layout(page, "2");
+  await page.click("#syncDraw");
+  await R(page, () => window.__replay.activate(1));
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart1").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([0, 1]);
+  await layout(page, "1");
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1]);
+  await expect(page.locator("#tree li")).toHaveCount(1);
+  await page.click("#next1");
+  expect((await panes(page)).map((p) => p.drawings)).toEqual([1]);
+});

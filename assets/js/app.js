@@ -1964,9 +1964,11 @@
     return d.madeAt == null || !b || d.madeAt <= b.time;
   }
   /* Whether pane `p` shows drawing `d` of its symbol: from the bar it was made on, and,
-     with drawing sync off, only on the pane it was made on (0 when it does not say). */
+     with drawing sync off while several charts are on screen, only on the pane it was made
+     on (0 when it does not say). One chart on screen shows them all: the sync toggles are
+     hidden then, so nothing could bring the others back. */
   function paneShows(p, d) {
-    return visibleOn(p, d) && (session.layout.sync.drawings || (d.pane || 0) === slotOf(p));
+    return visibleOn(p, d) && (session.layout.sync.drawings || panes.length === 1 || (d.pane || 0) === slotOf(p));
   }
   /* The drawings on pane `p`'s chart. */
   function paneDrawings(p) {
@@ -2105,7 +2107,8 @@
     }
     var d = Dr.serialize(ov);
     d.madeAt = curBar() ? curBar().time : null;
-    if (panes.length > 1) d.pane = slotOf(activePane());   // the pane it was made on
+    // The layout slot it was made on, also when one chart stands in for the stored layout.
+    if (session.layout.n > 1) d.pane = slotOf(activePane());
     stack.push({ op: "create", before: null, after: d });
     setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
     // A position always hands back to the cursor, so its Place-order button can be used.
