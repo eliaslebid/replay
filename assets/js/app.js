@@ -234,12 +234,20 @@
     if (p.view.inst) p.symSel.value = p.view.inst.symbol;
     if (p.view.tf) p.tfSel.value = p.view.tf;
   }
+  /* The candle style is kept for this browser, not per session. */
+  var CANDLE_KEY = "smcreplay.candles";
+  function candleStyle() {
+    var raw = null;
+    try { raw = JSON.parse(storage.getItem(CANDLE_KEY)); } catch (e) { raw = null; }
+    return window.ReplayChart.cleanCandles(raw);
+  }
   /* The session's chart settings and the app's listeners, on a new pane's chart. */
   function setupChart(p) {
     var c = p.chart, host = p.host;
     p.applyTheme(PALETTES[session.prefs.theme === "light" ? "light" : "dark"]);
     p.applyTz(tzName());
     p.applyScale(scaleName());
+    p.applyCandles(candleStyle());
     p.applyChartType(session.prefs.chartType);
     c.setKeepDrawing(session.prefs.keepDrawing);
     c.setMagnet(magnetMode());
@@ -1972,6 +1980,40 @@
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
 
   function openKeys() { if (!$("keysDlg").open) $("keysDlg").showModal(); }
+
+  /* --- candle style: kept for this browser, not per session ----------------------------- */
+  var CANDLE_FIELDS = [["body", "csBody"], ["border", "csBorder"], ["wick", "csWick"]];
+  function paintCandleForm(style) {
+    CANDLE_FIELDS.forEach(function (f) {
+      var part = style[f[0]];
+      $(f[1] + "On").checked = part.on;
+      $(f[1] + "Up").value = part.up;
+      $(f[1] + "Down").value = part.down;
+      $(f[1] + "Up").disabled = $(f[1] + "Down").disabled = !part.on;
+    });
+    $("csPrevClose").checked = style.prevClose;
+  }
+  function setCandleStyle(style) {
+    style = window.ReplayChart.cleanCandles(style);
+    try { storage.setItem(CANDLE_KEY, JSON.stringify(style)); } catch (e) { /* private mode: this visit only */ }
+    panes.forEach(function (p) { p.applyCandles(style); });
+    paintCandleForm(style);
+  }
+  function readCandleForm() {
+    var style = { prevClose: $("csPrevClose").checked };
+    CANDLE_FIELDS.forEach(function (f) {
+      style[f[0]] = { on: $(f[1] + "On").checked, up: $(f[1] + "Up").value, down: $(f[1] + "Down").value };
+    });
+    return style;
+  }
+  function openStyle() {
+    paintCandleForm(candleStyle());
+    if (!$("styleDlg").open) $("styleDlg").showModal();
+  }
+  $("styleBtn").onclick = openStyle;
+  /* Every change shows on the chart at once: a colour while it is being picked, a switch when flipped. */
+  $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
+  $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
   $("play").onclick = toggleAuto;
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
@@ -2271,7 +2313,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open || $("tradeDlg").open) return;
+    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -2291,12 +2333,13 @@
     var m = $("ctxmenu");
     m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only
       return "<button role='menuitem' data-k='" + k + "'>" + it[1] + " @ " + fmt(price) + "</button>";
-    }).join("");
+    }).join("") + "<hr /><button role='menuitem' data-settings='1'>Chart settings…</button>";
     var off = chartOffset();
     m.style.left = (off.x + e.clientX - rect.left) + "px";
     m.style.top = (off.y + e.clientY - rect.top) + "px";
     m.hidden = false;
-    m.querySelectorAll("button").forEach(function (b) {
+    m.querySelector("button[data-settings]").onclick = function () { m.hidden = true; openStyle(); };
+    m.querySelectorAll("button[data-k]").forEach(function (b) {
       b.onclick = function () {
         m.hidden = true;
         var it = items[+b.dataset.k], sign = it[0] === "long" ? 1 : -1;
@@ -2319,7 +2362,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open || $("tradeDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();

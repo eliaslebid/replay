@@ -144,6 +144,7 @@
       applyTz: function (zone) { chart.setTimezone(zone); },
       applyVol: function (on) { chart.setVolume(on); },
       applyScale: function (mode) { chart.setScale(mode); },
+      applyCandles: function (style) { chart.setCandleStyle(style); },
       mark: function (ts, value, text) { chart.mark(ts, value, text); },
       /* Draw these indicator overlays in place of the ones drawn before. */
       setIndicators: function (specs) { view.ind = specs || []; chart.setComputed(view.ind); },

@@ -612,3 +612,18 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
   background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
 }
 .drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
+
+/* --- chart settings: candle colours ------------------------------------------------ */
+/* The chart stays in view and undimmed while its colours are changed. */
+.styledlg { width: min(360px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + 16px) auto auto; }
+.styledlg::backdrop { background: transparent; }
+@media (max-width: 900px) { .styledlg { margin: auto; } }
+.styledlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.styledlg .srow { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 8px; margin: 6px 0; }
+.styledlg .srow .chk { margin: 0; font-size: .82rem; color: var(--text); }
+.styledlg > .chk { font-size: .82rem; color: var(--text); margin-top: 12px; }
+.styledlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.styledlg input[type="color"]:disabled { opacity: .35; cursor: not-allowed; }
+.styledlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.styledlg .actions button { flex: 0 0 auto; }
+.ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }

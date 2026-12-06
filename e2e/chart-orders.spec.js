@@ -20,7 +20,8 @@ test("right-click at a price offers limit/stop orders at that price", async ({ p
   await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.8, { button: "right" });
   const menu = page.locator("#ctxmenu");
   await expect(menu).toBeVisible();
-  await expect(menu.locator("button")).toHaveCount(2);   // the two types valid at that price
+  await expect(menu.locator("button[data-k]")).toHaveCount(2);   // the two types valid at that price
+  await expect(menu.locator("button[data-settings]")).toHaveText("Chart settings…");
   await expect(menu).toContainText("Buy limit");          // a click below price
   // Choosing an item only prefills the ticket; a misclick must never trade.
   await menu.locator("button", { hasText: "Buy limit" }).click();

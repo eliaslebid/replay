@@ -185,3 +185,28 @@ test("a stored drawing is mountable only with enough finite points for a known t
   assert.equal(C.mountable("segment", "not an array"), false);
   assert.equal(C.mountable("brush", Array.from({ length: 20001 }, (_, i) => p(i, i))), false);
 });
+
+test("a candle style is the default wherever a stored field is missing or malformed", () => {
+  assert.deepEqual(C.cleanCandles(null), C.CANDLES);
+  assert.deepEqual(C.cleanCandles("x"), C.CANDLES);
+  const mine = { body: { on: false, up: "#26a69a", down: "#111111" }, border: { on: true, up: "#26a69a", down: "#111111" },
+    wick: { on: false, up: "#ffffff", down: "#000000" }, prevClose: true };
+  assert.deepEqual(C.cleanCandles(mine), mine);
+  // One bad field does not cost the others.
+  const mixed = C.cleanCandles({ body: { on: "yes", up: "red", down: "#ABCDEF" }, border: "x", wick: { up: "javascript:alert(1)" }, prevClose: "true" });
+  assert.deepEqual(mixed.body, { on: true, up: C.CANDLES.body.up, down: "#ABCDEF" });
+  assert.deepEqual(mixed.border, C.CANDLES.border);
+  assert.deepEqual(mixed.wick, C.CANDLES.wick);
+  assert.equal(mixed.prevClose, false);
+  // The default is never handed out by reference.
+  C.cleanCandles(null).body.up = "#000000";
+  assert.equal(C.CANDLES.body.up, "#4cc286");
+});
+
+test("rising is the bar's own open, or the previous close when the style says so", () => {
+  const prev = { open: 1.1, close: 1.2 }, gapDownUp = { open: 1.0, close: 1.1 };   // closes above its open, below the previous close
+  assert.equal(C.rising({ prevClose: false }, gapDownUp, prev), true);
+  assert.equal(C.rising({ prevClose: true }, gapDownUp, prev), false);
+  assert.equal(C.rising({ prevClose: true }, gapDownUp, undefined), true);          // the first bar has no previous close
+  assert.equal(C.rising({ prevClose: true }, { open: 1.3, close: 1.2 }, prev), true);  // equal to the previous close counts as rising
+});

@@ -166,6 +166,34 @@
       { timestamp: pts[1].timestamp, value: entry + sign * (d.style.profitLevel || 0) }];
   }
 
+  /* --- candle style: body, borders and wick, each on or off, each with a rising and a falling colour --- */
+  var CANDLES = {
+    body: { on: true, up: "#4cc286", down: "#e0687a" },
+    border: { on: true, up: "#4cc286", down: "#e0687a" },
+    wick: { on: true, up: "#4cc286", down: "#e0687a" },
+    prevClose: false,   // rising means above the previous close, not above the bar's own open
+  };
+  var HEX = /^#[0-9a-fA-F]{6}$/;
+  /* A stored style with every missing or malformed field taken from the default one. */
+  function cleanCandles(x) {
+    var out = { prevClose: !!(x && x.prevClose === true) };
+    ["body", "border", "wick"].forEach(function (part) {
+      var d = CANDLES[part], v = x && typeof x[part] === "object" && x[part] ? x[part] : {};
+      out[part] = { on: typeof v.on === "boolean" ? v.on : d.on,
+        up: typeof v.up === "string" && HEX.test(v.up) ? v.up : d.up,
+        down: typeof v.down === "string" && HEX.test(v.down) ? v.down : d.down };
+    });
+    return out;
+  }
+  /* Whether a bar counts as rising under the style: against the previous close, or its own open. */
+  function rising(style, bar, prev) {
+    return style.prevClose && prev ? bar.close >= prev.close : bar.close >= bar.open;
+  }
+  function tint(hex, alpha) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + (n >> 16) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
+  }
+
   /* --- computed overlays: indicator specs -> keyed geometry ----------------------- */
   /* The key of the candle that holds `key`: the last of the ascending `times` at or before
      it (the first candle when `key` is earlier than all of them). */
@@ -211,7 +239,7 @@
   }
 
   /* --- the chart -------------------------------------------------------------- */
-  var UP = "#4cc286", DOWN = "#e0687a", AMBER = "#d9a441", CLEAR = "rgba(0,0,0,0)";
+  var AMBER = "#d9a441", CLEAR = "rgba(0,0,0,0)";
   var SERIES_TYPE = { candles: "candle_solid", hollow: "candle_stroke", bars: "ohlc", line: "area", area: "area", ha: "candle_solid" };
 
   /* `env`: { pip(), rangeText(name, points) -> { price, date }, onZoneFallback(zone) }. */
@@ -256,25 +284,43 @@
 
     /* --- series ---------------------------------------------------------------- */
     function altPoint(b) { return type === "bars" ? b : { time: b.time, value: b.close }; }
-    function volPoint(b) {
-      return { time: b.time, value: b.volume || 0, color: b.close >= b.open ? "rgba(76,194,134,.55)" : "rgba(224,104,122,.55)" };
+    var candles = cleanCandles(null);
+    function volPoint(b, i) {
+      return { time: b.time, value: b.volume || 0, color: tint(rising(candles, b, keyed[i - 1]) ? candles.body.up : candles.body.down, 0.55) };
+    }
+    /* The fill of a candle body: none when the type hides the candles or the body is off, the
+       chart's background for hollow candles, else the style's colour. */
+    function bodyFill(color) {
+      if (type === "bars" || type === "line" || type === "area" || !candles.body.on) return CLEAR;
+      return type === "hollow" && palette ? palette.bg : color;
     }
     function candleLook() {
       var hidden = type === "bars" || type === "line" || type === "area";
-      var body = type === "hollow" && palette ? palette.bg : null;
       return {
-        upColor: hidden ? CLEAR : body || UP, downColor: hidden ? CLEAR : body || DOWN,
-        borderVisible: !hidden, borderUpColor: UP, borderDownColor: DOWN,
-        wickVisible: !hidden, wickUpColor: UP, wickDownColor: DOWN,
+        upColor: bodyFill(candles.body.up), downColor: bodyFill(candles.body.down),
+        borderVisible: !hidden && candles.border.on, borderUpColor: candles.border.up, borderDownColor: candles.border.down,
+        wickVisible: !hidden && candles.wick.on, wickUpColor: candles.wick.up, wickDownColor: candles.wick.down,
         priceLineVisible: !hidden, lastValueVisible: !hidden,
       };
     }
+    /* Bar `i` as the candle series takes it. Coloured by the previous close, each bar carries
+       its own colours; otherwise the series' rising and falling colours apply. */
+    function candleItem(i) {
+      var b = keyed[i], out = { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close };
+      if (!candles.prevClose) return out;
+      var up = rising(candles, b, keyed[i - 1]);
+      out.color = bodyFill(up ? candles.body.up : candles.body.down);
+      out.borderColor = up ? candles.border.up : candles.border.down;
+      out.wickColor = up ? candles.wick.up : candles.wick.down;
+      return out;
+    }
+    function altColors() { return { upColor: candles.body.up, downColor: candles.body.down }; }
     /* Bars, line and area are a second series over a transparent candle series, so the
        drawings, the order lines and the magnet stay on the same series whatever the type. */
     function syncSeries() {
       candle.applyOptions(candleLook());
       if (alt) { chart.removeSeries(alt); alt = null; }
-      if (type === "bars") alt = chart.addSeries(L.BarSeries, { upColor: UP, downColor: DOWN });
+      if (type === "bars") alt = chart.addSeries(L.BarSeries, altColors());
       else if (type === "line") alt = chart.addSeries(L.LineSeries, { color: AMBER, lineWidth: 2 });
       else if (type === "area") {
         alt = chart.addSeries(L.AreaSeries, { lineColor: AMBER, lineWidth: 2, topColor: "rgba(217,164,65,.2)", bottomColor: "rgba(217,164,65,.01)" });
@@ -312,7 +358,7 @@
       k = keys(unit, zone);
       rekey();
       chart.applyOptions({ timeScale: { timeVisible: !k.fold } });
-      candle.setData(keyed.map(function (b) { return { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }; }));
+      candle.setData(keyed.map(function (b, i) { return candleItem(i); }));
       if (alt) alt.setData(keyed.map(altPoint));
       if (vol) vol.setData(keyed.map(volPoint));
       syncMarks();
@@ -326,9 +372,9 @@
       if (last && kb.time < last.time) { rebuild(function () { setData(raw.concat([bar])); }); return; }
       if (last && kb.time === last.time) { raw[raw.length - 1] = bar; keyed[keyed.length - 1] = kb; }
       else { raw.push(bar); keyed.push(kb); }
-      candle.update({ time: kb.time, open: kb.open, high: kb.high, low: kb.low, close: kb.close });
+      candle.update(candleItem(keyed.length - 1));
       if (alt) alt.update(altPoint(kb));
-      if (vol) vol.update(volPoint(kb));
+      if (vol) vol.update(volPoint(kb, keyed.length - 1));
       legend(null);
     }
     function getDataList() {
@@ -953,7 +999,24 @@
       },
       setVolume: function (on) { volOn = !!on; syncVolume(); },
       /* What the settings resolve to, in the terms the settings use. */
-      getStyles: function () { return { candle: { type: SERIES_TYPE[type] }, yAxis: { type: scale } }; },
+      getStyles: function () {
+        var look = candleLook();
+        return { candle: { type: SERIES_TYPE[type], style: JSON.parse(JSON.stringify(candles)),
+          bar: { upColor: look.upColor, downColor: look.downColor, borderVisible: look.borderVisible, borderUpColor: look.borderUpColor,
+            borderDownColor: look.borderDownColor, wickVisible: look.wickVisible, wickUpColor: look.wickUpColor, wickDownColor: look.wickDownColor } },
+          yAxis: { type: scale } };
+      },
+      /* Body, borders and wick: each on or off with a rising and a falling colour, and whether
+         rising is measured against the previous close. Malformed fields fall back to the default. */
+      setCandleStyle: function (style) {
+        candles = cleanCandles(style);
+        candle.applyOptions(candleLook());
+        candle.setData(keyed.map(function (b, i) { return candleItem(i); }));
+        if (alt && type === "bars") alt.applyOptions(altColors());
+        if (vol) vol.setData(keyed.map(volPoint));
+      },
+      /* The colours bar `i` of the charted series is drawn with (null fields: the series' own). */
+      barLook: function (i) { var it = keyed[i] ? candleItem(i) : null; return it ? { color: it.color || null, borderColor: it.borderColor || null, wickColor: it.wickColor || null } : null; },
       getIndicatorByPaneId: function (pane, name) { return pane === "vol" && name === "VOL" && vol ? { name: "VOL" } : null; },
       setComputed: setComputed,
       computedCount: function () { return computed.length; },
@@ -1014,7 +1077,7 @@
   }
 
   var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
-    mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras,
+    mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras, cleanCandles: cleanCandles, rising: rising, CANDLES: CANDLES,
     layoutComputed: layoutComputed };
   if (node) module.exports = api;
   else root.ReplayChart = api;

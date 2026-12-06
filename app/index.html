@@ -48,6 +48,7 @@
       <button id="undoBtn" title="Undo the last drawing change (⌘Z)" aria-label="Undo">↶</button>
       <button id="redoBtn" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
       <button id="snap" title="Download a PNG of the chart" aria-label="Download a PNG of the chart">⤓</button>
+      <button id="styleBtn" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog">⚙</button>
       <button id="themeBtn" aria-pressed="false" title="Light theme">☼</button>
       <button id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
     </header>
@@ -246,6 +247,32 @@
     </p>
   </aside>
 </main>
+
+<dialog id="styleDlg" class="keys styledlg" aria-labelledby="styleTitle">
+  <h2 id="styleTitle">Chart settings</h2>
+  <h3>Candles</h3>
+  <div class="srow" role="group" aria-label="Body">
+    <label class="chk"><input type="checkbox" id="csBodyOn" /> Body</label>
+    <input type="color" id="csBodyUp" aria-label="Body colour of a rising candle" title="Rising" />
+    <input type="color" id="csBodyDown" aria-label="Body colour of a falling candle" title="Falling" />
+  </div>
+  <div class="srow" role="group" aria-label="Borders">
+    <label class="chk"><input type="checkbox" id="csBorderOn" /> Borders</label>
+    <input type="color" id="csBorderUp" aria-label="Border colour of a rising candle" title="Rising" />
+    <input type="color" id="csBorderDown" aria-label="Border colour of a falling candle" title="Falling" />
+  </div>
+  <div class="srow" role="group" aria-label="Wick">
+    <label class="chk"><input type="checkbox" id="csWickOn" /> Wick</label>
+    <input type="color" id="csWickUp" aria-label="Wick colour of a rising candle" title="Rising" />
+    <input type="color" id="csWickDown" aria-label="Wick colour of a falling candle" title="Falling" />
+  </div>
+  <label class="chk"><input type="checkbox" id="csPrevClose" /> Colour bars by the previous close</label>
+  <p class="hint">Applies to candles, hollow candles, bars and Heikin Ashi, on every chart and in every session in this browser. The first colour of a pair is for rising candles, the second for falling ones.</p>
+  <div class="actions">
+    <button id="styleReset" class="btn-ghost">Reset to defaults</button>
+    <form method="dialog"><button id="styleClose" class="btn-amber">Close</button></form>
+  </div>
+</dialog>
 
 <dialog id="keysDlg" class="keys" aria-label="Keyboard shortcuts">
   <h2>Keyboard shortcuts</h2>
