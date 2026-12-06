@@ -207,7 +207,7 @@
   }
   var LEVEL_TONE = { "Asia H": "asia", "Asia L": "asia", PDH: "pdhl", PDL: "pdhl", "00:00": "midnight" };
   /* The specs of ReplayIndicators.run (real UTC seconds) as what the chart draws, in keys:
-     rects (boxes and gaps), segments (levels and breaks), labels (swings, above a high and
+     rects (boxes and gaps), segments (levels, breaks and SMT levels), labels (swings, above a high and
      below a low) and lines (EMA, VWAP). `toKey` is the chart's key mapping and `times` the
      keys of the charted candles; every time is drawn at the candle that contains it. */
   function layoutComputed(specs, toKey, times) {
@@ -223,6 +223,10 @@
         out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
           tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : LEVEL_TONE[s.text] || "midnight",
           place: s.k === "break" && s.dir === "bear" ? "below" : "above", mid: s.k === "break" });
+      } else if (s.k === "smt") {
+        // The swept (or held) level, labelled above for a bearish divergence and below for a bullish one.
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
+          tone: s.dir === "bull" ? "up" : "down", place: s.dir === "bull" ? "below" : "above", mid: true });
       } else if (s.k === "swing") {
         out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below" });
       } else if (s.k === "line") {
@@ -249,6 +253,8 @@
     var raw = [], keyed = [];                     // the charted bars: as given, and keyed for the chart
     var type = "candles", scale = "normal", palette = null, precision = { price: 5, volume: 0 };
     var alt = null, vol = null, volOn = false;
+    // The reference series (the dollar index) in its own pane: as given, and keyed for the chart.
+    var ref = null, refOn = false, refRaw = [], refKeyed = [], refOpts = { title: "", digits: 3 };
     var marks = [], zones = [], lastZone = null, lines = {}, lineSeq = 0, drag = null;
     var handlers = {}, muted = 0, pending = null, gesture = {}, justAdded = null;
     var interactive = true;                       // off: drawings and order lines take no input
@@ -330,16 +336,103 @@
       alt.setSeriesOrder(0);   // under the candle series, whose drawings must stay on top
       alt.setData(keyed.map(altPoint));
     }
-    function syncVolume() {
+    /* The panes under the candles, in this order: volume, then the reference series. A pane
+       is made by adding a series one index past the last, so when volume comes or goes while
+       the reference is charted, the reference is taken out and added again below it. */
+    function syncSubPanes() {
+      var hadRef = !!ref, madeVol = false;
+      if (ref && (!refOn || volOn !== !!vol)) {
+        ref.detachPrimitive(refPrimitive);
+        chart.removeSeries(ref);
+        ref = null;
+      }
       if (volOn && !vol) {
         vol = chart.addSeries(L.HistogramSeries, { priceLineVisible: false, lastValueVisible: false, priceFormat: priceFormat(precision.volume) }, 1);
         vol.setData(keyed.map(volPoint));
-        var panes = chart.panes();
-        if (panes[1]) panes[1].setHeight(90);
+        madeVol = true;
       } else if (!volOn && vol) {
         chart.removeSeries(vol);
         vol = null;
       }
+      if (refOn && !ref) {
+        var opts = refLook();
+        opts.priceFormat = priceFormat(refOpts.digits);
+        ref = chart.addSeries(L.CandlestickSeries, opts, vol ? 2 : 1);
+        ref.attachPrimitive(refPrimitive);
+        ref.setData(refKeyed);
+      }
+      // Volume alone keeps its 90 px. With the reference (or just after it left) the panes are
+      // given shares instead: a height set in pixels is worked out from the other panes'
+      // current heights, which are not settled while panes are being added and removed.
+      if (!ref && !hadRef) {
+        if (madeVol && vol.getPane()) vol.getPane().setHeight(90);
+        return;
+      }
+      var room = Math.max(240, el.clientHeight - chart.timeScale().height());
+      var volShare = vol ? 90 / room : 0, refShare = ref ? 0.3 : 0;
+      candle.getPane().setStretchFactor(1 - volShare - refShare);
+      if (vol) vol.getPane().setStretchFactor(volShare);
+      if (ref) ref.getPane().setStretchFactor(refShare);
+    }
+
+    /* --- the reference series ---------------------------------------------------------
+       Candles of another market (the dollar index) on the chart's own time axis. They are
+       keyed like the chart's candles, and one whose key the chart does not have is left
+       out: the charted symbol defines the axis, so the hours the reference is shut stay
+       empty and it never adds a time of its own. */
+    function refLook() {
+      return {
+        upColor: candles.body.on ? candles.body.up : CLEAR, downColor: candles.body.on ? candles.body.down : CLEAR,
+        borderVisible: candles.border.on, borderUpColor: candles.border.up, borderDownColor: candles.border.down,
+        wickVisible: candles.wick.on, wickUpColor: candles.wick.up, wickDownColor: candles.wick.down,
+        priceLineVisible: false, lastValueVisible: true,
+      };
+    }
+    function keyRefBar(b) { return { time: k.toKey(b.time), open: b.open, high: b.high, low: b.low, close: b.close }; }
+    function keyRef() {
+      refKeyed = [];
+      for (var i = 0; i < refRaw.length; i++) {
+        var kb = keyRefBar(refRaw[i]), last = refKeyed[refKeyed.length - 1];
+        if (hasKey(kb.time) && (!last || kb.time > last.time)) refKeyed.push(kb);
+      }
+    }
+    /* Chart `list` (bars at the chart's own unit, real times) in the reference pane; null
+       takes the pane away. `opts`: { title, digits }. */
+    function setReference(list, opts) {
+      refOn = !!list;
+      refRaw = list ? list.slice() : [];
+      if (opts) refOpts = { title: opts.title || "", digits: opts.digits == null ? 3 : opts.digits };
+      keyRef();
+      var had = !!ref;
+      syncSubPanes();
+      if (ref && had) {
+        ref.applyOptions({ priceFormat: priceFormat(refOpts.digits) });
+        ref.setData(refKeyed);
+      }
+      layoutRef();
+    }
+    /* The newest reference bar: the one still forming, or the next one. */
+    function updateReference(bar) {
+      if (!refOn) return;
+      var last = refRaw[refRaw.length - 1];
+      if (last && last.time === bar.time) refRaw[refRaw.length - 1] = bar;
+      else if (!last || bar.time > last.time) refRaw.push(bar);
+      else return;
+      var kb = keyRefBar(bar), lk = refKeyed[refKeyed.length - 1];
+      if (!hasKey(kb.time)) return;
+      if (lk && lk.time === kb.time) refKeyed[refKeyed.length - 1] = kb;
+      else if (!lk || kb.time > lk.time) refKeyed.push(kb);
+      else return;
+      if (ref) ref.update(kb);
+    }
+    /* What the reference pane's legend says: its title and the candle under the crosshair, else the last. */
+    function refLegend() {
+      var b = null, i;
+      if (crossKey != null) for (i = refKeyed.length - 1; i >= 0 && refKeyed[i].time >= crossKey; i--) if (refKeyed[i].time === crossKey) { b = refKeyed[i]; break; }
+      if (!b) b = refKeyed[refKeyed.length - 1];
+      if (!b) return refOpts.title;
+      var f = function (v) { return Number(v).toFixed(refOpts.digits); };
+      return refOpts.title + "  O " + f(b.open) + "  H " + f(b.high) + "  L " + f(b.low) + "  C " + f(b.close);
     }
 
     /* --- data ------------------------------------------------------------------- */
@@ -361,8 +454,10 @@
       candle.setData(keyed.map(function (b, i) { return candleItem(i); }));
       if (alt) alt.setData(keyed.map(altPoint));
       if (vol) vol.setData(keyed.map(volPoint));
+      if (refOn) { keyRef(); if (ref) ref.setData(refKeyed); }
       syncMarks();
       layoutComp();   // the indicators are keyed by the same unit and zone as the bars
+      layoutRef();
       legend(null);
       if (wanted) applyCrosshair();   // a mirror asked for before these bars stays on them
     }
@@ -410,6 +505,7 @@
     chart.subscribeCrosshairMove(function (p) {
       crossKey = p && p.time !== undefined && p.point ? p.time : null;
       legend(p && p.time !== undefined ? p.time : null);
+      if (ref && requestRef) requestRef();
       if (echo) return;
       wanted = null;   // the pointer is over this chart now
       if (!crossFn) return;
@@ -526,6 +622,63 @@
       };
       return T2[name] || T2.midnight;
     }
+    /* Paint laid-out overlays (layoutComputed's rects, segments and labels) on the price scale of `series`. */
+    function paintComp(target, geo, series) {
+      target.useMediaCoordinateSpace(function (scope) {
+        var ts = chart.timeScale(), half = ts.options().barSpacing / 2, ctx = scope.context, light = lightBg();
+        var y = function (p) { return series.priceToCoordinate(p); };
+        ctx.save();
+        ctx.font = "10px 'IBM Plex Mono', ui-monospace, Menlo, monospace";
+        ctx.textBaseline = "alphabetic";
+        // Text is written last, by rank (session levels, then swings, then breaks); a label
+        // that would overlap one already written is left out rather than printed over it.
+        var texts = [];
+        function text(rank, str, x, ty, align, color) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color }); }
+        geo.rects.forEach(function (r) {
+          var x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y0 = y(r.top), y1 = y(r.bottom);
+          if (x0 == null || x1 == null || y0 == null || y1 == null) return;
+          var c = tone(r.tone, light), left = x0 - half, w = Math.max(x1 - x0 + 2 * half, 1), h = Math.max(y1 - y0, 1);
+          ctx.globalAlpha = r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
+          ctx.fillStyle = c[1] || "rgba(0,0,0,0)";
+          ctx.fillRect(left, y0, w, h);
+          if (r.tone === "asia") { ctx.strokeStyle = c[0]; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, y0 + 0.5, w - 1, h - 1); }
+          ctx.globalAlpha = 1;
+          if (r.text) text(0, r.text, left + 3, y0 - 3, "left", c[2]);
+        });
+        geo.segments.forEach(function (s) {
+          var x0 = ts.timeToCoordinate(s.from), x1 = ts.timeToCoordinate(s.to), py = y(s.price);
+          if (x0 == null || x1 == null || py == null) return;
+          var c = tone(s.tone, light), left = x0 - (s.mid ? 0 : half), right = x1 + (s.mid ? 0 : half);
+          py = Math.round(py) + 0.5;
+          ctx.strokeStyle = c[0];
+          ctx.lineWidth = 1;
+          ctx.setLineDash(s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
+          ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(Math.max(right, left + 1), py); ctx.stroke();
+          ctx.setLineDash([]);
+          if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2]);
+        });
+        var labelInk = light ? "#4b5361" : "#a6adb9";
+        geo.labels.forEach(function (l) {
+          var x = ts.timeToCoordinate(l.time), py = y(l.price);
+          if (x == null || py == null) return;
+          var above = l.place === "above";
+          ctx.fillStyle = labelInk;
+          ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, 1.5, 0, 2 * Math.PI); ctx.fill();
+          if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", labelInk);
+        });
+        var taken = [];
+        texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {
+          var w = ctx.measureText(t.str).width, x0 = t.align === "left" ? t.x : t.align === "right" ? t.x - w : t.x - w / 2;
+          var box = { l: x0 - 1, r: x0 + w + 1, t: t.y - 9, b: t.y + 2 };
+          if (taken.some(function (o) { return box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t; })) return;
+          taken.push(box);
+          ctx.fillStyle = t.color;
+          ctx.textAlign = t.align;
+          ctx.fillText(t.str, t.x, t.y);
+        });
+        ctx.restore();
+      });
+    }
     var compPrimitive = {
       attached: function (p) { requestComp = p.requestUpdate; },
       detached: function () { requestComp = null; },
@@ -533,60 +686,31 @@
         return [{
           zOrder: function () { return "bottom"; },
           renderer: function () {
+            return { draw: function (target) { if (computed.length) paintComp(target, comp, candle); } };
+          },
+        }];
+      },
+    };
+    /* The reference pane's overlays (the levels SMT marks there) and its legend, over its candles. */
+    var refComputed = [], refComp = layoutComputed([], null, []), requestRef = null;
+    var refPrimitive = {
+      attached: function (p) { requestRef = p.requestUpdate; },
+      detached: function () { requestRef = null; },
+      paneViews: function () {
+        return [{
+          zOrder: function () { return "top"; },
+          renderer: function () {
             return { draw: function (target) {
-              if (!computed.length) return;
+              if (!ref) return;
+              if (refComputed.length) paintComp(target, refComp, ref);
               target.useMediaCoordinateSpace(function (scope) {
-                var ts = chart.timeScale(), half = ts.options().barSpacing / 2, ctx = scope.context, light = lightBg();
-                var y = function (p) { return candle.priceToCoordinate(p); };
+                var ctx = scope.context;
                 ctx.save();
-                ctx.font = "10px 'IBM Plex Mono', ui-monospace, Menlo, monospace";
+                ctx.font = "11px 'IBM Plex Mono', ui-monospace, Menlo, monospace";
                 ctx.textBaseline = "alphabetic";
-                // Text is written last, by rank (session levels, then swings, then breaks); a label
-                // that would overlap one already written is left out rather than printed over it.
-                var texts = [];
-                function text(rank, str, x, ty, align, color) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color }); }
-                comp.rects.forEach(function (r) {
-                  var x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y0 = y(r.top), y1 = y(r.bottom);
-                  if (x0 == null || x1 == null || y0 == null || y1 == null) return;
-                  var c = tone(r.tone, light), left = x0 - half, w = Math.max(x1 - x0 + 2 * half, 1), h = Math.max(y1 - y0, 1);
-                  ctx.globalAlpha = r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
-                  ctx.fillStyle = c[1] || "rgba(0,0,0,0)";
-                  ctx.fillRect(left, y0, w, h);
-                  if (r.tone === "asia") { ctx.strokeStyle = c[0]; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, y0 + 0.5, w - 1, h - 1); }
-                  ctx.globalAlpha = 1;
-                  if (r.text) text(0, r.text, left + 3, y0 - 3, "left", c[2]);
-                });
-                comp.segments.forEach(function (s) {
-                  var x0 = ts.timeToCoordinate(s.from), x1 = ts.timeToCoordinate(s.to), py = y(s.price);
-                  if (x0 == null || x1 == null || py == null) return;
-                  var c = tone(s.tone, light), left = x0 - (s.mid ? 0 : half), right = x1 + (s.mid ? 0 : half);
-                  py = Math.round(py) + 0.5;
-                  ctx.strokeStyle = c[0];
-                  ctx.lineWidth = 1;
-                  ctx.setLineDash(s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
-                  ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(Math.max(right, left + 1), py); ctx.stroke();
-                  ctx.setLineDash([]);
-                  if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2]);
-                });
-                var labelInk = light ? "#4b5361" : "#a6adb9";
-                comp.labels.forEach(function (l) {
-                  var x = ts.timeToCoordinate(l.time), py = y(l.price);
-                  if (x == null || py == null) return;
-                  var above = l.place === "above";
-                  ctx.fillStyle = labelInk;
-                  ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, 1.5, 0, 2 * Math.PI); ctx.fill();
-                  if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", labelInk);
-                });
-                var taken = [];
-                texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {
-                  var w = ctx.measureText(t.str).width, x0 = t.align === "left" ? t.x : t.align === "right" ? t.x - w : t.x - w / 2;
-                  var box = { l: x0 - 1, r: x0 + w + 1, t: t.y - 9, b: t.y + 2 };
-                  if (taken.some(function (o) { return box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t; })) return;
-                  taken.push(box);
-                  ctx.fillStyle = t.color;
-                  ctx.textAlign = t.align;
-                  ctx.fillText(t.str, t.x, t.y);
-                });
+                ctx.textAlign = "left";
+                ctx.fillStyle = palette ? palette.text : "#98a0ad";
+                ctx.fillText(refLegend(), 8, 15);
                 ctx.restore();
               });
             } };
@@ -594,6 +718,16 @@
         }];
       },
     };
+    function layoutRef() {
+      refComp = refOn && refComputed.length ? layoutComputed(refComputed, k.toKey, keyed.map(function (b) { return b.time; }))
+        : layoutComputed([], null, []);
+      if (requestRef) requestRef();
+    }
+    /* Draw `specs` (ReplayIndicators.smtSpecs(...).ref) on the reference pane in place of what was there. */
+    function setReferenceOverlays(specs) {
+      refComputed = (specs || []).slice();
+      layoutRef();
+    }
     candle.attachPrimitive(compPrimitive);
     /* Lay the held specs out against the charted candles, and bring the line series in line. */
     function layoutComp() {
@@ -996,8 +1130,14 @@
         });
         candle.applyOptions(candleLook());
         if (requestComp) requestComp();   // the indicator labels take the theme's ink
+        if (requestRef) requestRef();
       },
-      setVolume: function (on) { volOn = !!on; syncVolume(); },
+      setVolume: function (on) { volOn = !!on; syncSubPanes(); },
+      setReference: setReference, updateReference: updateReference, setReferenceOverlays: setReferenceOverlays,
+      /* The reference candles charted (0 without the pane), the overlays on them, and the pane's legend text. */
+      referenceCount: function () { return ref ? refKeyed.length : 0; },
+      referenceOverlayCount: function () { return ref ? refComp.segments.length : 0; },
+      referenceLegend: function () { return ref ? refLegend() : ""; },
       /* What the settings resolve to, in the terms the settings use. */
       getStyles: function () {
         var look = candleLook();
@@ -1014,6 +1154,7 @@
         candle.setData(keyed.map(function (b, i) { return candleItem(i); }));
         if (alt && type === "bars") alt.applyOptions(altColors());
         if (vol) vol.setData(keyed.map(volPoint));
+        if (ref) ref.applyOptions(refLook());
       },
       /* The colours bar `i` of the charted series is drawn with (null fields: the series' own). */
       barLook: function (i) { var it = keyed[i] ? candleItem(i) : null; return it ? { color: it.color || null, borderColor: it.borderColor || null, wickColor: it.wickColor || null } : null; },
@@ -1042,11 +1183,11 @@
       /* The crosshair text of the candle at a real time (ms). */
       labelOf: function (tsMs) { return keyLabel(k.toKey(tsMs / 1000), unit); },
       picture: function () { return chart.takeScreenshot().toDataURL("image/png"); },
-      /* Top and height of a part of the chart inside its element: "candle_pane", "vol" or "x_axis_pane". */
+      /* Top and height of a part of the chart inside its element: "candle_pane", "vol", "ref" or "x_axis_pane". */
       getSize: function (part) {
         var box = el.getBoundingClientRect(), axis = chart.timeScale().height();
         if (part === "x_axis_pane") return { top: box.height - axis, height: axis };
-        var pane = part === "vol" ? (vol ? vol.getPane() : null) : candle.getPane();
+        var pane = part === "vol" ? (vol ? vol.getPane() : null) : part === "ref" ? (ref ? ref.getPane() : null) : candle.getPane();
         var paneEl = pane ? pane.getHTMLElement() : null;
         if (!paneEl) return null;
         var r = paneEl.getBoundingClientRect();
