@@ -605,7 +605,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .styledlg::backdrop { background: transparent; }
 @media (max-width: 900px) { .styledlg { margin: auto; } }
 .styledlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.styledlg .srow { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 8px; margin: 6px 0; }
+.styledlg .srow { display: grid; grid-template-columns: 1fr 34px 34px; align-items: center; gap: 8px; margin: 6px 0; }
 .styledlg .srow .chk { margin: 0; font-size: .82rem; color: var(--text); }
 .styledlg > .chk { font-size: .82rem; color: var(--text); margin-top: 12px; }
 .styledlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }

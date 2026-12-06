@@ -108,6 +108,21 @@
         set: function (v) { desc.set.call(node, v); after(); } });
     }
 
+    /* What every kit button shares: the native control leaves the accessibility tree and its labels
+       point at the button; Space and Enter belong to the button, the page's own shortcuts stay out. */
+    function claim(native, btn) {
+      native.setAttribute("aria-hidden", "true");
+      if (native.labels) Array.prototype.forEach.call(native.labels, function (l) {
+        l.addEventListener("click", function (e) { e.preventDefault(); btn.focus(); });
+      });
+      btn.addEventListener("keydown", function (e) {
+        if (e.key === " " || e.key === "Enter") e.stopPropagation();
+      });
+    }
+    function nameOf(native) {
+      return native.getAttribute("aria-label") || (native.labels && native.labels[0] ? native.labels[0].textContent.trim() : "");
+    }
+
     /* ---- popover ---------------------------------------------------------- */
     function closePopover(refocus) {
       var p = open;
@@ -218,12 +233,9 @@
       sel.parentNode.insertBefore(btn, sel.nextSibling);
       sel.classList.add("ui-native");
       sel.tabIndex = -1;
-      sel.setAttribute("aria-hidden", "true");
-      if (sel.labels) Array.prototype.forEach.call(sel.labels, function (l) {
-        l.addEventListener("click", function (e) { e.preventDefault(); btn.focus(); });
-      });
+      claim(sel, btn);
       function paint() {
-        var o = sel.options[INDEX.get.call(sel)], name = sel.getAttribute("aria-label") || (sel.labels && sel.labels[0] ? sel.labels[0].textContent.trim() : "");
+        var o = sel.options[INDEX.get.call(sel)], name = nameOf(sel);
         lab.textContent = o ? o.textContent : "";
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
@@ -256,8 +268,6 @@
         attributeFilter: ["disabled", "hidden", "selected", "label", "title", "aria-label"] });
       btn.addEventListener("click", show);
       btn.addEventListener("keydown", function (e) {
-        // Space and Enter belong to the button (they open the list): the page's own Space shortcut stays out of it.
-        if (e.key === " " || e.key === "Enter") e.stopPropagation();
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !(open && open.anchor === btn)) { e.preventDefault(); e.stopPropagation(); show(); }
       });
       sel._ui = { button: btn, paint: paint };
@@ -265,7 +275,7 @@
     }
 
     /* ---- enhance what is there, and what arrives ---------------------------- */
-    var NATIVE = "select", upgrades = [];   // [selector, fn] for the other native controls (Task 5)
+    var NATIVE = "select", upgrades = [];   // [selector, fn] for the other native controls
     function upgrade(node) {
       var i;
       if (node.tagName === "SELECT") { select(node); return; }
@@ -288,6 +298,174 @@
       }).observe(doc.body, { childList: true, subtree: true });
     }
 
+    /* ---- date -------------------------------------------------------------- */
+    var IVALUE = Object.getOwnPropertyDescriptor(root.HTMLInputElement.prototype, "value");
+    function date(inp) {
+      var btn, lab;
+      if (inp._ui || inp.hasAttribute("data-ui-native")) return;
+      btn = el("button", "ui-date");
+      lab = el("span", "ui-label");
+      btn.type = "button";
+      btn.setAttribute("aria-haspopup", "dialog");
+      btn.setAttribute("aria-expanded", "false");
+      if (inp.id) btn.setAttribute("data-for", inp.id);
+      btn.appendChild(ic("cal"));
+      btn.appendChild(lab);
+      inp.parentNode.insertBefore(btn, inp.nextSibling);
+      inp.classList.add("ui-native");
+      inp.tabIndex = -1;
+      claim(inp, btn);
+      function paint() {
+        lab.textContent = api.dateLabel(IVALUE.get.call(inp)) || "Pick a date";
+        btn.disabled = inp.disabled;
+        btn.setAttribute("aria-label", (nameOf(inp) || "Date") + ": " + lab.textContent);
+      }
+      function show() {
+        var cur, y, m, box;
+        if (open && open.anchor === btn) { closePopover(true); return; }
+        cur = api.parseIso(inp.value) || api.parseIso(inp.max) || api.parseIso(new Date().toISOString().slice(0, 10));
+        y = cur.y; m = cur.m;
+        box = el("div", "ui-cal");
+        function draw(focusIso) {
+          var head = el("div", "ui-cal-head"), prev = el("button", "ui-nav"), next = el("button", "ui-nav"), grid = el("div", "ui-cal-grid"), f;
+          box.textContent = "";
+          prev.type = next.type = "button";
+          prev.setAttribute("aria-label", "Previous month");
+          next.setAttribute("aria-label", "Next month");
+          prev.appendChild(ic("left"));
+          next.appendChild(ic("right"));
+          prev.onclick = function () { step(-1); };
+          next.onclick = function () { step(1); };
+          head.appendChild(el("span", "ui-cal-title", api.MONTHS[m] + " " + y));
+          head.appendChild(prev);
+          head.appendChild(next);
+          api.DAYS.forEach(function (d) { grid.appendChild(el("span", "ui-dow", d.slice(0, 2))); });
+          api.monthGrid(y, m, inp.min, inp.max).forEach(function (c) {
+            var b = el("button", "ui-day" + (c.inMonth ? "" : " is-out") + (c.iso === inp.value ? " is-on" : ""), String(c.day));
+            b.type = "button";
+            b.tabIndex = -1;
+            b.disabled = c.disabled;
+            b.setAttribute("data-iso", c.iso);
+            grid.appendChild(b);
+          });
+          box.appendChild(head);
+          box.appendChild(grid);
+          f = grid.querySelector('.ui-day[data-iso="' + focusIso + '"]:not(:disabled)') || grid.querySelector(".ui-day:not(.is-out):not(:disabled)") || grid.querySelector(".ui-day:not(:disabled)");
+          if (f) f.focus();
+        }
+        function step(n) {
+          m += n;
+          if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+          draw(api.isoDate(y, m, 1));
+        }
+        box.addEventListener("click", function (e) {
+          var b = e.target.closest ? e.target.closest(".ui-day") : null;
+          if (!b || b.disabled) return;
+          closePopover(true);
+          inp.value = b.getAttribute("data-iso");
+          fire(inp);
+        });
+        box.addEventListener("keydown", function (e) {
+          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, p, t;
+          if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); step(e.key === "PageUp" ? -1 : 1); return; }
+          if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
+          if (!d || !b || !b.getAttribute("data-iso")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          p = api.parseIso(b.getAttribute("data-iso"));
+          t = new Date(Date.UTC(p.y, p.m, p.d + d));
+          y = t.getUTCFullYear(); m = t.getUTCMonth();
+          draw(api.isoDate(y, m, t.getUTCDate()));
+        });
+        draw(inp.value);                       // once for its size…
+        popover(btn, box, { cls: "ui-cal-pop" });
+        draw(inp.value);                       // …and once in the page, so the day takes focus
+      }
+      shadow(inp, "value", IVALUE, paint);
+      inp.addEventListener("input", paint);
+      inp.addEventListener("change", paint);
+      new MutationObserver(paint).observe(inp, { attributes: true, attributeFilter: ["disabled", "aria-label"] });
+      btn.addEventListener("click", show);
+      inp._ui = { button: btn, paint: paint };
+      paint();
+    }
+
+    /* ---- colour ------------------------------------------------------------ */
+    var SWATCHES = ["#3fc088", "#2fa7a0", "#74aceb", "#8f8cf0", "#c77fe0", "#e8697d", "#e98a4b", "#e2ab43",
+      "#1f8a5e", "#1c7772", "#3f78bd", "#5f5bd0", "#9a4fb8", "#c2384a", "#c2622a", "#b58424",
+      "#e7eaf0", "#a5adba", "#7f8898", "#5b6473", "#3b4350", "#242c39", "#161b24", "#090c11"];
+    function color(inp) {
+      var btn, sw;
+      if (inp._ui || inp.hasAttribute("data-ui-native")) return;
+      btn = el("button", "ui-color");
+      sw = el("i");
+      btn.type = "button";
+      btn.setAttribute("aria-haspopup", "dialog");
+      btn.setAttribute("aria-expanded", "false");
+      if (inp.id) btn.setAttribute("data-for", inp.id);
+      btn.appendChild(sw);
+      inp.parentNode.insertBefore(btn, inp.nextSibling);
+      inp.classList.add("ui-native");
+      inp.tabIndex = -1;
+      claim(inp, btn);
+      function paint() {
+        var v = IVALUE.get.call(inp);
+        sw.style.background = v;
+        btn.disabled = inp.disabled;
+        if (inp.title) btn.title = inp.title;
+        btn.setAttribute("aria-label", (nameOf(inp) || "Colour") + ": " + v);
+      }
+      function set(c) { inp.value = c; fire(inp); }
+      function show() {
+        var box, grid, field, now;
+        if (open && open.anchor === btn) { closePopover(true); return; }
+        box = el("div", "ui-pal");
+        grid = el("div", "ui-pal-grid");
+        field = el("input", "ui-hex");
+        now = api.hex(inp.value);
+        SWATCHES.forEach(function (c) {
+          var b = el("button", "ui-sw" + (c === now ? " is-on" : ""));
+          b.type = "button";
+          b.style.background = c;
+          b.setAttribute("aria-label", c);
+          b.setAttribute("data-c", c);
+          grid.appendChild(b);
+        });
+        field.value = inp.value;
+        field.maxLength = 7;
+        field.spellcheck = false;
+        field.setAttribute("aria-label", "Hex colour");
+        grid.addEventListener("click", function (e) {
+          var c = e.target.getAttribute ? e.target.getAttribute("data-c") : null;
+          if (c) { closePopover(true); set(c); }
+        });
+        field.addEventListener("keydown", function (e) {
+          var c;
+          if (e.key === "Escape") return;      // the kit's Escape handler closes the palette
+          e.stopPropagation();
+          if (e.key !== "Enter") return;
+          e.preventDefault();                  // Enter must not submit the dialog's form
+          c = api.hex(field.value);
+          if (c) { closePopover(true); set(c); }
+        });
+        box.appendChild(grid);
+        box.appendChild(field);
+        popover(btn, box, { cls: "ui-pal-pop" });
+        (grid.querySelector(".is-on") || grid.firstChild).focus();
+      }
+      shadow(inp, "value", IVALUE, paint);
+      inp.addEventListener("input", paint);
+      inp.addEventListener("change", paint);
+      new MutationObserver(paint).observe(inp, { attributes: true, attributeFilter: ["disabled", "title", "aria-label"] });
+      btn.addEventListener("click", show);
+      inp._ui = { button: btn, paint: paint };
+      paint();
+    }
+
+    extend("input[type=date]", date);
+    extend("input[type=color]", color);
+    api.date = date;
+    api.color = color;
     api.popover = popover;
     api.closePopover = closePopover;
     api.list = list;

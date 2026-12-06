@@ -45,7 +45,7 @@ test("toolbar actions are drawn icons, not glyphs", async ({ page }) => {
 
 const NATIVE = "select, input[type=date], input[type=color]";
 
-test.fixme("no browser dropdown, date field or colour well is on show, on any of the three pages", async ({ page }) => {   // date and colour: Task 5
+test("no browser dropdown, date field or colour well is on show, on any of the three pages", async ({ page }) => {
   for (const path of PAGES) {
     await open(page, path);
     const loose = await R(page, (sel) => [...document.querySelectorAll(sel)]
@@ -142,4 +142,91 @@ test("a dropdown keeps its label as its name; the native select is out of the ac
   await expect(page.locator('.ui-select[data-for="model"]')).toBeFocused();
   await open(page, "/app/analytics/");
   await expect(page.locator('.ui-select[data-for="fSide"]')).toHaveAttribute("aria-label", /^Side/);
+});
+
+test("the session date is a button and a month: days outside the data cannot be picked", async ({ page }) => {
+  await open(page);
+  const btn = page.locator('.ui-date[data-for="start"]');
+  await expect(btn).toHaveText("Mon 3 Mar 2025");
+  await btn.click();
+  const cal = page.locator(".ui-pop .ui-cal");
+  await expect(cal.locator(".ui-cal-title")).toHaveText("March 2025");
+  await expect(cal.locator(".ui-day.is-on")).toHaveText("3");
+  const range = await R(page, () => ({ min: document.getElementById("start").min, max: document.getElementById("start").max }));
+  expect(await cal.locator(".ui-day:not(:disabled)").evaluateAll((n, r) => n.every((b) => b.dataset.iso >= r.min && b.dataset.iso <= r.max), range)).toBe(true);
+  await cal.locator('.ui-day[data-iso="2025-03-11"]').click();
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#start")).toHaveValue("2025-03-11");
+  await expect(btn).toHaveText("Tue 11 Mar 2025");
+  await btn.click();
+  await page.locator('.ui-nav[aria-label="Previous month"]').click();
+  await expect(page.locator(".ui-cal-title")).toHaveText("February 2025");
+  await page.keyboard.press("Escape");
+  await page.fill("#start", "2025-04-07");               // the test API still drives the real field
+  await expect(btn).toHaveText("Mon 7 Apr 2025");
+});
+
+test("a colour is a swatch and a palette; the page hears the change", async ({ page }) => {
+  await open(page);
+  await page.click("#styleBtn");
+  const sw = page.locator('.ui-color[data-for="csBodyUp"]');
+  await sw.click();
+  const pal = page.locator("#styleDlg .ui-pop .ui-pal");
+  await expect(pal.locator(".ui-sw")).toHaveCount(24);
+  await pal.locator('.ui-sw[data-c="#74aceb"]').click();
+  await expect(page.locator("#csBodyUp")).toHaveValue("#74aceb");
+  expect(await R(page, () => JSON.parse(localStorage.getItem("smcreplay.candles")).body.up)).toBe("#74aceb");
+  await sw.click();
+  await page.fill("#styleDlg .ui-hex", "#ABC");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#csBodyUp")).toHaveValue("#aabbcc");
+  await expect(page.locator("#styleDlg")).toHaveAttribute("open", "");   // Enter in the palette does not close the dialog
+});
+
+test("Escape inside the palette closes the palette only; a second Escape closes chart settings", async ({ page }) => {
+  await open(page);
+  await page.click("#styleBtn");
+  await page.locator('.ui-color[data-for="csBodyUp"]').click();
+  await expect(page.locator("#styleDlg .ui-pal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#styleDlg")).toHaveAttribute("open", "");
+  await expect(page.locator('.ui-color[data-for="csBodyUp"]')).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#styleDlg")).not.toHaveAttribute("open", "");
+});
+
+test("Space and Enter on the date and colour buttons open them and leave the page's shortcuts alone", async ({ page }) => {
+  await open(page);
+  const snap = () => R(page, () => ({ sym: window.__replay.S.inst.symbol, cursor: window.__replay.S.cursor,
+    open: window.__replay.state().open.length, pending: window.__replay.state().pending.length }));
+  const before = await snap();
+  const btn = page.locator('.ui-date[data-for="start"]');
+  await btn.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".ui-pop .ui-cal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-pop .ui-cal")).toBeVisible();
+  expect(await snap()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await page.click("#styleBtn");
+  const sw = page.locator('.ui-color[data-for="csBodyUp"]');
+  await sw.focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".ui-pop .ui-pal")).toBeVisible();
+  expect(await snap()).toEqual(before);
+});
+
+test("a date and a colour keep their label as their name; the native inputs are out of the accessibility tree", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.ui-date[data-for="start"]')).toHaveAttribute("aria-label", /^Session start date: /);
+  await expect(page.locator("#start")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator("#csBodyUp")).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator('.ui-color[data-for="csBodyUp"]')).toHaveAttribute("aria-label", /^Body colour of a rising candle: #/);
+  await open(page, "/app/sessions/");
+  await expect(page.locator('.ui-date[data-for="newStart"]')).toHaveAttribute("aria-label", /^Start date: /);
+  await page.locator('label[for="newStart"]').click();
+  await expect(page.locator('.ui-date[data-for="newStart"]')).toBeFocused();
 });
