@@ -144,3 +144,44 @@ test("after a unit change the same specs are re-keyed to the candles of the new 
   assert.deepEqual([iso(d1.segments[0].from), iso(d1.segments[0].to)], ["2025-03-04T00:00", "2025-03-04T00:00"]);
   assert.equal(d1.lines[0].points.length, 1);
 });
+
+test("only the changeable look of a drawing is kept, and only well-formed values of it", () => {
+  assert.deepEqual(C.cleanStyles({ color: "#f23645", width: 3, lineStyle: "dashed", backgroundColor: "rgba(41, 98, 255, .2)", transparency: 80 }),
+    { color: "#f23645", width: 3, lineStyle: "dashed", backgroundColor: "rgba(41, 98, 255, .2)", transparency: 80 });
+  assert.equal(C.cleanStyles(null), null);
+  assert.equal(C.cleanStyles("red"), null);
+  assert.equal(C.cleanStyles({}), null);
+  // Wrong shapes and fields that are not the user's to set are dropped one by one.
+  assert.deepEqual(C.cleanStyles({ color: "javascript:alert(1)", width: 99, lineStyle: "<img src=x>", transparency: -1, textColor: "#fff",
+    stopLevel: 5, levels: [{ coeff: 1 }], fontFamily: "x" }), { textColor: "#fff" });
+  assert.equal(C.cleanStyles({ color: "url(https://example.com/x.png)" }), null);
+  assert.equal(C.cleanStyles(Object.create({ color: "#fff" })), null);   // inherited, not stored
+});
+
+test("placement data: the point-model version, a closed polyline, a bars pattern, a ghost feed", () => {
+  assert.deepEqual(C.cleanExtras({ fmt: 2 }), { fmt: 2 });
+  assert.deepEqual(C.cleanExtras({ closed: true, junk: "x", text: "<b>" }), { closed: true });
+  assert.deepEqual(C.cleanExtras({ ghost: { seed: 7, amplitude: 0.4, more: 1 } }), { ghost: { seed: 7, amplitude: 0.4 } });
+  assert.deepEqual(C.cleanExtras({ pattern: { base: 1.05, bars: [[1, 2, 0.5, 1.5], [1.5, 2, 1, 1.2]] } }),
+    { pattern: { base: 1.05, bars: [[1, 2, 0.5, 1.5], [1.5, 2, 1, 1.2]] } });
+  assert.equal(C.cleanExtras({ pattern: { base: 1.05, bars: [[1, 2, "x", 1.5]] } }), null);
+  assert.equal(C.cleanExtras({ pattern: { base: "1", bars: [] } }), null);
+  assert.equal(C.cleanExtras({ ghost: { seed: 7 } }), null);
+  assert.equal(C.cleanExtras("Entry idea"), null);
+  assert.equal(C.cleanExtras(null), null);
+});
+
+test("a stored drawing is mountable only with enough finite points for a known tool", () => {
+  const p = (t, v) => ({ timestamp: t, value: v });
+  assert.equal(C.mountable("segment", [p(1, 1), p(2, 2)]), true);
+  assert.equal(C.mountable("segment", [p(1, 1)]), false);
+  assert.equal(C.mountable("head-and-shoulders", Array.from({ length: 7 }, (_, i) => p(i, i))), true);
+  assert.equal(C.mountable("head-and-shoulders", Array.from({ length: 6 }, (_, i) => p(i, i))), false);
+  assert.equal(C.mountable("brush", Array.from({ length: 300 }, (_, i) => p(i, i))), true);
+  assert.equal(C.mountable("segment", [p(1, 1), p("2", 2)]), false);
+  assert.equal(C.mountable("segment", [p(1, 1), p(2, NaN)]), false);
+  assert.equal(C.mountable("segment", [p(1, 1), null]), false);
+  assert.equal(C.mountable("<img src=x>", [p(1, 1), p(2, 2)]), false);
+  assert.equal(C.mountable("segment", "not an array"), false);
+  assert.equal(C.mountable("brush", Array.from({ length: 20001 }, (_, i) => p(i, i))), false);
+});

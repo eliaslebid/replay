@@ -1,0 +1,123 @@
+/* ==========================================================================
+   SMC Replay — the toolbar of the selected drawing: line colour, fill colour,
+   width, line style, lock, remove. It only reports what was asked; app.js
+   turns each change into an undoable command.
+   ========================================================================== */
+(function (root) {
+  "use strict";
+  var PALETTE = ["#e8eaef", "#98a0ad", "#6b7483", "#14171c", "#e0687a", "#f23645", "#ff9800", "#d9a441",
+    "#f2c46b", "#4cc286", "#089981", "#00bcd4", "#508cdc", "#2962ff", "#673ab7", "#e91e63"];
+  var WIDTHS = [1, 2, 3, 4], LINES = ["solid", "dashed", "dotted"];
+
+  /* opts: { onStyle(patch), onLock(), onRemove() } */
+  function mount(opts) {
+    var el = document.createElement("div"), shown = null, pal = null;
+    el.className = "drawbar";
+    el.setAttribute("role", "toolbar");
+    el.setAttribute("aria-label", "Selected drawing");
+    el.hidden = true;
+
+    function closePalette() { if (pal) { pal.remove(); pal = null; } }
+    function openPalette(btn) {
+      var field = btn.dataset.pal;
+      closePalette();
+      pal = document.createElement("div");
+      pal.className = "dpal";
+      pal.setAttribute("role", "menu");
+      pal.style.left = btn.offsetLeft + "px";
+      PALETTE.forEach(function (c) {
+        var b = document.createElement("button");
+        b.setAttribute("role", "menuitem");
+        b.setAttribute("aria-label", c);
+        b.dataset.c = c;
+        b.style.background = c;
+        pal.appendChild(b);
+      });
+      pal.onclick = function (e) {
+        var c = e.target.dataset && e.target.dataset.c, patch = {};
+        if (!c) return;
+        patch[field] = c;
+        closePalette();
+        opts.onStyle(patch);
+      };
+      el.appendChild(pal);
+    }
+    function swatch(field, title, color) {
+      var b = document.createElement("button"), sw = document.createElement("span");
+      b.dataset.pal = field;
+      b.title = title;
+      b.setAttribute("aria-label", title);
+      b.setAttribute("aria-haspopup", "menu");
+      sw.className = "sw" + (field === "backgroundColor" ? " fill" : "");
+      sw.style.background = color;
+      b.appendChild(sw);
+      return b;
+    }
+    function select(field, title, values, value, text) {
+      var s = document.createElement("select");
+      s.dataset.set = field;
+      s.title = title;
+      s.setAttribute("aria-label", title);
+      values.forEach(function (v) {
+        var o = document.createElement("option");
+        o.value = String(v);
+        o.textContent = text(v);
+        if (v === value) o.selected = true;
+        s.appendChild(o);
+      });
+      return s;
+    }
+    function button(act, title, text, pressed) {
+      var b = document.createElement("button");
+      b.dataset.act = act;
+      b.title = title;
+      b.setAttribute("aria-label", title);
+      if (pressed != null) b.setAttribute("aria-pressed", String(pressed));
+      b.textContent = text;
+      return b;
+    }
+
+    el.addEventListener("click", function (e) {
+      var p = e.target.closest("button[data-pal]"), a = e.target.closest("button[data-act]");
+      if (p) { if (pal && pal.dataset.field === p.dataset.pal) closePalette(); else { openPalette(p); pal.dataset.field = p.dataset.pal; } }
+      else if (a && a.dataset.act === "lock") opts.onLock();
+      else if (a && a.dataset.act === "remove") opts.onRemove();
+    });
+    el.addEventListener("change", function (e) {
+      var f = e.target.dataset && e.target.dataset.set, patch = {};
+      if (!f) return;
+      patch[f] = f === "width" ? +e.target.value : e.target.value;
+      opts.onStyle(patch);
+    });
+    document.addEventListener("pointerdown", function (e) { if (pal && !el.contains(e.target)) closePalette(); });
+
+    return {
+      el: el,
+      /* info: { id, label, color, width, lineStyle, fill (null: the tool has none), lock }; host: the chart element it sits on. */
+      show: function (host, info) {
+        var key = JSON.stringify(info);
+        if (el.parentNode !== host) host.appendChild(el);
+        el.hidden = false;
+        if (key === shown) return;
+        shown = key;
+        closePalette();
+        el.textContent = "";
+        var name = document.createElement("span");
+        name.className = "dname";
+        name.textContent = info.label;
+        el.appendChild(name);
+        var parts = [swatch("color", "Line colour", info.color)];
+        if (info.fill != null) parts.push(swatch("backgroundColor", "Fill colour", info.fill));
+        parts.push(select("width", "Line width", WIDTHS, info.width, function (v) { return v + " px"; }));
+        parts.push(select("lineStyle", "Line style", LINES, info.lineStyle, function (v) { return v; }));
+        parts.forEach(function (c) { c.disabled = !!info.lock; el.appendChild(c); });
+        el.appendChild(button("lock", info.lock ? "Unlock" : "Lock", info.lock ? "🔒" : "🔓", !!info.lock));
+        el.appendChild(button("remove", "Remove", "×", null)).disabled = !!info.lock;
+      },
+      hide: function () { closePalette(); el.hidden = true; shown = null; },
+      visible: function () { return !el.hidden; },
+    };
+  }
+
+  root.ReplayStyleBar = { mount: mount };
+})(this);

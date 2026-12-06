@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { arm } = require("./arm");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 let errors;
 test.beforeEach(({ page }) => {
@@ -53,7 +54,7 @@ test("a drawing shows on the other pane only while drawing sync is on", async ({
   await page.selectOption("#layoutSel", "2");
   // A horizontal line on pane 0, placed the way e2e/drawings.spec.js places one: the
   // drawing is recorded a tick after its click.
-  await page.click('.rail button[data-tool="horizontalStraightLine"]');
+  await arm(page, "horizontalStraightLine");
   const box = await page.locator("#chart").boundingBox();
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
   await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);

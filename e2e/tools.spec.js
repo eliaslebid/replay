@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { arm } = require("./arm");
 
 function watchErrors(page) {
   const errors = [];
@@ -20,7 +21,7 @@ async function open(page, sym) {
 }
 // Space the clicks the way a person would; a finished drawing is recorded a tick after its last click.
 async function draw(page, tool, pts) {
-  await page.click('.rail button[data-tool="' + tool + '"]');
+  await arm(page, tool);
   const box = await page.locator("#chart").boundingBox();
   for (const [fx, fy] of pts) {
     await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);

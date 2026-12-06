@@ -2,6 +2,7 @@
 // from the bar they were made on (R1), layout (I2, M1), fold-unit stepping (I3),
 // symbol switch (I5) and fold-unit date labels (I6).
 const { test, expect } = require("@playwright/test");
+const { arm } = require("./arm");
 
 function watchErrors(page) {
   const errors = [];
@@ -21,7 +22,7 @@ async function open(page, q) {
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
 }
 async function draw(page, tool, pts) {
-  await page.click('.rail button[data-tool="' + tool + '"]');
+  await arm(page, tool);
   const box = await page.locator("#chart").boundingBox();
   for (const [fx, fy] of pts) {
     await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);

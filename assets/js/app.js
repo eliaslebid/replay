@@ -38,10 +38,7 @@
   var Dr = window.ReplayDrawings;
   var stack = Dr.createStack(200);
   var moving = {};          // overlay id -> drawing as it was when a drag started
-  var DRAW_LABELS = { segment: "Trend line", rayLine: "Ray", horizontalStraightLine: "Horizontal line",
-    fvgBox: "Zone", fibonacciLine: "Fibonacci", longPosition: "Long position", shortPosition: "Short position",
-    rectBox: "Rectangle", verticalStraightLine: "Vertical line", textLabel: "Text", priceRange: "Price range",
-    dateRange: "Date range", datePriceRange: "Date & price range" };
+  var Tools = window.ReplayTools;
   var storage = (function () {
     try { return window.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
   })();
@@ -1567,12 +1564,6 @@
     openSession(picked, S.inst.symbol, null, true);
   }
 
-  function armTool(btn) {
-    document.querySelectorAll(".rail button[data-tool]").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b === btn));
-    });
-  }
-
   /* --- boot ---------------------------------------------------------------------- */
   /* Account box: starting balance (only while no order exists) and the cost preset
      that new orders snapshot. Non-finite or negative input keeps the previous value. */
@@ -1992,8 +1983,7 @@
     panes.forEach(function (p) { if (p !== activePane() && p.view.inst && p.view.inst.symbol === sym) mountAll(p); });
   }
 
-  var CURSOR_BTN = document.querySelector('.rail button[data-tool="cursor"]');
-  function isPositionTool(name) { return /Position$/.test(name); }
+  function isPositionTool(name) { return Tools.isPosition(name); }
   /* The drawing events of pane `p`'s chart. Only the active chart takes input, so only
      its events act; a passive chart's are dropped. */
   function chartHandlers(p) {
@@ -2014,19 +2004,21 @@
       selected: function (ov) {
         if (ov && isPositionTool(ov.name)) showPlace(ov);
         else $("posPlace").hidden = true;
+        syncBar();
       },
       /* The chart dropped its tool (a drawing was finished, or Esc): the rail follows. */
       tool: function (name) {
         if (name) return;
         keepId = null;
-        armTool(CURSOR_BTN);
+        rail.setArmed(null);
       },
       /* A double-click on a label: edit its text, as one undoable change. */
       textEdit: function (ov) {
         var d = findDrawing(ov.id);
         if (!d || d.lock) return;
-        var txt = window.prompt("Label text", d.extendData || "");
-        if (txt == null || !String(txt).trim() || String(txt).trim() === d.extendData) return;
+        var was = typeof d.extendData === "string" ? d.extendData : "";
+        var txt = window.prompt("Label text", was);
+        if (txt == null || !String(txt).trim() || String(txt).trim() === was) return;
         var after = JSON.parse(JSON.stringify(d));
         after.extendData = String(txt).trim().slice(0, 80);
         doCmd({ op: "modify", before: d, after: after });
@@ -2040,7 +2032,8 @@
   }
   /* A drawing as the chart mounts it; `locked` for a pane that is not the active one. */
   function overlaySpec(d, locked) {
-    return { id: d.id, name: d.name, points: d.points, lock: !!locked || !!d.lock, visible: d.visible !== false, extendData: d.extendData };
+    return { id: d.id, name: d.name, points: d.points, lock: !!locked || !!d.lock, visible: d.visible !== false,
+      extendData: d.extendData, styles: d.styles };
   }
   /* (Re)mount the drawings shown on pane `p` (the active one when absent) at its clock bar.
      Runs after every redraw of that chart, since the points are keyed with the bars. Only
@@ -2058,7 +2051,7 @@
     else p.chart.removeOverlay({ groupId: "drawings" });
     shown.forEach(function (d) { p.chart.createOverlay(overlaySpec(d, !mine)); });
     v.shown = ids;
-    if (mine) renderTree();
+    if (mine) { renderTree(); syncBar(); }
   }
   /* After a step forward: remount a pane only when the set of drawings it shows changed. */
   function syncShown() {
@@ -2071,14 +2064,14 @@
   /* Take every drawing off pane `p` (the active one when absent). */
   function unmountAll(p) {
     p = p || activePane();
-    if (p === activePane()) hideChartPopups();
+    if (p === activePane()) { hideChartPopups(); bar.hide(); }
     p.chart.removeOverlay({ groupId: "drawings" });
     p.view.shown = null;
   }
   function disarmTool() {
     keepId = null;
     chart.cancelTool();
-    armTool(CURSOR_BTN);
+    rail.setArmed(null);
   }
 
   /* Apply a command to the chart and the list without touching history (undo/redo use this). */
@@ -2087,8 +2080,9 @@
     if (cmd.op === "create") { if (shownAt(cmd.after)) chart.createOverlay(overlaySpec(cmd.after)); }
     else if (cmd.op === "remove") chart.removeOverlay(cmd.before.id);
     else chart.overrideOverlay({ id: cmd.after.id, points: cmd.after.points, lock: cmd.after.lock,
-      visible: cmd.after.visible, extendData: cmd.after.extendData });
+      visible: cmd.after.visible, extendData: cmd.after.extendData, styles: cmd.after.styles || null });
     setList(Dr.apply(drawList(), cmd));
+    syncBar();
   }
   function doCmd(cmd) { stack.push(cmd); applyCmd(cmd); }
   function loading() { return !$("veil").hidden; }
@@ -2097,7 +2091,7 @@
 
   /* A drawing the user just finished on the chart. */
   function onDrawn(ov) {
-    if (ov.name === "textLabel") {
+    if (Tools.isText(ov.name)) {
       var txt = window.prompt("Label text", "Note");
       if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); disarmTool(); return; }
       chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
@@ -2114,15 +2108,47 @@
     if (session.prefs.keepDrawing && chart.armed()) keepId = Dr.newId();
   }
 
-  function startTool(tool) { chart.startTool(tool); }
-
-  document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
-    btn.onclick = function () {
+  /* The rail asks for a tool (null: the cursor); the chart of the active pane takes it. */
+  var rail = window.ReplayRail.mount({
+    rail: document.querySelector(".rail"), groups: $("railGroups"), flyout: $("flyout"), favbar: $("favbar"), storage: storage,
+    onArm: function (name) {
       disarmTool();
-      armTool(btn);
-      if (btn.dataset.tool !== "cursor") startTool(btn.dataset.tool);
-    };
+      if (!name) return;
+      rail.setArmed(name);
+      chart.startTool(name);
+    },
+    onFavs: function (count) { $("chart").classList.toggle("hasfav", count > 0); },   // the chart legend moves under the strip
   });
+
+  /* The toolbar of the one selected drawing, on the active chart. Every change is a command. */
+  function selectedDrawing() {
+    var ids = S && S.inst ? chart.selection() : [];
+    return ids.length === 1 ? findDrawing(ids[0]) : null;
+  }
+  var bar = window.ReplayStyleBar.mount({
+    onStyle: function (patch) {
+      var d = selectedDrawing();
+      if (!d || d.lock || loading()) return;
+      var after = JSON.parse(JSON.stringify(d)), key;
+      after.styles = after.styles && typeof after.styles === "object" ? after.styles : {};
+      for (key in patch) after.styles[key] = patch[key];
+      doCmd({ op: "modify", before: d, after: after });
+    },
+    onLock: function () {
+      var d = selectedDrawing();
+      if (!d || loading()) return;
+      var after = JSON.parse(JSON.stringify(d));
+      after.lock = !d.lock;
+      doCmd({ op: "modify", before: d, after: after });
+    },
+    onRemove: function () { removeSelected(); },
+  });
+  function syncBar() {
+    var d = selectedDrawing(), look = d && shownAt(d) ? chart.styleOf(d.id) : null;
+    if (!look) { bar.hide(); return; }
+    bar.show(activePane().host, { id: d.id, label: Tools.label(d.name), color: look.color, width: look.width,
+      lineStyle: look.lineStyle, fill: look.fill, lock: !!d.lock });
+  }
 
   /* Delete / Backspace: every selected, unlocked drawing goes, each as an undoable command. */
   function removeSelected() {
@@ -2155,36 +2181,6 @@
   $("keepDraw").setAttribute("aria-pressed", String(!!session.prefs.keepDrawing));
   renderMagnet();
 
-  var FAV_KEY = "smcreplay.favtools";
-  function favs() { try { return JSON.parse(storage.getItem(FAV_KEY)) || []; } catch (e) { return []; } }
-  function renderFavs() {
-    var list = favs();
-    $("favbar").innerHTML = list.map(function (t) {
-      var src = document.querySelector('.rail button[data-tool="' + t + '"]');
-      return src ? "<button data-fav='" + esc(t) + "' title='" + esc(src.title) + "' aria-label='" + esc(src.title) + "'>" + src.textContent + "</button>" : "";
-    }).join("");
-    $("favbar").hidden = !list.length;
-    $("chart").classList.toggle("hasfav", list.length > 0);   // the chart legend moves under the bar
-    document.querySelectorAll(".rail button[data-tool]").forEach(function (b) {
-      b.classList.toggle("fav", list.indexOf(b.dataset.tool) >= 0);
-    });
-  }
-  document.querySelectorAll(".rail button[data-tool]").forEach(function (btn) {
-    if (btn.dataset.tool === "cursor") return;
-    btn.addEventListener("contextmenu", function (e) {
-      e.preventDefault();
-      var list = favs(), t = btn.dataset.tool, k = list.indexOf(t);
-      if (k >= 0) list.splice(k, 1); else list.push(t);
-      try { storage.setItem(FAV_KEY, JSON.stringify(list)); } catch (err) { /* private mode: session-only */ }
-      renderFavs();
-    });
-  });
-  $("favbar").addEventListener("click", function (e) {
-    var b = e.target.closest("button[data-fav]");
-    if (b) document.querySelector('.rail button[data-tool="' + b.dataset.fav + '"]').click();
-  });
-  renderFavs();
-
   $("clearDrawings").onclick = function () {
     if (loading()) return;
     var list = shownList();   // a drawing made later in time is not on the chart, so it is not cleared
@@ -2198,7 +2194,7 @@
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
-      return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(DRAW_LABELS[d.name] || d.name) + " " + (i + 1) + "</span>" +
+      return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + "</span>" +
         "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
         "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
@@ -2261,7 +2257,7 @@
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.
     if (chart.armed()) disarmTool();
-    else { chart.clearSelection(); $("posPlace").hidden = true; }
+    else { chart.clearSelection(); $("posPlace").hidden = true; syncBar(); }
   });
 
 

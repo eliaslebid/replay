@@ -21,6 +21,7 @@
   var node = typeof module !== "undefined" && module.exports;
   var T = node ? require("./transform.js") : root.ReplayTransform;
   var K = node ? require("./calendar.js") : root.ReplayCalendar;
+  var Tools = node ? require("./tools.js") : root.ReplayTools;
 
   /* --- display time ---------------------------------------------------------- */
   var zoneFmt = {}, zoneOff = {};
@@ -74,27 +75,78 @@
   }
 
   /* --- drawings: the app's names and points <-> the drawing library's kinds ----- */
-  var KIND = { segment: "trend-line", rayLine: "ray", horizontalStraightLine: "horizontal-line",
-    verticalStraightLine: "vertical-line", rectBox: "rectangle", fvgBox: "rectangle", fibonacciLine: "fib-retracement",
-    textLabel: "text", priceRange: "price-range", dateRange: "date-range", datePriceRange: "date-and-price-range",
-    longPosition: "long-position", shortPosition: "short-position" };
-  var NAME = {};   // kind -> the app name a drawing of that kind gets when nothing says otherwise
-  Object.keys(KIND).forEach(function (n) { if (!NAME[KIND[n]]) NAME[KIND[n]] = n; });
+  /* tools.js says which kind draws each stored name and how many points it has. */
   /* What the two box tools and the label look like; every other tool keeps the library's default. */
   var LOOK = {
     fvgBox: { color: "#d9a441", width: 1, fillBackground: true, backgroundColor: "#d9a441", transparency: 87 },
     rectBox: { color: "#98a0ad", width: 1, fillBackground: true, backgroundColor: "#98a0ad", transparency: 90 },
     textLabel: { color: "#14100a", fontSize: 12, fillBackground: true, backgroundColor: "#d9a441", transparency: 0 },
   };
-  function isPosition(name) { return name === "longPosition" || name === "shortPosition"; }
-  /* Stored points each tool needs. A saved drawing with fewer, or with a point that is not
-     two finite numbers, is listed in the tree but never handed to the drawing library. */
-  var NEED = { segment: 2, rayLine: 2, horizontalStraightLine: 1, verticalStraightLine: 1, rectBox: 2, fvgBox: 2,
-    fibonacciLine: 2, textLabel: 1, priceRange: 2, dateRange: 2, datePriceRange: 2, longPosition: 3, shortPosition: 3 };
+  function isPosition(name) { return Tools.isPosition(name); }
+  var MAX_POINTS = 20000;   // a long brush stroke is a few hundred
+  function num(v) { return typeof v === "number" && isFinite(v); }
+  /* A saved drawing with too few points for its tool, or with a point that is not two finite
+     numbers, is listed in the tree but never handed to the drawing library. */
   function mountable(name, points) {
-    if (!NEED[name] || !Array.isArray(points) || points.length < NEED[name]) return false;
-    return points.every(function (p) { return p && isFinite(p.timestamp) && typeof p.timestamp === "number" && isFinite(p.value) && typeof p.value === "number"; });
+    if (!Array.isArray(points) || points.length > MAX_POINTS || !Tools.enough(name, points.length)) return false;
+    return points.every(function (p) { return p && num(p.timestamp) && num(p.value); });
   }
+
+  /* The part of a drawing's look the user can change. Only these fields are stored with a
+     drawing (as `styles`), and only values of these shapes are ever given to the library. */
+  var COLOR = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]{1,40}\))$/;
+  function isColor(v) { return typeof v === "string" && COLOR.test(v); }
+  var LOOKS = {
+    color: isColor, backgroundColor: isColor, textColor: isColor,
+    width: function (v) { return v === 1 || v === 2 || v === 3 || v === 4; },
+    lineStyle: function (v) { return v === "solid" || v === "dashed" || v === "dotted"; },
+    transparency: function (v) { return num(v) && v >= 0 && v <= 100; },
+  };
+  function cleanStyles(s) {
+    var out = null;
+    if (s && typeof s === "object") Object.keys(LOOKS).forEach(function (key) {
+      if (Object.prototype.hasOwnProperty.call(s, key) && LOOKS[key](s[key])) (out = out || {})[key] = s[key];
+    });
+    return out;
+  }
+  /* Lay the stored changes over a tool's own style. A tool drawn as a ladder of levels (channels,
+     Fibonacci and Gann tools, pitchforks) colours each level itself, so the line colour, width
+     and line style go onto every level as well. */
+  function withLook(style, patch) {
+    var key;
+    if (!patch) return style;
+    for (key in patch) style[key] = patch[key];
+    if (Array.isArray(style.levels) && (patch.color || patch.width || patch.lineStyle)) {
+      style.levels = style.levels.map(function (level) {
+        var out = {}, f;
+        for (f in level) out[f] = level[f];
+        if (patch.color) out.color = patch.color;
+        if (patch.width) out.width = patch.width;
+        if (patch.lineStyle) out.style = patch.lineStyle;
+        return out;
+      });
+    }
+    return style;
+  }
+  /* What a tool records at placement besides its points: the point-model version of the round
+     shapes, whether a polyline is closed, the candles a bars pattern copied, a ghost feed's seed.
+     Stored in `extendData` (which is the text for a text tool). */
+  function cleanExtras(x) {
+    var out = null;
+    if (!x || typeof x !== "object") return null;
+    function put(key, v) { (out = out || {})[key] = v; }
+    if (num(x.fmt)) put("fmt", x.fmt);
+    if (typeof x.closed === "boolean") put("closed", x.closed);
+    if (x.ghost && num(x.ghost.seed) && num(x.ghost.amplitude)) put("ghost", { seed: x.ghost.seed, amplitude: x.ghost.amplitude });
+    var pat = x.pattern;
+    if (pat && num(pat.base) && Array.isArray(pat.bars) && pat.bars.length <= MAX_POINTS &&
+        pat.bars.every(function (b) { return Array.isArray(b) && b.length === 4 && b.every(num); })) {
+      put("pattern", { base: pat.base, bars: pat.bars.map(function (b) { return b.slice(); }) });
+    }
+    return out;
+  }
+  /* Two tools cannot be drawn without what they recorded. */
+  var NEEDS_EXTRA = { "bar-pattern": "pattern", "ghost-feed": "ghost" };
 
   /* App points -> library points and style patch. A position is stored as entry, stop and
      target; the library keeps the entry, the right edge of the box and two price offsets. */
@@ -570,27 +622,52 @@
       formatLabel: formatLabel,
     });
     function quiet(fn) { muted += 1; try { return fn(); } finally { muted -= 1; } }
-    function nameOf(d) { return d.group || NAME[d.kind] || d.kind; }
+    function nameOf(d) { return d.group || Tools.nameOf(d.kind) || d.kind; }
+    /* The library's default look of a tool, with the app's own for the three that have one. */
+    function baseStyle(name, kind) {
+      var out = {}, key, def = LD.defaultStyleFor(kind), look = LOOK[name];
+      for (key in def) out[key] = def[key];
+      if (look) for (key in look) out[key] = look[key];
+      return out;
+    }
+    /* What the user changed about a drawing's look: the changeable fields that differ from the tool's own. */
+    function stylesOf(name, d) {
+      var base = baseStyle(name, d.kind), out = null;
+      Object.keys(LOOKS).forEach(function (key) {
+        var v = d.style[key];
+        if (v !== undefined && v !== base[key] && LOOKS[key](v)) (out = out || {})[key] = v;
+      });
+      return out;
+    }
     function overlayOf(d) {
       if (!d) return null;
       var name = nameOf(d);
       return { id: d.id, name: name, points: fromShape(name, d, k), lock: !!d.locked, visible: !d.hidden,
-        extendData: d.kind === "text" ? (d.text || null) : null, styles: null };
+        extendData: Tools.isText(name) ? (d.text || null) : cleanExtras(d), styles: stylesOf(name, d) };
     }
     function getOverlayById(id) { return overlayOf(dm.get(id)); }
-    function shapeOf(name, spec, base) {
-      var kind = KIND[name] || name, shape = toShape(name, spec.points, k, barSec), style = {}, key;
-      var from = [base || LD.defaultStyleFor(kind), base ? null : LOOK[name], shape.style];
-      from.forEach(function (s) { if (s) for (key in s) style[key] = s[key]; });
+    /* The library shape of a stored drawing. `current` is the drawing being changed, whose
+       style is kept; without it the style is the tool's own plus the stored changes. */
+    function shapeOf(name, spec, current) {
+      var kind = Tools.kind(name), shape = toShape(name, spec.points, k, barSec), style = {}, key;
+      var from = current ? current.style : withLook(baseStyle(name, kind), cleanStyles(spec.styles));
+      for (key in from) style[key] = from[key];
+      if (shape.style) for (key in shape.style) style[key] = shape.style[key];
       return { kind: kind, points: shape.points, style: style };
     }
-    /* { id, name, points, lock, visible, extendData } */
+    function putExtras(d, name, extendData) {
+      if (Tools.isText(name)) { d.text = extendData == null || typeof extendData === "object" ? "" : String(extendData); return; }
+      var x = cleanExtras(extendData), key;
+      if (x) for (key in x) d[key] = x[key];
+    }
+    /* { id, name, points, lock, visible, extendData, styles } */
     function createOverlay(spec) {
       if (!mountable(spec.name, spec.points) || dm.get(spec.id)) return null;
       var s = shapeOf(spec.name, spec);
       var d = { id: spec.id, kind: s.kind, points: s.points, style: s.style, group: spec.name,
         locked: !!spec.lock, hidden: spec.visible === false };
-      if (s.kind === "text") d.text = spec.extendData == null ? "" : String(spec.extendData);
+      putExtras(d, spec.name, spec.extendData);
+      if (NEEDS_EXTRA[s.kind] && !d[NEEDS_EXTRA[s.kind]]) return null;
       quiet(function () { dm.add(d); });
       return spec.id;
     }
@@ -599,22 +676,31 @@
       if (ref && typeof ref === "object") { quiet(function () { dm.setTool(null); dm.clear(); }); pending = null; return; }
       if (dm.get(ref)) quiet(function () { dm.remove(ref); });
     }
-    /* { id, points?, lock?, visible?, extendData? } */
+    /* { id, points?, lock?, visible?, extendData?, styles? } — `styles` replaces every stored change of look. */
     function overrideOverlay(patch) {
       var d = dm.get(patch.id);
       if (!d) return;
       var name = nameOf(d), next = {}, key;
       for (key in d) next[key] = d[key];
-      if (patch.points && mountable(name, patch.points)) { var s = shapeOf(name, patch, d.style); next.points = s.points; next.style = s.style; }
+      if (patch.points && mountable(name, patch.points)) { var s = shapeOf(name, patch, d); next.points = s.points; next.style = s.style; }
+      if (patch.styles !== undefined) {
+        // Back to the tool's own look in every changeable field (and its own levels), then the stored changes.
+        var base = baseStyle(name, d.kind), style = {};
+        for (key in next.style) style[key] = next.style[key];
+        Object.keys(LOOKS).forEach(function (f) { if (base[f] !== undefined) style[f] = base[f]; else delete style[f]; });
+        if (base.levels) style.levels = base.levels;
+        next.style = withLook(style, cleanStyles(patch.styles));
+      }
       if (patch.lock !== undefined) next.locked = !!patch.lock;
       if (patch.visible !== undefined) next.hidden = patch.visible === false;
-      if (patch.extendData !== undefined && d.kind === "text") next.text = patch.extendData == null ? "" : String(patch.extendData);
+      if (patch.extendData !== undefined) putExtras(next, name, patch.extendData);
       quiet(function () { dm.update(next); });
     }
     function startTool(name) {
+      if (!Tools.known(name)) return;
       pending = { name: name };
       quiet(function () { dm.select([]); });
-      dm.setTool(KIND[name] || name);
+      dm.setTool(Tools.kind(name));
     }
     function cancelTool() { pending = null; if (dm.tool()) dm.setTool(null); }
     var MAGNET = { normal: "off", weak_magnet: "weak", strong_magnet: "strong" };
@@ -674,7 +760,7 @@
     });
     dm.on("tool", function (kind) {
       if (!kind) pending = null;
-      if (!muted && handlers.tool) handlers.tool(kind ? (pending ? pending.name : NAME[kind] || kind) : null);
+      if (!muted && handlers.tool) handlers.tool(kind ? (pending ? pending.name : Tools.nameOf(kind) || kind) : null);
     });
     dm.on("textEdit", function (d) {
       if (d.id === justAdded || !handlers.textEdit) return;   // a new label is asked for its text in `drawn`
@@ -716,7 +802,8 @@
        - a press on a draggable order line starts dragging it and goes no further;
        - a press on an unselected drawing selects it first, so one press-and-drag moves it. */
     function onPointerDown(e) {
-      if (!interactive || e.button !== 0 || dm.tool()) return;
+      // A press on anything laid over the chart (the legend, the drawing's toolbar) is not a press on it.
+      if (!interactive || e.button !== 0 || dm.tool() || !chart.chartElement().contains(e.target)) return;
       var pt = panePoint(e);
       if (!pt) return;
       var line = lineAt(pt.y);
@@ -815,6 +902,13 @@
       shade: shade, clearShade: clearShade, mark: mark, clearMarks: clearMarks,
       addPriceLine: addPriceLine, removePriceLine: removePriceLine,
       createOverlay: createOverlay, removeOverlay: removeOverlay, overrideOverlay: overrideOverlay, getOverlayById: getOverlayById,
+      /* The look of a mounted drawing as it is drawn now: { color, width, lineStyle, fill } (`fill` null when the tool has none). */
+      styleOf: function (id) {
+        var d = dm.get(id);
+        if (!d) return null;
+        var st = d.style, filled = st.backgroundColor !== undefined || st.fillBackground !== undefined;
+        return { color: st.color, width: st.width, lineStyle: st.lineStyle, fill: filled ? (st.backgroundColor || st.color) : null };
+      },
       startTool: startTool, cancelTool: cancelTool,
       armed: function () { return !!dm.tool(); },
       setKeepDrawing: function (on) { dm.setStayInDrawingMode(!!on); },
@@ -859,7 +953,8 @@
     };
   }
 
-  var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape, KIND: KIND,
+  var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
+    mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras,
     layoutComputed: layoutComputed };
   if (node) module.exports = api;
   else root.ReplayChart = api;
