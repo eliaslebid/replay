@@ -13,11 +13,12 @@ const R = (page, fn, arg) => page.evaluate(fn, arg);
 const PAGES = [null, "/app/sessions/", "/app/analytics/"];
 
 test("the app is set in JetBrains Mono, served from its own folder, on all three pages", async ({ page }) => {
+  const remote = [];
+  page.on("request", (r) => { if (!r.url().startsWith("http://localhost")) remote.push(r.url()); });
   for (const path of PAGES) {
-    const remote = [];
-    page.on("request", (r) => { if (!r.url().startsWith("http://localhost")) remote.push(r.url()); });
     await open(page, path);
     await R(page, () => document.fonts.ready);
+    expect(await R(page, () => [...document.fonts].some((f) => f.family.replace(/"/g, "") === "JetBrains Mono" && f.status === "loaded"))).toBe(true);
     expect(await R(page, () => getComputedStyle(document.body).fontFamily)).toMatch(/^"?JetBrains Mono/);
     expect(await R(page, () => document.fonts.check('12px "JetBrains Mono"'))).toBe(true);
     expect(await R(page, () => getComputedStyle(document.documentElement).getPropertyValue("--c0").trim())).toBe("#090c11");
@@ -101,7 +102,7 @@ test("a dropdown works from the keyboard and never steps the replay", async ({ p
   expect(await R(page, () => window.__replay.S.cursor)).toBe(bar);
 });
 
-test("dropdowns made on the fly are enhanced too: the selected drawing's width", async ({ page }) => {
+test("a select added to the page after it loaded is enhanced too", async ({ page }) => {
   await open(page);
   await R(page, () => { const s = document.createElement("select"); s.id = "late"; s.innerHTML = "<option>one</option><option>two</option>"; document.querySelector(".panel").appendChild(s); });
   await expect(page.locator('.ui-select[data-for="late"]')).toHaveText("one");
@@ -260,29 +261,47 @@ test("the calendar's arrows move a day and a week; Enter picks the focused day",
   await expect(btn).toBeFocused();
 });
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const monthTitle = (iso) => MONTH_NAMES[+iso.slice(5, 7) - 1] + " " + iso.slice(0, 4);
+const addDays = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+/* The last month end, and the last year end, whose next day is also in the data. */
+function crossings(min, max) {
+  let month = null, year = null;
+  for (let d = min; addDays(d, 1) <= max; d = addDays(d, 1)) {
+    const n = addDays(d, 1);
+    if (n.slice(8) !== "01") continue;
+    month = { last: d, first: n };
+    if (n.slice(5, 7) === "01") year = { last: d, first: n };
+  }
+  return { month, year };
+}
+
 test("the calendar's arrows cross a month and a year", async ({ page }) => {
   await open(page);
   const { min, max } = await rangeOf(page);
-  test.skip(!(min <= "2025-03-31" && max >= "2025-04-01" && min <= "2024-12-31" && max >= "2025-01-01"), "the data range holds no such month end");
+  const { month, year } = crossings(min, max);
+  expect(month, "the data holds a month end with a next day").not.toBeNull();
+  expect(year, "the data holds a year end with a next day").not.toBeNull();
+  expect(addDays(year.first, -31) >= min, "a month before the year end is in the data").toBe(true);
   const btn = page.locator('.ui-date[data-for="start"]');
-  await setStart(page, "2025-03-31");
+  await setStart(page, month.last);
   await btn.click();
-  await expect(page.locator(".ui-cal-title")).toHaveText("March 2025");
-  await press(page, "ArrowRight", "2025-04-01");
-  await expect(page.locator(".ui-cal-title")).toHaveText("April 2025");
-  await press(page, "ArrowLeft", "2025-03-31");
-  await expect(page.locator(".ui-cal-title")).toHaveText("March 2025");
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(month.last));
+  await press(page, "ArrowRight", month.first);
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(month.first));
+  await press(page, "ArrowLeft", month.last);
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(month.last));
   await page.keyboard.press("Escape");
-  await setStart(page, "2024-12-31");
+  await setStart(page, year.last);
   await btn.click();
-  await expect(page.locator(".ui-cal-title")).toHaveText("December 2024");
-  await press(page, "ArrowRight", "2025-01-01");
-  await expect(page.locator(".ui-cal-title")).toHaveText("January 2025");
-  await press(page, "ArrowLeft", "2024-12-31");
-  await expect(page.locator(".ui-cal-title")).toHaveText("December 2024");
-  await press(page, "PageDown", "2025-01-01");
-  await expect(page.locator(".ui-cal-title")).toHaveText("January 2025");
-  await press(page, "PageUp", "2024-12-01");
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(year.last));
+  await press(page, "ArrowRight", year.first);
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(year.first));
+  await press(page, "ArrowLeft", year.last);
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(year.last));
+  await press(page, "PageDown", year.first);
+  await expect(page.locator(".ui-cal-title")).toHaveText(monthTitle(year.first));
+  await press(page, "PageUp", year.last.slice(0, 8) + "01");
 });
 
 test("the calendar stops at the last day of the data and at the first", async ({ page }) => {
@@ -308,7 +327,7 @@ test("the calendar stops at the last day of the data and at the first", async ({
   for (const k of ["ArrowLeft", "ArrowUp", "PageUp"]) await press(page, k, min);
   await expect(title).toHaveText(first);
   await expect(prev).toBeDisabled();
-  await press(page, "ArrowRight", min.slice(0, 8) + "02");   // the way back in still works
+  await press(page, "ArrowRight", addDays(min, 1));   // the way back in still works
 });
 
 test("a month step by the buttons into the edge month keeps a day in focus", async ({ page }) => {
@@ -511,3 +530,222 @@ for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { 
     }
   });
 }
+
+/* A bar that wraps does not spill sideways, so the guard above cannot see it: each of the three stays one row tall. */
+for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
+  test("the toolbar, the range bar and the replay bar each stay on one row at " + vp.width + " wide, in either theme, with a trade open", async ({ page }) => {
+    await page.setViewportSize(vp);
+    await open(page);
+    const heights = () => R(page, () => [".topbar", ".rangebar", ".quickbar"].map((s) => {
+      const bar = document.querySelector(s), min = parseFloat(getComputedStyle(bar).minHeight);
+      return { bar: s, rows: Math.round(bar.getBoundingClientRect().height / min) };
+    }));
+    for (const theme of ["dark", "light"]) {
+      await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
+      expect(await heights()).toEqual([{ bar: ".topbar", rows: 1 }, { bar: ".rangebar", rows: 1 }, { bar: ".quickbar", rows: 1 }]);
+    }
+    await R(page, () => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+      r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
+    await page.click("#next1");
+    await expect(page.locator("#acct .eq")).not.toHaveText("");
+    expect(await heights()).toEqual([{ bar: ".topbar", rows: 1 }, { bar: ".rangebar", rows: 1 }, { bar: ".quickbar", rows: 1 }]);
+    expect(await R(page, () => { const e = document.querySelector("#acct .eq"); return e.scrollWidth <= e.clientWidth + 1; }), "the open P&L is not cut off").toBe(true);
+  });
+}
+
+/* ---- polish from the phase's reviews ---------------------------------------- */
+test("Tab inside the calendar closes it and the focus goes back to its button", async ({ page }) => {
+  await open(page);
+  const sel = page.locator('.ui-select[data-for="tz"]');
+  await sel.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  await page.keyboard.press("Tab");            // the list does the same
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(sel).toBeFocused();
+  const btn = page.locator('.ui-date[data-for="start"]');
+  await btn.click();
+  await expect(page.locator(".ui-pop .ui-cal")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(btn).toBeFocused();
+  await btn.press("Space");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(btn).toBeFocused();
+});
+
+test("the palette's swatches are one tab stop and move by arrows; Tab goes to the hex field, then closes", async ({ page }) => {
+  await open(page);
+  await page.click("#styleBtn");
+  await R(page, () => { document.getElementById("csBodyUp").value = "#3fc088"; });   // the first swatch
+  const sw = page.locator('.ui-color[data-for="csBodyUp"]');
+  await sw.click();
+  const at = () => R(page, () => [...document.querySelectorAll(".ui-sw")].indexOf(document.activeElement));
+  expect(await R(page, () => [...document.querySelectorAll(".ui-sw")].filter((b) => b.tabIndex === 0).length)).toBe(1);
+  expect(await at()).toBe(0);
+  const seen = [];
+  for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "ArrowUp", "ArrowLeft"]) { await page.keyboard.press(k); seen.push(await at()); }
+  expect(seen).toEqual([1, 9, 8, 0, 0, 0]);   // a row is eight; the edges hold
+  expect(await R(page, () => [...document.querySelectorAll(".ui-sw")].filter((b) => b.tabIndex === 0).length)).toBe(1);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
+  expect(await at()).toBe(16);
+  await page.keyboard.press("ArrowDown");
+  expect(await at()).toBe(16);                // the last row: down stays
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".ui-hex")).toBeFocused();
+  await expect(page.locator(".ui-pop .ui-pal")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(sw).toBeFocused();
+  await expect(page.locator("#styleDlg")).toHaveAttribute("open", "");
+  await sw.press("Space");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(sw).toBeFocused();
+  await sw.press("Space");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");          // a swatch picks with Enter
+  await expect(page.locator("#csBodyUp")).toHaveValue("#2fa7a0");
+});
+
+test("the selected day shows the focus ring and stays amber under the pointer", async ({ page }) => {
+  await open(page);
+  await page.locator('.ui-date[data-for="start"]').focus();
+  await page.keyboard.press("Enter");          // opened from the keyboard: the focus is visible
+  const on = page.locator(".ui-day.is-on");
+  const amber = await R(page, () => { const s = document.createElement("i"); s.style.color = "var(--am)"; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+  const look = () => on.evaluate((n) => { const c = getComputedStyle(n); return { bg: c.backgroundColor, ring: c.boxShadow }; });
+  expect(await on.evaluate((n) => n === document.activeElement)).toBe(true);
+  const focused = await look();
+  expect(focused.bg).toBe(amber);
+  expect(focused.ring).not.toBe("none");
+  await page.keyboard.press("ArrowRight");     // focus leaves it
+  const idle = await look();
+  expect(idle.bg).toBe(amber);
+  expect(idle.ring).toBe("none");
+  await on.hover();
+  expect((await look()).bg).toBe(amber);
+});
+
+test("the calendar, the palette and the dropdown are named; days carry their full date; separators are presentation", async ({ page }) => {
+  await open(page);
+  await page.locator('.ui-date[data-for="start"]').click();
+  const pop = page.locator(".ui-pop");
+  await expect(pop).toHaveAttribute("role", "dialog");
+  await expect(pop).toHaveAttribute("aria-label", "Choose a date");
+  await expect(pop.locator('.ui-day[data-iso="2025-03-11"]')).toHaveAttribute("aria-label", "Tue 11 Mar 2025");
+  expect(await pop.locator(".ui-day").evaluateAll((n) => n.every((b) => b.getAttribute("aria-label") === window.UI.dateLabel(b.dataset.iso)))).toBe(true);
+  await page.keyboard.press("Escape");
+  await page.click("#styleBtn");
+  await page.locator('.ui-color[data-for="csBodyUp"]').click();
+  await expect(pop).toHaveAttribute("role", "dialog");
+  await expect(pop).toHaveAttribute("aria-label", "Choose a colour");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator('.ui-select[data-for="model"]').click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveAttribute("aria-label", await R(page, () => document.getElementById("model").labels[0].textContent.trim()));
+  await page.keyboard.press("Escape");
+  await R(page, () => window.UI.menu(document.getElementById("undoBtn"), [{ heading: "Group" }, { label: "One" }, { sep: true }, { label: "Two" }]));
+  await expect(page.locator(".ui-pop .ui-head")).toHaveAttribute("role", "presentation");
+  await expect(page.locator(".ui-pop .ui-sep")).toHaveAttribute("role", "presentation");
+});
+
+test("an element with a title shows its tip when the keyboard focuses it, and loses it on Escape and on blur", async ({ page }) => {
+  await open(page);
+  const tip = page.locator(".ui-tip");
+  await page.locator("#styleBtn").focus();
+  await page.keyboard.press("Tab");
+  const here = await R(page, () => { const a = document.activeElement; return { id: a.id, tip: a.getAttribute("data-tip") }; });
+  expect(here.tip, "the focused element had a title, and the kit now holds it").toBeTruthy();
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText(new RegExp("^" + here.tip.replace(/\s*\(([^()]{1,8})\)$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  expect(await R(page, (id) => document.getElementById(id).getAttribute("title"), here.id)).toBeNull();
+  await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");     // back to the one before: its tip, and the first one's title is back
+  await expect(tip).toBeVisible();
+  expect(await R(page, (id) => document.getElementById(id).getAttribute("title"), here.id)).toBe(here.tip);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");           // the second hop: the tip of the one before is gone with the blur
+  await expect(tip).toHaveCount(1);
+  await page.mouse.click(700, 400);           // a click elsewhere: focus leaves, nothing is left held
+  await expect(tip).toHaveCount(0);
+  expect(await R(page, () => document.querySelectorAll("[data-tip-held]").length)).toBe(0);
+});
+
+test("a click's focus needs no tip of its own, and the pointer's tip survives a blur elsewhere", async ({ page }) => {
+  await open(page);
+  await page.locator("#styleBtn").focus();
+  await page.keyboard.press("Tab");
+  await page.mouse.move(700, 400);
+  await page.locator("#undoBtn").hover();
+  await expect(page.locator(".ui-tip")).toHaveText("Undo the last drawing change⌘Z");
+  await page.locator("#undoBtn").click();     // a mouse click focuses it, no second tip
+  await expect(page.locator(".ui-tip")).toHaveCount(0);
+  await page.mouse.move(700, 400);
+  expect(await page.locator("#undoBtn").getAttribute("title")).toBe("Undo the last drawing change (⌘Z)");
+});
+
+test("a press on the backdrop of a question cancels it, as Escape does; a press inside does not", async ({ page }) => {
+  await open(page);
+  const yes = R(page, () => window.UI.confirm({ title: "Sure?" }));
+  const dlg = page.locator("dialog.ui-ask[open]");
+  await expect(dlg).toBeVisible();
+  await dlg.locator("h2").click();
+  await expect(dlg).toBeVisible();
+  await page.mouse.click(4, 4);
+  expect(await yes).toBe(false);
+  await expect(page.locator("dialog.ui-ask")).toHaveCount(0);
+  const text = R(page, () => window.UI.prompt({ title: "Label text", value: "keep" }));
+  await expect(page.locator(".ui-ask-input")).toBeVisible();
+  await page.locator(".ui-ask-input").click();
+  await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
+  await page.mouse.click(4, 4);
+  expect(await text).toBeNull();
+});
+
+test("every icon-only element with a title has a name of its own, on all three pages and in the states that make more", async ({ page }) => {
+  const bare = () => R(page, () => [...document.querySelectorAll("[title], [data-tip]")]
+    .filter((n) => n.id !== "tv-attr-logo" && !n.textContent.trim() && !n.getAttribute("aria-label") && !(n.labels && n.labels.length))   // the chart library's own attribution link is not ours
+    .map((n) => n.outerHTML.slice(0, 120)));
+  await open(page);
+  expect(await bare()).toEqual([]);
+  await R(page, () => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 });
+    r.place({ dir: "long", type: "limit", entry: p - 0.002, sl: p - 0.005, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
+  await page.click("#next1");
+  expect(await bare()).toEqual([]);
+  await page.click('.rail button[data-flyout]');
+  expect(await bare()).toEqual([]);
+  await page.keyboard.press("Escape");
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+  await expect(page.locator(".drawbar")).toBeVisible();
+  expect(await bare()).toEqual([]);
+  await page.selectOption("#layoutSel", "2");
+  await page.click("#indBtn");
+  expect(await bare()).toEqual([]);
+  for (const path of ["/app/sessions/", "/app/analytics/"]) {
+    await open(page, path);
+    expect(await bare()).toEqual([]);
+  }
+});
+
+test("in the light theme the coloured buttons and links stay legible, and no link is the browser's blue", async ({ page }) => {
+  await open(page);
+  await R(page, () => document.documentElement.setAttribute("data-theme", "light"));
+  await page.waitForTimeout(400);   // the buttons ease their colours
+  const worst = await R(page, () => {
+    const parse = (c) => c.match(/[\d.]+/g).map(Number);
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+    const bg = (n) => { for (let e = n; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] > 0) { if (c.length < 4 || c[3] === 1) return c; } } return [252, 251, 248]; };
+    return ["#qBuy", "#qSell", "#play", "#next1", "#enter", ".hint a", "#hideBal"].map((q) => {
+      const n = document.querySelector(q), cs = getComputedStyle(n), a = lum(parse(cs.color)), b = lum(bg(n));
+      return { q, ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05), color: cs.color };
+    });
+  });
+  for (const w of worst) { expect(w.ratio, w.q + " " + w.color).toBeGreaterThan(3); if (w.q === ".hint a") expect(w.color).not.toBe("rgb(0, 0, 238)"); }
+});

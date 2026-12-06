@@ -182,8 +182,8 @@
       box.setAttribute("role", role || "menu");
       items.forEach(function (it) {
         var b;
-        if (it.sep) { box.appendChild(el("div", "ui-sep")); return; }
-        if (it.heading) { box.appendChild(el("div", "ui-head", it.heading)); return; }
+        if (it.sep) { b = el("div", "ui-sep"); b.setAttribute("role", "presentation"); box.appendChild(b); return; }
+        if (it.heading) { b = el("div", "ui-head", it.heading); b.setAttribute("role", "presentation"); box.appendChild(b); return; }
         b = el("button", "ui-item" + (it.checked ? " is-on" : "") + (it.danger ? " is-danger" : ""));
         b.type = "button";
         b.tabIndex = -1;
@@ -212,7 +212,7 @@
         else if (e.key === "ArrowUp") focus(api.nextIndex(data, cur < 0 ? 0 : cur, -1));
         else if (e.key === "Home") focus(api.nextIndex(data, -1, 1));
         else if (e.key === "End") focus(api.nextIndex(data, 0, -1));
-        else if (e.key === "Tab") { closePopover(true); return; }
+        else if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closePopover(true); return; }   // closed, and the focus rests on its button
         else if (e.key && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) {
           typed = now - typedAt > 600 ? e.key : typed + e.key;
           typedAt = now;
@@ -259,7 +259,7 @@
         btn.setAttribute("aria-label", name ? name + ": " + lab.textContent : lab.textContent);
       }
       function show() {
-        var items = [], group = null, sel0 = INDEX.get.call(sel), i, o, l;
+        var items = [], group = null, sel0 = INDEX.get.call(sel), name = nameOf(sel), i, o, l;
         if (open && open.anchor === btn) { closePopover(true); return; }
         for (i = 0; i < sel.options.length; i++) {
           o = sel.options[i];
@@ -273,6 +273,7 @@
           sel.selectedIndex = it.index;
           fire(sel);
         }, "listbox");
+        if (name) l.el.setAttribute("aria-label", name);
         popover(btn, l.el, { cls: "ui-menu" });
         l.focus(Math.max(0, items.filter(function (it) { return !it.heading; }).map(function (it) { return it.index; }).indexOf(sel0)));
       }
@@ -337,7 +338,7 @@
         btn.setAttribute("aria-label", (nameOf(inp) || "Date") + ": " + lab.textContent);
       }
       function show() {
-        var cur, y, m, box;
+        var cur, y, m, box, pop;
         if (open && open.anchor === btn) { closePopover(true); return; }
         cur = api.parseIso(inp.value) || api.parseIso(inp.max) || api.parseIso(new Date().toISOString().slice(0, 10));
         cur = api.parseIso(api.clampIso(api.isoDate(cur.y, cur.m, cur.d), inp.min, inp.max)) || cur;   // a value outside the data opens on the nearest month with days
@@ -366,6 +367,7 @@
             b.tabIndex = -1;
             b.disabled = c.disabled;
             b.setAttribute("data-iso", c.iso);
+            b.setAttribute("aria-label", api.dateLabel(c.iso));
             grid.appendChild(b);
           });
           box.appendChild(head);
@@ -392,6 +394,7 @@
           var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, p, t, iso;
           if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); step(e.key === "PageUp" ? -1 : 1); return; }
           if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
+          if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closePopover(true); return; }
           if (!d || !b || !b.getAttribute("data-iso")) return;
           e.preventDefault();
           e.stopPropagation();
@@ -403,7 +406,9 @@
           draw(iso);
         });
         draw(inp.value);                       // once for its size…
-        popover(btn, box, { cls: "ui-cal-pop" });
+        pop = popover(btn, box, { cls: "ui-cal-pop" });
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", "Choose a date");
         draw(inp.value);                       // …and once in the page, so the day takes focus
       }
       shadow(inp, "value", IVALUE, paint);
@@ -442,7 +447,7 @@
       }
       function set(c) { inp.value = c; fire(inp); }
       function show() {
-        var box, grid, field, now;
+        var box, grid, field, now, pop, sws, at;
         if (open && open.anchor === btn) { closePopover(true); return; }
         box = el("div", "ui-pal");
         grid = el("div", "ui-pal-grid");
@@ -456,6 +461,15 @@
           b.setAttribute("data-c", c);
           grid.appendChild(b);
         });
+        sws = grid.children;
+        at = 0;
+        Array.prototype.forEach.call(sws, function (b, i) { if (b.classList.contains("is-on")) at = i; });
+        function rove(i) {   // the swatches are one tab stop: the one that holds the focus
+          var k;
+          for (k = 0; k < sws.length; k++) sws[k].tabIndex = k === i ? 0 : -1;
+          at = i;
+          sws[i].focus();
+        }
         field.value = inp.value;
         field.maxLength = 7;
         field.spellcheck = false;
@@ -464,10 +478,21 @@
           var c = e.target.getAttribute ? e.target.getAttribute("data-c") : null;
           if (c) { closePopover(true); set(c); }
         });
+        grid.addEventListener("keydown", function (e) {
+          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key], to;
+          if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
+          if (e.key === "Tab" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); closePopover(true); return; }
+          if (!d) return;
+          e.preventDefault();
+          e.stopPropagation();
+          to = at + d;
+          if (to >= 0 && to < sws.length) rove(to);
+        });
         field.addEventListener("keydown", function (e) {
           var c;
           if (e.key === "Escape") return;      // the kit's Escape handler closes the palette
           e.stopPropagation();
+          if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); closePopover(true); return; }
           if (e.key !== "Enter") return;
           e.preventDefault();                  // Enter must not submit the dialog's form
           c = api.hex(field.value);
@@ -475,8 +500,10 @@
         });
         box.appendChild(grid);
         box.appendChild(field);
-        popover(btn, box, { cls: "ui-pal-pop" });
-        (grid.querySelector(".is-on") || grid.firstChild).focus();
+        pop = popover(btn, box, { cls: "ui-pal-pop" });
+        pop.setAttribute("role", "dialog");
+        pop.setAttribute("aria-label", "Choose a colour");
+        rove(at);
       }
       shadow(inp, "value", IVALUE, paint);
       inp.addEventListener("input", paint);
@@ -576,21 +603,34 @@
       });
       for (i = 0; i < chain.length; i++) tipWatch.observe(chain[i], { attributes: true, attributeFilter: ["title"] });
     }
-    doc.addEventListener("mouseover", function (e) {
+    /* The tip follows the user's attention: the element under the pointer, or the one the keyboard
+       has focused. What either of them is on is held; a title goes back when neither is on it. */
+    var hover = null, focused = null;
+    function within(n, t) { return !!t && n.contains(t); }
+    function attend(t) {
       var a, i;
-      pointer = e.target;
-      for (i = held.length - 1; i >= 0; i--) if (!held[i].contains(pointer)) restore(held[i]);   // also drops what left the page
+      pointer = t;
+      for (i = held.length - 1; i >= 0; i--) if (!held[i].contains(t)) restore(held[i]);   // also drops what left the page
       chain = [];
-      for (a = pointer; a && a.nodeType === 1; a = a.parentNode) { chain.push(a); hold(a); }
+      for (a = t; a && a.nodeType === 1; a = a.parentNode) { chain.push(a); hold(a); }
       retarget();
       watch();
-    });
-    doc.addEventListener("mouseout", function (e) {
-      var r = e.relatedTarget, i;
-      for (i = held.length - 1; i >= 0; i--) if (!r || !held[i].contains(r)) restore(held[i]);
-      if (tipFor && (!r || !tipFor.contains(r))) { dropTip(); tipFor = null; }
+    }
+    function release() {
+      var i, keep = hover || focused;
+      for (i = held.length - 1; i >= 0; i--) if (!within(held[i], hover) && !within(held[i], focused)) restore(held[i]);
+      pointer = keep;
+      if (tipFor && !within(tipFor, keep)) { dropTip(); tipFor = null; }
       watch();
+    }
+    doc.addEventListener("mouseover", function (e) { hover = e.target; attend(hover); });
+    doc.addEventListener("mouseout", function (e) { hover = e.relatedTarget; release(); });
+    doc.addEventListener("focusin", function (e) {
+      var t = e.target;
+      focused = t.matches && t.matches(":focus-visible") ? t : null;   // a click's focus needs no tip: the pointer has it
+      if (focused) attend(focused);
     });
+    doc.addEventListener("focusout", function () { focused = null; release(); });
     doc.addEventListener("pointerdown", dropTip, true);
     doc.addEventListener("keydown", dropTip, true);
 
@@ -628,6 +668,7 @@
         no.addEventListener("click", function () { finish(withField ? null : false); });
         d.addEventListener("cancel", function (e) { e.preventDefault(); finish(withField ? null : false); });   // Escape
         d.addEventListener("keydown", function (e) { e.stopPropagation(); });   // the page's shortcuts stay out
+        d.addEventListener("pointerdown", function (e) { if (e.target === d) finish(withField ? null : false); });   // the backdrop: as Escape
         doc.body.appendChild(d);
         d.showModal();
         function rest() { if (field) { field.focus(); field.select(); } else (o.danger ? no : yes).focus(); }

@@ -79,7 +79,8 @@ button > .ic:only-child { margin: auto; }
 .ui-day:hover:not(:disabled), .ui-day:focus-visible { background: var(--c3); outline: 0; }
 .ui-day.is-out { color: var(--t3); }
 .ui-day:disabled { opacity: .35; cursor: not-allowed; }
-.ui-day.is-on { background: var(--am); color: var(--am-ink); font-weight: 600; }
+.ui-day.is-on, .ui-day.is-on:hover:not(:disabled), .ui-day.is-on:focus-visible { background: var(--am); color: var(--am-ink); font-weight: 600; }
+.ui-day.is-on:focus-visible { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--t1); }
 
 /* --- colour -------------------------------------------------------------------- */
 .ui-color { width: 34px; height: 24px; padding: 3px; flex: none; border-radius: 6px; }
@@ -87,7 +88,7 @@ button > .ic:only-child { margin: auto; }
 .ui-color:disabled { opacity: .35; }
 .ui-pal { padding: 4px; display: flex; flex-direction: column; gap: 10px; }
 .ui-pal-grid { display: grid; grid-template-columns: repeat(8, 22px); gap: 6px; }
-.ui-sw { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; }
+.ui-sw { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127, 136, 152, .45); }   /* the darkest and the lightest keep an edge on either popover */
 .ui-sw.is-on, .ui-sw:focus-visible { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--am); outline: 0; }
 .ui-hex { width: 100%; height: 28px; padding: 0 8px; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; color: var(--t1); font: 12px var(--ff); }
 .ui-hex:focus { outline: 0; border-color: var(--am); }
