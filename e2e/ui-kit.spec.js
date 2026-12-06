@@ -408,3 +408,47 @@ test("an element removed from the page while held leaves no tip and no error", a
   await expect(page.locator(".ui-tip")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+const { answerNext } = require("./ask");
+
+test("confirm and prompt are the app's own dialogs and resolve like the browser's did", async ({ page }) => {
+  await open(page);
+  let native = 0;
+  page.on("dialog", (d) => { native++; d.dismiss(); });
+
+  const yes = R(page, () => window.UI.confirm({ title: "Clear all 3 logged trades?", text: "This cannot be undone.", ok: "Clear journal", danger: true }));
+  const dlg = page.locator("dialog.ui-ask[open]");
+  await expect(dlg.locator("h2")).toHaveText("Clear all 3 logged trades?");
+  await expect(dlg.locator('[data-ask="ok"]')).toHaveText("Clear journal");
+  await expect(dlg.locator('[data-ask="cancel"]')).toBeFocused();      // a destructive question rests on "no"
+  await dlg.locator('[data-ask="ok"]').click();
+  expect(await yes).toBe(true);
+  await expect(page.locator("dialog.ui-ask")).toHaveCount(0);
+
+  const no = R(page, () => window.UI.confirm({ title: "Sure?" }));
+  await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(await no).toBe(false);
+
+  const text = R(page, () => window.UI.prompt({ title: "Label text", value: "Note" }));
+  await expect(page.locator(".ui-ask-input")).toBeFocused();
+  await expect(page.locator(".ui-ask-input")).toHaveValue("Note");
+  await page.keyboard.type("NY open sweep");                            // the old text was selected
+  const bar = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.press("Enter");
+  expect(await text).toBe("NY open sweep");
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(bar);      // typing "N" in the field never stepped the replay
+
+  await answerNext(page, false);
+  expect(await R(page, () => window.UI.prompt({ title: "Label text", value: "x" }))).toBeNull();
+  expect(native).toBe(0);
+});
+
+test("the journal reset asks in the app's dialog", async ({ page }) => {
+  await open(page);
+  await R(page, () => { window.__replay.session.journal.push({ id: "t1", r: 1, pnl: 10, sym: "EURUSD", dir: "long" }); });
+  await page.click("#reset");
+  await expect(page.locator("dialog.ui-ask[open] h2")).toContainText("Clear all 1 logged trade");
+  await page.locator('dialog.ui-ask [data-ask="cancel"]').click();
+  expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
+});

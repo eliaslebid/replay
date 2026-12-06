@@ -594,6 +594,48 @@
     doc.addEventListener("pointerdown", dropTip, true);
     doc.addEventListener("keydown", dropTip, true);
 
+    /* ---- confirm, prompt ----------------------------------------------------- */
+    function ask(o, withField) {
+      return new Promise(function (resolve) {
+        var d = el("dialog", "ui-ask"), form = el("form"), acts = el("div", "ui-ask-acts"), field = null, done = false;
+        var no = el("button", "btn-ghost", o.cancel || "Cancel"), yes = el("button", o.danger ? "btn-danger" : "btn-amber", o.ok || "OK");
+        function finish(v) {
+          if (done) return;
+          done = true;
+          d.close();
+          if (d.parentNode) d.parentNode.removeChild(d);
+          resolve(v);
+        }
+        form.method = "dialog";
+        no.type = "button";
+        yes.type = "submit";
+        no.setAttribute("data-ask", "cancel");
+        yes.setAttribute("data-ask", "ok");
+        form.appendChild(el("h2", null, o.title || ""));
+        if (o.text) form.appendChild(el("p", null, o.text));
+        if (withField) {
+          field = el("input", "ui-ask-input");
+          field.value = o.value == null ? "" : String(o.value);
+          field.maxLength = o.maxLength || 200;
+          field.setAttribute("aria-label", o.title || "Text");
+          form.appendChild(field);
+        }
+        acts.appendChild(no);
+        acts.appendChild(yes);
+        form.appendChild(acts);
+        d.appendChild(form);
+        form.addEventListener("submit", function (e) { e.preventDefault(); finish(withField ? field.value : true); });
+        no.addEventListener("click", function () { finish(withField ? null : false); });
+        d.addEventListener("cancel", function (e) { e.preventDefault(); finish(withField ? null : false); });   // Escape
+        d.addEventListener("keydown", function (e) { e.stopPropagation(); });   // the page's shortcuts stay out
+        doc.body.appendChild(d);
+        d.showModal();
+        if (field) { field.focus(); field.select(); } else (o.danger ? no : yes).focus();
+      });
+    }
+    api.confirm = function (o) { return ask(o || {}, false); };
+    api.prompt = function (o) { return ask(o || {}, true); };
+
     api.popover = popover;
     api.closePopover = closePopover;
     api.list = list;

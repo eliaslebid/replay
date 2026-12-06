@@ -1618,9 +1618,9 @@
       "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + loadedStart + "&at=" + S.cursor + "&clk=" + session.clock;
     function done() { toast("Link copied — it reopens this exact bar."); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this link:", url); });
+      navigator.clipboard.writeText(url).then(done, function () { UI.prompt({ title: "Copy this link", value: url, ok: "Done", maxLength: 2000 }); });
     } else {
-      prompt("Copy this link:", url);
+      UI.prompt({ title: "Copy this link", value: url, ok: "Done", maxLength: 2000 });
     }
   }
 
@@ -2114,11 +2114,14 @@
     // session its losses back while the rules keep running.
     if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started."); return; }
     if (!session.journal.length) { toast("The journal is already empty."); return; }
-    if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
-    session.journal = [];
-    if (Sh) Sh.removeSession(session.id).catch(function () {});
-    refresh();
-    toast("Journal cleared.");
+    var n = session.journal.length;
+    UI.confirm({ title: "Clear all " + n + " logged " + (n === 1 ? "trade" : "trades") + "?", text: "The journal, its notes and its snapshots go with them. This cannot be undone.", ok: "Clear journal", cancel: "Keep the journal", danger: true }).then(function (yes) {
+      if (!yes) return;
+      session.journal = [];
+      if (Sh) Sh.removeSession(session.id).catch(function () {});
+      refresh();
+      toast("Journal cleared.");
+    });
   };
 
   $("symbol").onchange = function () { chartSymbol(this.value); };
@@ -2200,11 +2203,13 @@
         var d = findDrawing(ov.id);
         if (!d || d.lock) return;
         var was = typeof d.extendData === "string" ? d.extendData : "";
-        var txt = window.prompt("Label text", was);
-        if (txt == null || !String(txt).trim() || String(txt).trim() === was) return;
-        var after = JSON.parse(JSON.stringify(d));
-        after.extendData = String(txt).trim().slice(0, 80);
-        doCmd({ op: "modify", before: d, after: after });
+        UI.prompt({ title: "Label text", value: was, ok: "Save", maxLength: 80 }).then(function (txt) {
+          var now = findDrawing(ov.id);   // it may have been removed while the dialog was open
+          if (!now || txt == null || !String(txt).trim() || String(txt).trim() === was) return;
+          var after = JSON.parse(JSON.stringify(now));
+          after.extendData = String(txt).trim().slice(0, 80);
+          doCmd({ op: "modify", before: now, after: after });
+        });
       },
     };
     var out = {};
@@ -2276,12 +2281,15 @@
 
   /* A drawing the user just finished on the chart. */
   function onDrawn(ov) {
-    if (Tools.isText(ov.name)) {
-      var txt = window.prompt("Label text", "Note");
-      if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); disarmTool(); return; }
-      chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
-      ov = chart.getOverlayById(ov.id);
-    }
+    if (!Tools.isText(ov.name)) { finishDrawn(ov); return; }
+    var pane = chart;   // the answer comes later: the drawing stays with the chart it was made on
+    UI.prompt({ title: "Label text", value: "Note", ok: "Save", maxLength: 80 }).then(function (txt) {
+      if (txt == null || !String(txt).trim()) { pane.removeOverlay(ov.id); disarmTool(); return; }
+      pane.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
+      finishDrawn(pane.getOverlayById(ov.id));
+    });
+  }
+  function finishDrawn(ov) {
     var d = Dr.serialize(ov);
     d.madeAt = curBar() ? curBar().time : null;
     // The layout slot it was made on, also when one chart stands in for the stored layout.

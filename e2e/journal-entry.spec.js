@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { answerNext } = require("./ask");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function oneTrade(page) {
@@ -116,7 +117,7 @@ test("Reset clears the snapshots with the journal", async ({ page }) => {
   await expect.poll(() => shotSize(page, 0)).not.toBeNull();
   const id = await R(page, () => window.__replay.session.id);
   expect(await R(page, (s) => window.__replay.shots.count(s), id)).toBe(1);
-  page.once("dialog", (d) => d.accept());
+  await answerNext(page, true);
   await page.click("#reset");
   await expect(page.locator("#tradelog tr.jrow")).toHaveCount(0);
   await expect.poll(() => R(page, (s) => window.__replay.shots.count(s), id)).toBe(0);
@@ -131,8 +132,9 @@ test("deleting a session removes its snapshots", async ({ page }) => {
   await expect.poll(() => shotSize(page, 0)).not.toBeNull();
   const id = await R(page, () => window.__replay.session.id);
   await page.click("#sessLink");
+  await page.waitForURL(/sessions/);
   expect(await R(page, (s) => ReplayShots.count(s), id)).toBe(1);
-  page.once("dialog", (d) => d.accept());
+  await answerNext(page, true);
   await page.locator("article.sess[data-id='" + id + "'] [data-act=delete]").click();
   await expect(page.locator("article.sess[data-id='" + id + "']")).toHaveCount(0);
   await expect.poll(() => R(page, (s) => ReplayShots.count(s), id)).toBe(0);

@@ -243,11 +243,9 @@ test("Reset is refused once a prop session has started: the journal, and so the 
   await page.click("#next1");
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
   const bal = await page.locator("#acct .bal").textContent();
-  let asked = false;
-  page.on("dialog", (d) => { asked = true; d.accept(); });
   await page.click("#reset");
   await expect(page.locator("#toast")).toContainText("prop");
-  expect(asked).toBe(false);
+  await expect(page.locator("dialog.ui-ask")).toHaveCount(0);
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
   await expect(page.locator("#acct .bal")).toHaveText(bal);
 });

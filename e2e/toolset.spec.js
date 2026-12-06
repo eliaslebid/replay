@@ -2,6 +2,7 @@
 // name and comes back after a reload; the flyouts, the favourites and the toolbar of the
 // selected drawing.
 const { test, expect } = require("@playwright/test");
+const { answerAll } = require("./ask");
 const { tipOf } = require("./tip");
 const { arm } = require("./arm");
 const { chartsReady } = require("./ready");
@@ -55,7 +56,7 @@ for (const group of GROUPS) {
   test("every tool of the " + group + " group draws, is stored under its name and survives a reload", async ({ page }) => {
     test.setTimeout(120000);
     await open(page);
-    page.on("dialog", (d) => d.accept("A note"));
+    await answerAll(page, "A note");
     const tools = await R(page, (g) => window.ReplayTools.GROUPS.filter((x) => x.id === g)[0].sections
       .reduce((all, s) => all.concat(s[1]), []), group);
     expect(tools.length).toBeGreaterThan(0);

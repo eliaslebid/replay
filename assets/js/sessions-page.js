@@ -178,12 +178,15 @@
       $("stratError").textContent = "";
       $("stratSave").textContent = "Update strategy";
       $("stratName").focus();
-    } else if (confirm("Delete the strategy “" + s.name + "”? Sessions that use it lose their checklist; trades already taken keep their ticks.")) {
-      Se.removeStrategy(storage, s.id);
-      Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
-      if (editing && editing.id === s.id) clearStrategyForm();
-      renderStrategies();
-      render();
+    } else {
+      UI.confirm({ title: "Delete the strategy “" + s.name + "”?", text: "Sessions that use it lose their checklist; trades already taken keep their ticks.", ok: "Delete strategy", danger: true }).then(function (yes) {
+        if (!yes) return;
+        Se.removeStrategy(storage, s.id);
+        Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
+        if (editing && editing.id === s.id) clearStrategyForm();
+        renderStrategies();
+        render();
+      });
     }
   }
   function setStrategy(id, strategyId) {
@@ -237,11 +240,12 @@
     } else if (act === "delete") {
       var t = Se.get(storage, id);
       if (!t) return;
-      if (confirm("Delete “" + t.name + "” and its " + t.journal.length + (t.journal.length === 1 ? " trade" : " trades") + "? This cannot be undone.")) {
+      UI.confirm({ title: "Delete “" + t.name + "”?", text: "Its " + t.journal.length + (t.journal.length === 1 ? " trade goes" : " trades go") + " with it. This cannot be undone.", ok: "Delete session", danger: true }).then(function (yes) {
+        if (!yes) return;
         Se.remove(storage, id, true);
         if (window.ReplayShots) window.ReplayShots.removeSession(id).catch(function () {});
         render();
-      }
+      });
     }
   }
 

@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { answerNext } = require("./ask");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 test("required rules gate the ticket; ticks reach the journal and the review", async ({ page }) => {
@@ -84,7 +85,7 @@ test("a strategy is edited with its rule ids kept, and deleting it clears the se
   await page.click("#createBtn");
   const sel = page.locator("article.sess", { has: page.locator(".sname", { hasText: "Uses it" }) }).locator("select[data-act=strategy]");
   await expect(sel.locator("option:checked")).toHaveText("<b>Raid</b>");
-  page.once("dialog", (d) => d.accept());
+  await answerNext(page, true);
   await page.click('#stratList [data-act="delete"]');
   await expect(page.locator("#stratList article")).toHaveCount(0);
   await expect(sel.locator("option:checked")).toHaveText("No checklist");
