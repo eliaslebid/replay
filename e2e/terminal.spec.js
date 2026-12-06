@@ -24,14 +24,19 @@ const R = (page, fn, arg) => page.evaluate(fn, arg);
 const tfButtons = (page) => R(page, () => [...document.querySelectorAll("#tfbar button")].map((b) => ({
   id: b.dataset.tf, text: b.textContent, on: b.getAttribute("aria-pressed") === "true", shown: b.offsetWidth > 0 })));
 
-test("the timeframes are a row of buttons: every timeframe of the session, the one in use pressed", async ({ page }) => {
+const M5_ALL = ["5m", "10m", "15m", "30m", "45m", "1h", "2h", "3h", "4h", "12h", "1d", "1w", "1M"];
+const shownTf = async (page) => (await tfButtons(page)).filter((b) => b.shown);
+
+test("the toolbar pins 5m, 15m, 1h, 4h and D; the arrow holds every timeframe; the one in use is pressed", async ({ page }) => {
   await open(page);
   const list = await tfButtons(page);
-  expect(list.map((b) => b.text)).toEqual(["5m", "10m", "15m", "30m", "45m", "1h", "2h", "3h", "4h", "12h", "D", "W", "M"]);
+  // Every timeframe of the clock has a button in the markup, in list order; the pinned ones and the pressed one show.
+  expect(list.map((b) => b.id)).toEqual(M5_ALL);
+  expect((await shownTf(page)).map((b) => b.id)).toEqual(["5m", "15m", "1h", "4h", "1d"]);
+  expect((await shownTf(page)).map((b) => b.text)).toEqual(["5m", "15m", "1h", "4h", "D"]);
   expect(list.filter((b) => b.on).map((b) => b.id)).toEqual(["5m"]);
-  expect(list.every((b) => b.shown)).toBe(true);
-  // The same list sits behind the arrow after the buttons.
-  expect(await R(page, () => [...document.getElementById("tf").options].map((o) => o.value))).toEqual(list.map((b) => b.id));
+  // The same thirteen sit behind the arrow, in order.
+  expect(await R(page, () => [...document.getElementById("tf").options].map((o) => o.value))).toEqual(M5_ALL);
 
   await page.click('#tfbar button[data-tf="1h"]');
   expect(await R(page, () => window.__replay.S.tf)).toBe("1h");
@@ -52,13 +57,13 @@ test("the timeframes are a row of buttons: every timeframe of the session, the o
   await expect(page.locator('#tfbar button[data-tf="1d"]')).toHaveAttribute("aria-pressed", "true");
 });
 
-test("a session on the M1 clock has the 1, 2 and 3 minute buttons as well", async ({ page }) => {
+test("a session on the M1 clock pins 1m as well, and the arrow holds all sixteen", async ({ page }) => {
   await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
   const list = await tfButtons(page);
   expect(list.map((b) => b.text).slice(0, 4)).toEqual(["1m", "2m", "3m", "5m"]);
   expect(list.length).toBe(16);
-  // At this width three of the sixteen wait in the list.
-  expect(list.filter((b) => !b.shown).map((b) => b.id)).toEqual(["2m", "3m", "45m"]);
+  expect((await shownTf(page)).map((b) => b.id)).toEqual(["1m", "5m", "15m", "1h", "4h", "1d"]);
+  expect(await R(page, () => [...document.getElementById("tf").options].map((o) => o.value))).toEqual(list.map((b) => b.id));
   await page.click('#tfbar button[data-tf="1m"]');
   expect(await R(page, () => window.__replay.S.tf)).toBe("1m");
   await expect(page.locator("#chart .chartlegend .ltitle")).toHaveText("EURUSD · M1");
@@ -77,7 +82,7 @@ test("at 1440 wide the three bars are one row each and the chart column reads to
       panel: box(".panel"), h: window.innerHeight,
       fit: inside(".topbar > *", ".topbar") && inside("#rangebar > *", "#rangebar") && inside("#quickbar > *", "#quickbar") };
   });
-  expect(g.top.h).toBeLessThanOrEqual(46);
+  expect(g.top.h).toBeLessThanOrEqual(42);
   expect(g.range.h).toBeLessThanOrEqual(38);
   expect(g.play.h).toBeLessThanOrEqual(46);
   expect(g.fit).toBe(true);
@@ -93,16 +98,31 @@ test("at 1440 wide the three bars are one row each and the chart column reads to
   expect(g.chart.h).toBeGreaterThan(500);
 });
 
-test("on a narrower screen the less used timeframes step back into the list, never the one in use", async ({ page }) => {
-  await page.setViewportSize({ width: 1300, height: 800 });
-  await open(page);
-  let shown = (await tfButtons(page)).filter((b) => b.shown).map((b) => b.id);
-  expect(shown).toEqual(["5m", "15m", "30m", "1h", "4h", "1d", "1w", "1M"]);
-  await page.selectOption("#tf", "45m");
-  shown = (await tfButtons(page)).filter((b) => b.shown).map((b) => b.id);
-  expect(shown).toContain("45m");
-  await expect(page.locator('#tfbar button[data-tf="45m"]')).toHaveAttribute("aria-pressed", "true");
-});
+for (const width of [1440, 1300]) {
+  test("at " + width + " wide a timeframe picked from the arrow shows as one more button in list order, and a pinned one hides it again", async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page);
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["5m", "15m", "1h", "4h", "1d"]);
+    await page.selectOption("#tf", "45m");
+    expect(await R(page, () => window.__replay.S.tf)).toBe("45m");
+    await expect(page.locator('#tfbar button[data-tf="45m"]')).toHaveAttribute("aria-pressed", "true");
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["5m", "15m", "45m", "1h", "4h", "1d"]);
+    expect((await shownTf(page)).filter((b) => b.on).map((b) => b.id)).toEqual(["45m"]);
+    await page.selectOption("#tf", "1h");
+    await expect(page.locator('#tfbar button[data-tf="1h"]')).toHaveAttribute("aria-pressed", "true");
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["5m", "15m", "1h", "4h", "1d"]);
+  });
+
+  test("at " + width + " wide on the M1 clock the toolbar shows 1m, 5m, 15m, 1h, 4h and D, and an unpinned pick joins them in list order", async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, "sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["1m", "5m", "15m", "1h", "4h", "1d"]);
+    await page.selectOption("#tf", "3m");
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["1m", "3m", "5m", "15m", "1h", "4h", "1d"]);
+    await page.selectOption("#tf", "5m");
+    expect((await shownTf(page)).map((b) => b.id)).toEqual(["1m", "5m", "15m", "1h", "4h", "1d"]);
+  });
+}
 
 test("the range buttons set how much of the chart is on screen", async ({ page }) => {
   await open(page);

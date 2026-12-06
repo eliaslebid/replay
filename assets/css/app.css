@@ -15,7 +15,7 @@
 
   --serif: var(--ff); --sans: var(--ff); --mono: var(--ff);
 
-  --bar-h: 44px;
+  --bar-h: 40px;
   --rail-w: 52px;
   --panel-w: 336px;
 }
@@ -44,23 +44,20 @@ a:hover { color: var(--amber-lift); }
 }
 .skip:focus { left: 0; }
 
-/* --- the chart toolbar: symbol, timeframes, chart settings ---------------------- */
+/* --- the chart toolbar: brand, symbol, timeframes, chart settings, session ------- */
 .topbar {
-  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: var(--bar-h); padding: 4px 10px;
+  grid-area: top; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: var(--bar-h); min-height: var(--bar-h); padding: 0 8px;
   border-bottom: 1px solid var(--line); background: var(--ink-2); min-width: 0;
 }
-.brand {
-  display: flex; align-items: baseline; gap: 7px; text-decoration: none;
-  color: var(--text); font-family: var(--serif); font-size: 1.1rem; white-space: nowrap;
+.mark {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--amber); color: var(--am-ink);
+  display: grid; place-items: center; margin-right: 6px; flex: none; text-decoration: none;
 }
-.brand:hover { color: var(--amber); }
-.brand span {
-  font-family: var(--mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--amber); border: 1px solid var(--amber); border-radius: 3px; padding: 1px 4px;
-}
-.tsep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+.mark:hover { color: var(--am-ink); background: var(--amber-lift); }
+.mark .ic { width: 16px; height: 16px; }
+.tsep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .grow { flex: 1 1 0; min-width: 0; }
-/* Controls on the bars are flat until hovered or on. */
+/* Controls on the bars are flat until hovered or on: 30px tall, 6px radius. */
 .topbar select, .topbar button, .rangebar select, .rangebar button:not(.btn-amber) {
   background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--text-2); white-space: nowrap;
 }
@@ -69,23 +66,37 @@ a:hover { color: var(--amber-lift); }
 }
 .topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
 .rangebar button[aria-pressed="true"] { background: var(--ink-3); color: var(--amber); }
-.topbar #symbol, .topbar [data-for="symbol"] { font-weight: 600; font-size: .9rem; color: var(--text); }
-.tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
-.tfbar button { padding: 5px 5px; font-size: .77rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.tfbar button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-/* The full list of timeframes sits behind the arrow after the buttons. */
-.chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
-.topbar .chartbar select, .topbar .chartbar button { padding: 5px 6px; }
-.topbar .tsep { margin: 0 4px; }
-.topbar > button { padding: 5px 6px; }
-.topbar #undoBtn, .topbar #redoBtn { font-size: 1rem; padding: 3px 5px; }
-.synclabel { display: none; }
-.sesslink {
-  font-family: var(--mono); font-size: .72rem; color: var(--text-2); text-decoration: none; white-space: nowrap;
-  max-width: 16ch; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto;
-  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; background: var(--ink-3); margin-left: 3px;
+.topbar button, .topbar .ui-select, .topbar .sesschip, .topbar .statslink {
+  height: 30px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font-size: 12px; white-space: nowrap;
 }
-.sesslink:hover { color: var(--amber); border-color: var(--amber); }
+.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"] { background: var(--am-bg); color: var(--amber); }
+.topbar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--amber); border-color: transparent; }
+.topbar .tbi { display: inline-flex; flex: none; }
+.topbar #volBtn, .topbar #dxyBtn { padding: 0 6px; }
+.topbar .tbi .ic, .topbar .ui-icononly .ui-ic .ic { width: 16px; height: 16px; }
+.topbar #symbol, .topbar [data-for="symbol"] { font-weight: 600; font-size: 13px; color: var(--text); }
+.topbar [data-for="symbol"] .tbi { color: var(--text-3); }
+.topbar [data-for="symbol"] .ui-chev { display: none; }
+.tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.tfbar button { padding: 0 6px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tfbar button[aria-pressed="true"] { font-weight: 600; }
+/* A timeframe shows when the toolbar pins it or when it is the one in use; the rest wait behind the arrow. */
+.tfbar button:not([data-pin]):not([aria-pressed="true"]) { display: none; }
+.topbar .ui-select.ui-arrow { width: 22px; padding: 0; justify-content: center; }
+.chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
+.topbar #undoBtn, .topbar #redoBtn, .topbar #snap, .topbar #styleBtn, .topbar #themeBtn, .topbar #keysBtn { width: 30px; padding: 0; justify-content: center; }
+.synclabel { display: none; }
+/* The session and the statistics: flat chips before the icon buttons. */
+.sesschip, .statslink { position: relative; color: var(--text-2); text-decoration: none; }
+.sesschip:hover, .statslink:hover { background: var(--ink-3); color: var(--text); }
+.sesschip .tbi { color: var(--text-3); }
+#sessLink {
+  color: inherit; text-decoration: none; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#sessLink::after { content: ""; position: absolute; inset: 0; }   /* the whole chip is the link */
+.sesschip:focus-within { outline: 2px solid var(--amber-lift); outline-offset: 2px; }
+.sesschip #sessLink:focus-visible { outline: 0; }
 
 select, input, button {
   font-family: var(--sans); font-size: .82rem; color: var(--text);
@@ -167,7 +178,6 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 
 /* --- side panel ----------------------------------------------------------- */
 .panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
-.panelhead { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; min-height: 28px; }
 .box {
   background: var(--ink); border: 1px solid var(--line);
   border-radius: 9px; padding: 13px; margin-bottom: 12px;
@@ -241,24 +251,16 @@ tbody tr:hover { background: var(--ink-3); }
 .veil[hidden] { display: none; }
 
 /* --- responsive ----------------------------------------------------------- */
-@media (max-width: 1500px) {
-  /* Sixteen timeframes (a session on the M1 clock) are three too many for this width. */
-  .tfbar:has(button[data-tf="1m"]) button[data-tf="2m"], .tfbar:has(button[data-tf="1m"]) button[data-tf="3m"],
-  .tfbar:has(button[data-tf="1m"]) button[data-tf="45m"] { display: none; }
-  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
-}
-@media (max-width: 1700px) {
-  /* With more than one chart the sync switches join the toolbar. */
-  .chartwrap.multi .tfbar button[data-tf="2m"], .chartwrap.multi .tfbar button[data-tf="3m"], .chartwrap.multi .tfbar button[data-tf="10m"],
-  .chartwrap.multi .tfbar button[data-tf="45m"], .chartwrap.multi .tfbar button[data-tf="2h"], .chartwrap.multi .tfbar button[data-tf="3h"],
-  .chartwrap.multi .tfbar button[data-tf="12h"] { display: none; }
-  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
+/* With more than one chart the sync switches still sit inline in the toolbar, so it may wrap. */
+.chartwrap.multi .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+@media (max-width: 1399px) {
+  /* The toolbar's words give way to their icons; the names stay in the DOM, in aria-labels and titles. */
+  .topbar .tlab { display: none; }
+  .topbar #indBtn, .topbar .statslink { width: 30px; padding: 0; justify-content: center; }
+  #sessLink { max-width: 10ch; }
 }
 @media (max-width: 1400px) {
-  /* A narrower chart column keeps the bars on one row: the less used timeframes and ranges
-     step back into the list (the timeframe in use always keeps its button). */
-  .tfbar button[data-tf="2m"], .tfbar button[data-tf="3m"], .tfbar button[data-tf="10m"], .tfbar button[data-tf="45m"],
-  .tfbar button[data-tf="2h"], .tfbar button[data-tf="3h"], .tfbar button[data-tf="12h"] { display: none; }
+  /* A narrower chart column keeps the bars on one row: the less used ranges step back. */
   .ranges button[data-range="91"], .ranges button[data-range="182"] { display: none; }
   .rangebar .clkbadge { display: none; }
   .quickbar { gap: 8px; }
@@ -270,7 +272,8 @@ tbody tr:hover { background: var(--ink-3); }
   .appmain { grid-template-columns: 1fr; height: auto; }
   .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto; }
   .panel { max-height: none; overflow: visible; }
-  /* No room for a row of timeframes: the list takes its place. */
+  /* No room for a row of timeframes: the list takes its place, and the toolbar may wrap. */
+  .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
   .tfbar { display: none; }
   .topbar .ui-select.ui-arrow .ui-label { display: inline; }
   .rangebar .clock { flex-basis: 100%; order: 9; }

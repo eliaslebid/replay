@@ -235,7 +235,7 @@
 
     /* ---- select ------------------------------------------------------------ */
     function select(sel) {
-      var btn, lab;
+      var btn, lab, slot = null;
       if (sel._ui || sel.multiple || sel.hasAttribute("data-ui-native")) return;
       btn = el("button", "ui-select");
       lab = el("span", "ui-label");
@@ -243,7 +243,11 @@
       btn.setAttribute("aria-haspopup", "listbox");
       btn.setAttribute("aria-expanded", "false");
       if (sel.id) btn.setAttribute("data-for", sel.id);
-      if (sel.getAttribute("data-ui")) btn.className += " ui-" + sel.getAttribute("data-ui");   // data-ui="arrow": the chevron alone
+      if (sel.getAttribute("data-ui") === "icon") {   // data-ui="icon": the chosen option's icon and the chevron, no text
+        btn.className += " ui-icononly";
+        slot = el("span", "ui-ic");
+        btn.appendChild(slot);
+      } else if (sel.getAttribute("data-ui")) btn.className += " ui-" + sel.getAttribute("data-ui");   // data-ui="arrow": the chevron alone
       btn.appendChild(lab);
       btn.appendChild(ic("chev")).classList.add("ui-chev");
       sel.parentNode.insertBefore(btn, sel.nextSibling);
@@ -253,6 +257,7 @@
       function paint() {
         var o = sel.options[INDEX.get.call(sel)], name = nameOf(sel);
         lab.textContent = o ? o.textContent : "";
+        if (slot) slot.innerHTML = o && root.Icons ? root.Icons.svg(o.getAttribute("data-icon")) : "";
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
         if (sel.title) btn.title = sel.title; else btn.removeAttribute("title");

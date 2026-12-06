@@ -64,5 +64,13 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.click("#dxyBtn");
   await page.waitForFunction(() => window.__replay.panes()[0].refShown > 0);
   await page.waitForTimeout(800); await shot("24-dxy");
+
+  // The toolbar at the widths it is tuned for: one chart on the M1 clock (the widest), and four charts (it may wrap).
+  for (const w of [1280, 1440, 1600]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await app("sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1"); await shot("25-toolbar-" + w);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 }); await app("sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
+  await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("26-toolbar-four-1280");
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

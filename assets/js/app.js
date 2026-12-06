@@ -47,6 +47,16 @@
   var session = (wanted && St.load(storage, wanted)) || St.load(storage);
   if (wanted && session.id === wanted) Se.setCurrent(storage, wanted);
   $("sessLink").textContent = session.name;
+  $("sessLink").title = "Sessions: " + session.name;
+  (function () {   // the instrument's button leads with a search icon, inside the kit's button
+    var b = $("symbol")._ui && $("symbol")._ui.button, i;
+    if (!b) return;
+    i = document.createElement("span");
+    i.className = "tbi";
+    i.setAttribute("aria-hidden", "true");
+    i.innerHTML = Icons.svg("search");
+    b.insertBefore(i, b.firstChild);
+  })();
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -1791,6 +1801,9 @@
 
   /* The row of timeframe buttons mirrors the list behind it: same timeframes, same choice. */
   var TF_SHORT = { "1d": "D", "1w": "W", "1M": "M" };
+  /* The toolbar pins these (those the session's clock offers); the rest wait behind the arrow
+     until picked. */
+  var TF_PINNED = ["1m", "5m", "15m", "1h", "4h", "1d"];
   var tfSig = null;
   function paintTf() {
     var sel = $("tf"), bar = $("tfbar"), ids = [], k;
@@ -1798,7 +1811,7 @@
     if (ids.join("|") !== tfSig) {
       tfSig = ids.join("|");
       bar.innerHTML = ids.map(function (id, n) {
-        return '<button data-tf="' + esc(id) + '" title="' + esc(sel.options[n].textContent) + '" aria-pressed="false">' + esc(TF_SHORT[id] || id) + "</button>";
+        return '<button data-tf="' + esc(id) + '"' + (TF_PINNED.indexOf(id) >= 0 ? ' data-pin="1"' : "") + ' title="' + esc(sel.options[n].textContent) + '" aria-pressed="false">' + esc(TF_SHORT[id] || id) + "</button>";
       }).join("");
     }
     for (k = 0; k < bar.children.length; k++) {

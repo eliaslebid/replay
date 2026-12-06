@@ -19,6 +19,7 @@
 <main class="appmain">
   <div class="chartwrap">
     <header class="topbar" aria-label="Chart toolbar">
+      <a class="mark" href="../" data-icon="candles" title="SMC Replay" aria-label="SMC Replay home"></a>
       <label for="symbol" class="visually-hidden">Symbol</label>
       <select id="symbol" aria-label="Instrument"></select>
       <i class="tsep" aria-hidden="true"></i>
@@ -28,14 +29,14 @@
       <i class="tsep" aria-hidden="true"></i>
       <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
       <label for="ctype" class="visually-hidden">Chart type</label>
-      <select id="ctype" aria-label="Chart type">
+      <select id="ctype" aria-label="Chart type" data-ui="icon">
         <option value="candles" data-icon="candles">Candles</option><option value="hollow" data-icon="hollow">Hollow</option><option value="bars" data-icon="bars">Bars</option>
         <option value="line" data-icon="line">Line</option><option value="area" data-icon="area">Area</option><option value="ha" data-icon="candles">Heikin Ashi</option>
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
       <button id="dxyBtn" aria-pressed="false" disabled title="Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis">DXY</button>
-      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
-      <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
+      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" aria-label="Indicators" title="Indicators drawn from the bars revealed so far"><span class="tbi" data-icon="fx" aria-hidden="true"></span><span class="tlab">Indicators</span></button>
+      <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock" data-ui="icon">
         <option value="1" data-icon="l1">1 chart</option><option value="2" data-icon="l2">2 charts</option><option value="4" data-icon="l4">4 charts</option>
       </select>
       <span class="syncbox" id="syncBox" role="group" aria-label="Sync between charts" hidden>
@@ -47,8 +48,12 @@
       </span>
       </div>
       <span class="grow"></span>
+      <span class="sesschip"><span class="tbi" data-icon="folder" aria-hidden="true"></span><a id="sessLink" href="sessions/" title="Sessions">Default</a></span>
+      <a class="statslink" href="analytics/" aria-label="Stats" title="Journal statistics"><span class="tbi" data-icon="stats" aria-hidden="true"></span><span class="tlab">Stats</span></a>
+      <i class="tsep" aria-hidden="true"></i>
       <button id="undoBtn" data-icon="undo" title="Undo the last drawing change (⌘Z)" aria-label="Undo"></button>
       <button id="redoBtn" data-icon="redo" title="Redo (⇧⌘Z)" aria-label="Redo"></button>
+      <i class="tsep" aria-hidden="true"></i>
       <button id="snap" data-icon="camera" title="Download a PNG of the chart" aria-label="Download a PNG of the chart"></button>
       <button id="styleBtn" data-icon="sliders" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog"></button>
       <button id="themeBtn" data-icon="sun" aria-pressed="false" title="Light theme" aria-label="Theme"></button>
@@ -145,12 +150,6 @@
   </div>
 
   <aside class="panel" aria-label="Trading panel">
-    <div class="panelhead">
-      <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
-      <span class="grow"></span>
-      <a id="sessLink" class="sesslink" href="sessions/" title="Sessions">Default</a>
-      <a class="sesslink" href="analytics/" title="Journal statistics">Stats</a>
-    </div>
     <p class="banner bad" id="staleBanner" role="alert" hidden>This session was changed or deleted in another tab. Reload to continue.</p>
     <p class="banner" id="propBanner" role="status" hidden></p>
     <section class="box" id="propBox" hidden>

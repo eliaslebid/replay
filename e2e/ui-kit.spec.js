@@ -749,3 +749,69 @@ test("in the light theme the coloured buttons and links stay legible, and no lin
   });
   for (const w of worst) { expect(w.ratio, w.q + " " + w.color).toBeGreaterThan(3); if (w.q === ".hint a") expect(w.color).not.toBe("rgb(0, 0, 238)"); }
 });
+
+/* ---- the toolbar: brand, session, pinned timeframes ---------------------------- */
+test("the chart-type button is an icon with the chevron: no visible text, a name that says the type, and the icon follows the pick", async ({ page }) => {
+  await open(page);
+  const btn = page.locator('.ui-select[data-for="ctype"]');
+  const pathOf = () => btn.locator(".ui-ic:not(.ui-chev) svg path").getAttribute("d");
+  await expect(btn).toBeVisible();
+  expect(await btn.evaluate((b) => [...b.querySelectorAll(".ui-label")].every((l) => l.offsetWidth === 0))).toBe(true);   // the word is not on show
+  expect(await btn.evaluate((b) => b.innerText.trim())).toBe("");
+  expect(await pathOf()).toBe(await R(page, () => Icons.PATHS.candles));
+  await expect(btn).toHaveAttribute("aria-label", "Chart type: Candles");
+  await btn.click();
+  await page.locator('.ui-pop [role=option]', { hasText: "Line" }).click();
+  expect(await R(page, () => document.getElementById("ctype").value)).toBe("line");
+  expect(await pathOf()).toBe(await R(page, () => Icons.PATHS.line));
+  await expect(btn).toHaveAttribute("aria-label", "Chart type: Line");
+  await expect(page.locator('.ui-select[data-for="layoutSel"] .ui-ic:not(.ui-chev) svg path')).toHaveAttribute("d", await R(page, () => Icons.PATHS.l1));
+});
+
+// Task 2: add the 2- and 4-chart cases once the sync switches live in the layout picker.
+for (const clk of ["m5", "m1"]) {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
+    test("the toolbar is one row with one chart at " + vp.width + " wide on the " + clk.toUpperCase() + " clock, and carries the session and the statistics", async ({ page }) => {
+      await page.setViewportSize(vp);
+      await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
+      await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+      const g = await R(page, () => {
+        const bar = document.querySelector(".topbar");
+        const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
+        const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+        const first = kids[0].getBoundingClientRect(), last = kids[kids.length - 1].getBoundingClientRect();
+        return { n: kids.length, sw: bar.scrollWidth, cw: bar.clientWidth, h: bar.getBoundingClientRect().height,
+          off: Math.max.apply(null, kids.map((e) => Math.abs(mid(e) - mid(kids[0])))),
+          // the free space in the row: what the spacer got, and what is left between the first and last child
+          slack: bar.querySelector(".grow").getBoundingClientRect().width,
+          span: bar.clientWidth - (last.right - first.left),
+          panelhead: document.querySelectorAll(".panelhead").length };
+      });
+      expect(g.n).toBeGreaterThan(12);
+      expect(g.off, "every child on the bar's centre line").toBeLessThanOrEqual(2);   // the children differ in height, so the centre line stands for "top within 2px"
+      expect(g.h).toBeLessThanOrEqual(42);
+      expect(g.sw).toBeLessThanOrEqual(g.cw + 1);
+      expect(g.slack).toBeGreaterThanOrEqual(8);
+      expect(g.span).toBeGreaterThanOrEqual(8);
+      expect(g.panelhead).toBe(0);
+      for (const sel of ["#sessLink", 'a[href="analytics/"]', "a.mark"]) {
+        await expect(page.locator(".topbar " + sel)).toBeVisible();
+      }
+      // At 1400 and above the words are on show; below it the icons stand for them, with the names kept.
+      const words = await R(page, () => ({ ind: document.querySelector("#indBtn .tlab").offsetWidth > 0, stats: document.querySelector(".statslink .tlab").offsetWidth > 0,
+        indName: document.getElementById("indBtn").getAttribute("aria-label"), statsName: document.querySelector(".statslink").getAttribute("aria-label") }));
+      expect(words.ind).toBe(vp.width >= 1400);
+      expect(words.stats).toBe(vp.width >= 1400);
+      expect(words.indName).toBe("Indicators");
+      expect(words.statsName).toBe("Stats");
+      expect(await R(page, () => document.getElementById("sessLink").title)).toContain("Default");
+    });
+  }
+}
+
+test("in a layout with more than one chart the toolbar may wrap, so the sync switches stay reachable", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#layoutSel", "4");
+  await expect(page.locator("#syncDraw")).toBeVisible();
+  expect(await R(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
