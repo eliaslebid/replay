@@ -22,7 +22,8 @@ against you.
   research detectors by fixtures
 - **A DXY pane and SMT divergence** — the dollar index under the candles on the same
   time axis and clock, and a mark where the pair takes a swing while the index holds
-  its matching extreme
+  its matching extreme; the drawing tools work on the index pane too, and what is drawn
+  there stays with the index under every pair
 - **Layouts** of 1, 2 or 4 charts on one clock, with symbol, timeframe, crosshair and
   drawing sync
 - **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export,
