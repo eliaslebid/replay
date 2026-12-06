@@ -1,0 +1,68 @@
+// node e2e/shots.js <outDir> [port] — pictures of the app's main states, for a before / after set.
+const { chromium } = require("@playwright/test");
+const out = process.argv[2] || "shots", base = "http://localhost:" + (process.argv[3] || 4190);
+(async () => {
+  require("fs").mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
+  const shot = (name) => page.screenshot({ path: out + "/" + name + ".png" });
+  const full = (name) => page.screenshot({ path: out + "/" + name + ".png", fullPage: true });
+  const app = async (query) => {
+    await page.goto(base + "/app/?" + (query || "sym=EURUSD&tf=5m&from=2025-03-03&at=600"));
+    await page.waitForSelector("#veil", { state: "hidden" });
+    await page.waitForFunction(() => window.__replay.panes().every((p) => p.ready));
+    await page.waitForTimeout(800);
+  };
+  const next = async (n) => { for (let i = 0; i < n; i++) await page.keyboard.press("n"); await page.waitForTimeout(300); };
+
+  await app(); await shot("01-workspace");
+  await page.click('.ui-select[data-for="layoutSel"]'); await shot("02-layout-menu"); await page.keyboard.press("Escape");
+  await page.click('.ui-select[data-for="tf"]'); await shot("03-timeframes"); await page.keyboard.press("Escape");
+  await page.click('.ui-date[data-for="start"]'); await shot("04-date"); await page.keyboard.press("Escape");
+  await page.click("#indBtn"); await shot("05-indicators"); await page.keyboard.press("Escape");
+  await page.click("#styleBtn"); await shot("06-chart-settings");
+  await page.click('.ui-color[data-for="csBodyUp"]'); await shot("07-colour-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await page.click('.ui-select[data-for="sizeMode"]'); await shot("08-ticket-units"); await page.keyboard.press("Escape");
+  await page.hover("#undoBtn"); await page.waitForTimeout(500); await shot("09-tooltip"); await page.mouse.move(700, 400);
+
+  // A position, then the same position closed from the table: the journal now holds one trade.
+  await page.click("#qBuy"); await next(6); await shot("10-position");
+  await page.click('.ptable button[data-a="close"]'); await next(3);
+
+  await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("11-confirm"); await page.keyboard.press("Escape");
+
+  const tool = "textLabel";
+  const group = await page.evaluate((t) => window.ReplayTools.group(t), tool);
+  if (!(await page.locator('.rail button[data-tool="' + tool + '"]').count())) {
+    await page.click('.rail button[data-flyout="' + group + '"]');
+    await page.click('#flyout button[data-pick="' + tool + '"]');
+  } else await page.click('.rail button[data-tool="' + tool + '"]');
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.3);
+  await page.waitForSelector("dialog.ui-ask[open]"); await shot("12-label-prompt"); await page.keyboard.press("Escape");
+
+  await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("13-four-charts"); await page.selectOption("#layoutSel", "1");
+  await page.click("#themeBtn"); await page.waitForTimeout(400); await shot("14-light");
+  await page.click('.ui-date[data-for="start"]'); await shot("15-light-date"); await page.keyboard.press("Escape");
+  await page.click('.ui-select[data-for="layoutSel"]'); await shot("16-light-menu"); await page.keyboard.press("Escape");
+  await page.click("#styleBtn"); await page.click('.ui-color[data-for="csBodyUp"]'); await shot("17-light-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("18-light-confirm"); await page.keyboard.press("Escape");
+  await page.click("#themeBtn");
+
+  await page.goto(base + "/app/sessions/"); await page.waitForTimeout(600); await full("19-sessions");
+  await page.goto(base + "/app/analytics/"); await page.waitForTimeout(600); await full("20-analytics");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light")); await page.waitForTimeout(300); await full("21-analytics-light");
+  await page.goto(base + "/app/sessions/"); await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light")); await page.waitForTimeout(600); await full("22-sessions-light");
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+
+  await page.setViewportSize({ width: 1280, height: 800 }); await app(); await shot("23-1280");
+
+  // The dollar index on its own pane: a session that has it.
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await app("sym=EURUSD&tf=15m&from=2026-11-30&at=120");
+  await page.waitForFunction(() => !document.getElementById("dxyBtn").disabled);
+  await page.click("#dxyBtn");
+  await page.waitForFunction(() => window.__replay.panes()[0].refShown > 0);
+  await page.waitForTimeout(800); await shot("24-dxy");
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

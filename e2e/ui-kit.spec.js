@@ -495,3 +495,19 @@ test("the replay stands still while the label prompt is open, and the label keep
   await page.click("#play");
   await expect(page.locator("#play")).not.toHaveText("Pause");
 });
+
+for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
+  test("nothing spills sideways at " + vp.width + " wide, on any page, in either theme", async ({ page }) => {
+    await page.setViewportSize(vp);
+    for (const path of PAGES) {
+      await open(page, path);
+      for (const theme of ["dark", "light"]) {
+        await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
+        const wide = await R(page, () => [...document.querySelectorAll(".topbar, .rangebar, .quickbar, .panel, .pagemain")]
+          .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className));
+        expect(wide).toEqual([]);
+        expect(await R(page, () => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      }
+    }
+  });
+}
