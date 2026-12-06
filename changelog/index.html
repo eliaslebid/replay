@@ -38,6 +38,15 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.8.0 — 6 December 2026</h2>
+        <p>The dollar index under the chart, and SMT divergence.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>A DXY pane.</strong> The <strong>DXY</strong> button in the toolbar puts the US dollar index in its own pane under the candles, on the chart's time axis and the session's clock, folded to the chart's timeframe. Each chart of a layout has its own. Volume, when it is on, sits between the candles and the index.</li>
+          <li><strong>SMT divergence</strong> in the Indicators panel: when a candle takes a swing high of the pair and the index has not taken its matching low by that candle's close, the taken high is marked <em>SMT</em> on the price pane and the low that held is marked in the index pane. Lows are the mirror; USDCAD and USDJPY are compared with the index on the same side. The swing strength is the one the structure indicator uses. A mark reads nothing after the candle that makes it.</li>
+          <li><strong>The dollar index in the data set</strong>: 447,596 five-minute and 2,167,397 one-minute bars from 2 January 2020 (Dukascopy <em>DOLLAR.IDX/USD</em>, bid). It is a reference series: it is not in the symbol list and cannot be traded. The 29 reopens where it jumps by more than EURUSD explains (its quarterly steps among them) are listed in the data, and SMT never compares across one.</li>
+        </ul>
+        
         <h2>0.7.2 — 6 December 2026</h2>
         <p>Candle colours.</p>
         <h3>Added</h3>

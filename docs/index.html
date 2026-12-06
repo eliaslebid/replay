@@ -259,8 +259,8 @@
         </ul>
         
         <h2 id="indicators">Indicators</h2>
-        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays, all
-        off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
+        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays and
+        <a href="#smt">SMT divergence</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
         Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
         only once the bars that confirm it have printed. On a higher timeframe the newest candle is
@@ -312,6 +312,50 @@
         candles, so as that window moves the oldest labels in it, the start of the EMA and the first
         day's VWAP can shift. Indicators are not
         drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
+        
+        <h3 id="smt">The dollar index pane and SMT divergence</h3>
+        <p>The <strong>DXY</strong> button in the toolbar puts the US dollar index in its own pane under
+        the candles, on every chart of a layout. It shares the chart's time axis, so a high in the pair
+        and the low under it in the index are on one vertical line, and it is folded to the chart's
+        timeframe from the same clock: a step reveals the same minutes in both. The pane's legend shows
+        the index candle under the crosshair. The index is there to be read against; it cannot be
+        charted on its own, traded or added to a session, and the drawing tools stay on the price
+        pane.</p>
+        <p><strong>SMT divergence</strong> (under <em>Intermarket</em> in the Indicators panel) marks the
+        moment the pair and the index stop mirroring each other. A pair quoted in dollars should make a
+        higher high when the index makes a lower low. The rule, on the chart's own candles:</p>
+        <ol>
+          <li>Take each swing high of the pair (the same swings, at the same swing strength, as
+              <em>Swings, BOS and MSS</em>).</li>
+          <li>The first later candle that trades above it, within 100 candles, is the candle that takes
+              it.</li>
+          <li>The index's matching level is its lowest low over the candles around the swing (the swing
+              strength either side).</li>
+          <li>If the index has not traded below that level by the close of the candle that took the
+              high, the two have diverged: a bearish SMT. A line labelled <em>SMT</em> runs along the
+              taken high from the swing to that candle, and in the index pane along the low that held.</li>
+        </ol>
+        <p>Lows are the mirror: the pair takes a swing low, the index does not take its matching high,
+        a bullish SMT. For USDCAD and USDJPY, where the dollar is the base, the index is compared on the
+        same side: the pair's high against the index's high. Touching a level exactly is not taking
+        it.</p>
+        <p>The mark is made on the candle that takes the swing and reads nothing after it. While that
+        candle is still forming it can appear and go; once it has closed it stays, also when the index
+        takes its level later, which the pane then shows. Only the pair leads: the case where the index
+        takes a level and the pair holds is not marked. There is no minimum size for a sweep, so on M5
+        and below many marks are sweeps by a fraction of a pip. Switching SMT on shows the index pane
+        with it; the pane can be switched off again while the marks stay on the candles. On EURUSD M15
+        on 30 November 2026 the 09:00 candle takes the 04:45 high of 1.09248 while the index holds
+        104.039; a test keeps that mark where it is.</p>
+        <p><strong>The index's data.</strong> It is Dukascopy's dollar index (<em>DOLLAR.IDX/USD</em>),
+        bid candles like everything else here, from 2 January 2020. It is shut for about three hours
+        after the New York close (17:00 to 20:00 New York), so the pane is empty there and a swing in
+        those hours gets no mark. Its level is not the cash index TradingView shows as DXY: it sits a
+        little away from it and, about once a quarter, reopens 0.2 to 0.45 lower than EURUSD's move over
+        the break explains, as a contract moving from one future to the next does. The build finds those
+        reopens (29 since 2020, by comparing each break with EURUSD) and SMT never compares a level
+        from before one with prices after it. Unlike the other indicators, SMT has no research detector
+        behind it; its tests are its definition.</p>
         
         <h2 id="layouts">Layouts: one, two or four charts</h2>
         <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
@@ -547,6 +591,10 @@
               bar. Spot FX has no central exchange, so it is not market-wide traded volume.
               Use it for relative activity, not absolute size. Shown in the optional volume pane.</li>
           <li>Gold has slightly fewer bars because its trading week is shorter.</li>
+          <li>The <a href="#smt">dollar index</a> behind the DXY pane is not in the table: it is a
+              reference series, not an instrument. It has 447,596 five-minute and 2,167,397 one-minute
+              bars from 2 January 2020, is shut about three hours a day, and has no bars on 15 weekdays
+              on which EURUSD trades (1 January, Good Friday, Christmas).</li>
           <li>The data set is refreshed by hand up to the previous day; it is not a real-time feed.</li>
         </ul>
         
@@ -861,6 +909,10 @@
               not on screen has none.</li>
           <li><strong>Small journals mislead.</strong> The checklist review and MinTRL are only as
               good as the number of trades behind them.</li>
+          <li><strong>SMT divergence is a drawing rule, not a tested edge.</strong> It has not been
+              through the research validation battery, it marks sweeps of any size, and the index it
+              reads is a futures-based contract with its own hours and quarterly steps
+              (see <a href="#smt">the index's data</a>).</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a
         setup only works with the tightest assumptions here, it does not work.</p>

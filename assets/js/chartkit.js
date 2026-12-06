@@ -340,7 +340,7 @@
        is made by adding a series one index past the last, so when volume comes or goes while
        the reference is charted, the reference is taken out and added again below it. */
     function syncSubPanes() {
-      var hadRef = !!ref, madeVol = false;
+      var hadRef = !!ref, hadVol = !!vol, madeVol = false, madeRef = false;
       if (ref && (!refOn || volOn !== !!vol)) {
         ref.detachPrimitive(refPrimitive);
         chart.removeSeries(ref);
@@ -360,7 +360,10 @@
         ref = chart.addSeries(L.CandlestickSeries, opts, vol ? 2 : 1);
         ref.attachPrimitive(refPrimitive);
         ref.setData(refKeyed);
+        madeRef = true;
       }
+      // Nothing came or went: the panes keep the sizes they have (the user may have dragged them).
+      if (!madeRef && !madeVol && hadRef === !!ref && hadVol === !!vol) return;
       // Volume alone keeps its 90 px. With the reference (or just after it left) the panes are
       // given shares instead: a height set in pixels is worked out from the other panes'
       // current heights, which are not settled while panes are being added and removed.
