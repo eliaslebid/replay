@@ -135,8 +135,10 @@
               <em>M5 clock</em>, and the Sessions page shows the same on each session.</li>
           <li><strong>It does not change.</strong> A session keeps its clock until you start it over
               with Load or Random, which drop the order book anyway; starting over chooses the clock
-              again, so an earlier session restarted that way moves to M1. A link made on the other
-              clock does not move a session that is already open: the app says so and ignores its bar.</li>
+              again, so an earlier session restarted that way moves to M1. Opening a link to another
+              start date starts the session over in the same way, and chooses the clock again, when the
+              session has no open or pending orders. A link made on the other clock does not move a
+              session that is already open: the app says so and ignores its bar.</li>
           <li><strong>Links.</strong> Copy link now adds <code>clk=m1</code> or <code>clk=m5</code>. A
               link that has a bar number and no <code>clk</code> is read as M5, because every link made
               before 0.7.0 counted five-minute bars. <code>clk=m5</code> on a link forces a new session
@@ -147,12 +149,13 @@
         </ul>
         
         <h3 id="m1-matters">Why the clock matters</h3>
-        <p>On 3 March 2025 a EURUSD long entered at 1.0499 at 15:30 UTC, with a stop at 1.0496 and a
-        target at 1.0502, three pips each way. The next five-minute bar, 15:30 to 15:35 UTC, traded from 1.04931 to
-        1.05036: through both levels. A 5-minute clock cannot say which came first, so it books the
-        stop, at <strong>&minus;1.26R</strong>. The 1-minute bars inside that candle show the target
-        printing in the first minute, with the low at 1.04961, a tenth of a pip above the stop. On the
-        1-minute clock the same order books the target, at <strong>+0.45R</strong>. Both results come
+        <p>On 4 March 2025 a EURUSD short entered at 1.05086 at 15:25 UTC, with a stop at 1.05116 and a
+        target at 1.05056, three pips each way. The next five-minute bar, 15:25 to 15:30 UTC, traded from
+        1.05040 to 1.05151: through both levels. A 5-minute clock cannot say which came first, so it
+        books the stop, at <strong>&minus;1.26R</strong>. The 1-minute bars inside that candle show the
+        target printing in the second minute, with the high until then at 1.05104, 1.2 pips under the
+        stop, and the stop reached only in the third. On the 1-minute clock the same order books the
+        target, at <strong>+0.45R</strong>. Both results come
         from the same fill engine and the same costs; only the bars differ. The window is kept as a
         test case in the project.</p>
         <p>The 5-minute clock books the stop on every candle that spans both levels, including the
@@ -192,11 +195,22 @@
         
         <h2 id="drawing">Drawing tools</h2>
         <p>The rail on the left of the chart (along the top of the chart on a phone, where it
-        scrolls sideways) holds eleven drawing tools: trend line, ray,
-        horizontal line, vertical line, rectangle, zone (fair value gap box), Fibonacci retracement,
-        text, price range, date range, and date &amp; price range. The long and short position
-        tools sit beside them and feed the order ticket.</p>
+        scrolls sideways) holds 83 drawing tools in seven groups: trend lines, channels and
+        pitchforks; Fibonacci and Gann tools; shapes, brushes and arrows; text and notes; chart
+        patterns, Elliott waves and cycles; measuring, forecasting and volume tools; and the long and
+        short position tools, which feed the order ticket.</p>
         <ul>
+          <li><strong>Groups.</strong> Each rail button holds one tool of its group. The small arrow
+              beside it opens the rest; picking one puts it on the button, where it stays for your
+              next visit.</li>
+          <li><strong>Colour and line.</strong> Selecting a drawing shows a small toolbar over the
+              chart: line colour, fill colour where the tool has one, line width, solid, dashed or
+              dotted, lock and remove. A change is saved with the drawing and can be undone. On a tool
+              drawn as a set of levels (channels, pitchforks, Fibonacci and Gann tools) the colour,
+              width and line style apply to every level at once; levels cannot be styled one by
+              one.</li>
+          <li><strong>Text.</strong> The text and note tools ask for their text in a browser prompt
+              when the drawing is placed, and again when you double-click the label.</li>
           <li><strong>Editing.</strong> Click a drawing to select it, then drag it, or one of its
               handles, to move or reshape it; a press-and-drag on a line does both at once.
               <kbd>Delete</kbd> removes the selected drawing and <kbd>Esc</kbd> lets go of it.
@@ -218,8 +232,9 @@
               drawing; <kbd>Esc</kbd> stops it.</li>
           <li><strong>Remove all.</strong> The bin button at the foot of the rail removes every
               drawing on the current instrument. <kbd>⌘Z</kbd> brings them back one at a time.</li>
-          <li><strong>Favourites.</strong> Right-click a tool on the rail to add it to, or remove it
-              from, your favourites strip.</li>
+          <li><strong>Favourites.</strong> The star beside a tool in its group's list, or a
+              right-click on a rail button, adds the tool to the favourites strip over the chart, or
+              takes it off.</li>
           <li><strong>Price range.</strong> The label shows the distance in pips and in dollars for
               one standard lot at the current pip value, so it matches the pip value used for
               sizing.</li>
@@ -272,8 +287,12 @@
         research strategy's own function, the gaps by its SIBI and BISI detectors, and the swings, BOS
         and MSS by its market-structure detector. Tests recompute each from the stored bars on three
         two-week windows (EURUSD in winter, EURUSD across a daylight-saving change, and gold in summer)
-        and hold the browser's version to them at every bar. EMA is checked against the pandas
-        <code>ewm</code> calculation and VWAP against the research definition. Indicators are not
+        and hold the browser's version to them there: the session levels at every bar close, the gaps
+        and the structure over the whole window at swing strengths 1 and 2, and, at sampled bars, EMA
+        at lengths 20 and 50 against the pandas <code>ewm</code> calculation and VWAP against the
+        research definition. On the chart, gaps, structure, EMA and VWAP are drawn from the newest 1,500
+        candles, so as that window moves the oldest labels in it, the start of the EMA and the first
+        day's VWAP can shift. Indicators are not
         drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
         
         <h2 id="layouts">Layouts: one, two or four charts</h2>
@@ -290,14 +309,16 @@
           <li><strong>Sync.</strong> Four toggles sit beside the layout menu. <em>Sym</em> and <em>TF</em>
               are off to begin with: switched on, they set every chart to the active chart's symbol or
               timeframe at once, and a change on any chart then goes to all of them. <em>Cross</em> is on
-              to begin with and shows the crosshair at the same time on every chart, at the same price
-              on a chart of the same symbol and at that candle's close on another. <em>Draw</em> is also
+              to begin with and shows the crosshair at the same time on every chart: at the same price
+              on a chart of the same symbol, and at that candle's close on a chart of another symbol
+              when that chart has a candle at that time (when it has none, its crosshair is
+              cleared). <em>Draw</em> is also
               on: a symbol's drawings show on every chart of that symbol. Off, a drawing shows only on
               the chart it was made on.</li>
           <li><strong>What is shared.</strong> Indicators, the theme, the time zone, the price scale and
               the chart type apply to every chart. Order lines are drawn on every chart of their symbol
               but can be dragged only on the active one.</li>
-          <li><strong>Small screens.</strong> Below 900&nbsp;px wide one chart is shown, the layout menu
+          <li><strong>Small screens.</strong> At 900&nbsp;px wide or less one chart is shown, the layout menu
               and the sync toggles are hidden, and the stored layout comes back when the window is wide
               enough.</li>
         </ul>
