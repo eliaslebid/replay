@@ -83,7 +83,9 @@
       <label class="chk"><input type="checkbox" id="indVwap" /> VWAP</label>
       <p class="indhead">Intermarket</p>
       <label class="chk"><input type="checkbox" id="indSmt" /> SMT divergence (DXY)</label>
-      <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
+      <p class="indhead">TradingView</p>
+      <div id="tvRows"></div>
+      <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN. The TradingView ports follow each script's own rules; sessions draw up to H4 and ranges up to H1.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
     <div class="rangebar" id="rangebar" role="toolbar" aria-label="Visible range, session date and price scale">
@@ -320,6 +322,12 @@
 <script src="../assets/js/lightweight-charts.standalone.production.js"></script>
 <script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
 <script src="../assets/js/calendar.js"></script>
+<script src="../assets/js/zones.js"></script>
+<script src="../assets/js/tvfractals.js"></script>
+<script src="../assets/js/tvwatermark.js"></script>
+<script src="../assets/js/tvsessions.js"></script>
+<script src="../assets/js/tvranges.js"></script>
+<script src="../assets/js/tvind.js"></script>
 <script src="../assets/js/indicators.js"></script>
 <script src="../assets/js/transform.js"></script>
 <script src="../assets/js/data.js"></script>

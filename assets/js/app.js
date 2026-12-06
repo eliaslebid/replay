@@ -1934,16 +1934,42 @@
     return IND.smtSpecs(IND.smt(candles, ref.slice(lo), { strength: session.prefs.ind.swing, inverse: v.inst.quote === "USD",
       seconds: v.tfSec, jumps: v.ref.inst.jumps || [] }));
   }
+  /* --- the TradingView ports (ReplayTvInd): the same candles, plus every revealed base bar --- */
+  var TVI = window.ReplayTvInd, TVS = window.ReplayTvSchema;
+  /* The pane's revealed base bars (context, then the clock's bars up to the cursor), kept per
+     pane: extended as the cursor moves on, rebuilt when the series changes or the cursor goes back. */
+  function tvBase(p) {
+    var v = p.view, c = p.tvBase;
+    if (!c || c.context !== v.context || c.contextLen !== v.context.length || c.bars !== v.bars || c.cursor > v.cursor) {
+      c = p.tvBase = { context: v.context, contextLen: v.context.length, bars: v.bars, cursor: v.cursor,
+        list: v.context.concat(v.bars.slice(0, v.cursor + 1)) };
+    }
+    for (var i = c.cursor + 1; i <= v.cursor; i++) c.list.push(v.bars[i]);
+    c.cursor = v.cursor;
+    return c.list;
+  }
+  /* The engines' context (spec §5) for one pane, or null before it has bars. */
+  function tvCtx(p) {
+    var v = p.view;
+    if (!v.inst || !v.bars[v.cursor]) return null;
+    return { candles: v.display.slice(-IND_CANDLES), base: tvBase(p), tfSec: v.tfSec, intraday: typeof v.unit === "number",
+      symbol: v.inst.symbol, mintick: Math.pow(10, -v.inst.digits), forex: v.inst.klass !== "metal" };
+  }
+  function tvAny() { return TVS.LIST.some(function (x) { return session.prefs.tv[x.id].on; }); }
   /* Compute and draw one pane's indicators. A pane with none on and none drawn is left alone. */
   function drawIndicators(p) {
-    var smt = smtSpecs(p), specs = indicatorSpecs(p).concat(smt.main);
+    var tv = tvAny() ? TVI.run(session.prefs.tv, tvCtx(p)) : { specs: [], watermark: null };
+    var smt = smtSpecs(p), specs = indicatorSpecs(p).concat(smt.main, tv.specs);
     if (specs.length || p.view.ind.length) p.setIndicators(specs);
     if (smt.ref.length || p.view.refInd.length) p.setRefOverlays(smt.ref);
+    if (tv.watermark || p.tvWatermark) p.setWatermark(tv.watermark);
+    p.tvWatermark = tv.watermark;
     if (p === activePane()) syncIndMenu();
   }
   /* The menu shows the settings; VWAP is off where the active pane's bars carry no volume. */
   function syncIndMenu() {
     var on = session.prefs.ind, vol = paneHasVolume(S);
+    TVS.LIST.forEach(function (x) { $("tvOn-" + x.id).checked = session.prefs.tv[x.id].on; });
     Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
     $("indVwap").disabled = !vol;
@@ -1975,6 +2001,33 @@
     });
     el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
   });
+  /* One row per TradingView port: its switch and the gear that opens its settings. The dialog
+     applies every edit at once without saving; Ok saves (and switches the port on), Cancel
+     puts the earlier values back. */
+  TVS.LIST.forEach(function (x) {
+    var row = document.createElement("div");
+    row.className = "chk tvrow";
+    row.innerHTML = '<label><input type="checkbox" id="tvOn-' + x.id + '" /> </label>' +
+      '<button type="button" class="tvgear" id="tvSet-' + x.id + '" title="Settings"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">' +
+      '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>';
+    row.querySelector("label").appendChild(document.createTextNode(x.name));
+    row.querySelector("button").setAttribute("aria-label", "Settings of " + x.name);
+    $("tvRows").appendChild(row);
+    $("tvOn-" + x.id).addEventListener("change", function () { session.prefs.tv[x.id].on = this.checked; indChanged(); });
+    $("tvSet-" + x.id).addEventListener("click", function () {
+      var pref = session.prefs.tv[x.id], was = pref.v;
+      closeIndMenu();
+      ReplayTvSettings.open({ id: x.id, values: was,
+        onChange: function (v) { pref.v = v; panes.forEach(drawIndicators); },
+        onDone: function (v) {
+          if (!v) { pref.v = was; panes.forEach(drawIndicators); return; }
+          pref.v = v;
+          pref.on = true;
+          indChanged();
+        } });
+    });
+  });
+  function tvDlgOpen() { var d = $("tvDlg"); return !!(d && d.open); }
   function indMenuOpen() { return !$("indMenu").hidden; }
   function closeIndMenu() {
     if (!indMenuOpen()) return;
@@ -2438,7 +2491,7 @@
   }
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
   document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
+    if (e.key !== "Escape" || tvDlgOpen()) return;   // in the TradingView settings Escape only cancels them
     $("ctxmenu").hidden = true;
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.
@@ -2449,7 +2502,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
@@ -2493,6 +2546,8 @@
     activate: function (k) { activate(k); },
     paneChart: function (k) { return panes[k] ? panes[k].chart : null; },
     ind: function () { return activePane().view.ind; },
+    tv: function () { return activePane().view.ind.filter(function (o) { return o.k.indexOf("tv") === 0; }); },
+    tvWatermark: function () { return activePane().tvWatermark || null; },
     indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
