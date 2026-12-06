@@ -222,3 +222,19 @@ test("Escape in the dialog only cancels the dialog", async ({ page }) => {
   expect(await R(page, () => window.__replay.session.prefs.tv.ranges.v.in_12)).toBe(4);
   expect(await R(page, () => window.__replay.chart.armed())).toBe(true);
 });
+
+test("on M1 the ports read five days of candles: the previous evening's ranges are still drawn late the next day", async ({ page }) => {
+  // the M1 clock at 03:00 UTC on Thursday 6 March 2025 (22:00 New York on Wednesday): 1,500 M1
+  // candles would reach back only to 02:00 UTC on the 5th, inside Tuesday evening's Asia range
+  await open(page, "sym=EURUSD&tf=1m&from=2025-03-04&clk=m1&at=3060");
+  expect(await R(page, () => window.__replay.S.tf)).toBe("1m");
+  expect(await R(page, () => new Date(window.__replay.session.clockTs * 1000).toISOString().slice(0, 13))).toBe("2025-03-06T03");
+  await turnOn(page, ["ranges"]);
+  await settings(page, "ranges");
+  await page.check("#tv-ranges-in_0");   // History: every evening, not only the latest
+  await page.click("#tvOk");
+  const asia = Date.parse("2025-03-05T01:00Z") / 1000, cbdr = Date.parse("2025-03-04T21:00Z") / 1000;
+  const ids = await R(page, () => window.__replay.tv().filter((o) => o.k === "tvbox").map((o) => o.id));
+  expect(ids).toContain("ranges:asia:" + asia + ":box");
+  expect(ids).toContain("ranges:cbdr:" + cbdr + ":box");
+});

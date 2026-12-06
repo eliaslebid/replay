@@ -1948,11 +1948,14 @@
     c.cursor = v.cursor;
     return c.list;
   }
-  /* The engines' context (spec §5) for one pane, or null before it has bars. */
+  /* The engines' context (spec §5) for one pane, or null before it has bars. The candles
+     reach back at least five days (7,200 on M1), so the previous evening's ranges and the
+     earlier sessions are whole on the small timeframes too; 1,500 from M5 up. */
+  var TV_DAYS = 5;
   function tvCtx(p) {
-    var v = p.view;
+    var v = p.view, n = Math.max(IND_CANDLES, Math.ceil(TV_DAYS * 86400 / v.tfSec));
     if (!v.inst || !v.bars[v.cursor]) return null;
-    return { candles: v.display.slice(-IND_CANDLES), base: tvBase(p), tfSec: v.tfSec, intraday: typeof v.unit === "number",
+    return { candles: v.display.slice(-n), base: tvBase(p), tfSec: v.tfSec, intraday: typeof v.unit === "number",
       symbol: v.inst.symbol, mintick: Math.pow(10, -v.inst.digits), forex: v.inst.klass !== "metal" };
   }
   function tvAny() { return TVS.LIST.some(function (x) { return session.prefs.tv[x.id].on; }); }
