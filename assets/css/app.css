@@ -6,22 +6,14 @@
    ========================================================================== */
 
 :root {
-  --ink:        #0b0e13;
-  --ink-2:      #11151c;
-  --ink-3:      #161b24;
-  --line:       #232a37;
-  --line-soft:  #1a202b;
-  --text:       #e8eaef;
-  --text-2:     #98a0ad;
-  --text-3:     #6b7483;
-  --amber:      #d9a441;
-  --amber-lift: #f2c46b;
-  --up:         #4cc286;
-  --down:       #e0687a;
+  /* The names this file grew up with, now aliases of the tokens in ui.css. */
+  --ink: var(--c0); --ink-2: var(--c1); --ink-3: var(--c2);
+  --line: var(--ln); --line-soft: var(--ln2);
+  --text: var(--t1); --text-2: var(--t2); --text-3: var(--t3);
+  --amber: var(--am); --amber-lift: var(--am-lift);
+  --down: var(--dn);
 
-  --serif: "Instrument Serif", Georgia, serif;
-  --sans:  "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --mono:  "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --serif: var(--ff); --sans: var(--ff); --mono: var(--ff);
 
   --bar-h: 44px;
   --rail-w: 52px;
@@ -32,7 +24,7 @@
 html, body { height: 100%; }
 body {
   margin: 0; background: var(--ink); color: var(--text);
-  font-family: var(--sans); font-size: 14px; overflow: hidden;
+  font-family: var(--sans); font-size: 13px; overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -403,12 +395,7 @@ tbody tr:hover { background: var(--ink-3); }
 .favbar button:hover { border-color: var(--line); color: var(--text); }
 
 /* --- light theme ------------------------------------------------------------- */
-:root[data-theme="light"] {
-  --ink: #f7f7f4; --ink-2: #efefea; --ink-3: #e4e4dd; --line: #d4d4cc; --line-soft: #e2e2da;
-  --text: #14171c; --text-2: #4b5361; --text-3: #6b7483; --amber: #a8741a; --amber-lift: #c08a2a;
-  --up: #1f9d61; --down: #c8404f;
-}
-:root[data-theme="light"] .veil { background: rgba(247, 247, 244, .86); }
+:root[data-theme="light"] .veil { background: rgba(252, 251, 248, .86); }
 :root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
 /* --- shortcuts sheet --------------------------------------------------------- */
 .keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;

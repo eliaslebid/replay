@@ -1,0 +1,30 @@
+/* ==========================================================================
+   SMC Replay — tokens and the control kit (ui.js).
+   Ink surfaces, hairlines, amber for "armed / chosen", green and red for
+   price only. One console face for everything.
+   ========================================================================== */
+:root {
+  --c0: #090c11; --c1: #0f131a; --c2: #161b24; --c3: #1e2530; --pop: #141922;
+  --ln: #242c39; --ln2: #1a212b;
+  --t1: #e7eaf0; --t2: #a5adba; --t3: #7f8898;
+  --am: #e2ab43; --am-lift: #f0c264; --am-ink: #16100a; --am-bg: rgba(226, 171, 67, .13);
+  --up: #3fc088; --up-ink: #06150e; --up-bg: rgba(63, 192, 136, .13);
+  --dn: #e8697d; --dn-ink: #1a070b; --dn-bg: rgba(232, 105, 125, .13);
+  --bl: #74aceb; --bl-bg: rgba(116, 172, 235, .12);
+  --sh: 0 18px 48px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
+  --ff: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+:root[data-theme="light"] {
+  --c0: #fcfbf8; --c1: #f4f3ee; --c2: #eceae3; --c3: #e1dfd6; --pop: #ffffff;
+  --ln: #d9d6cc; --ln2: #e6e4dc;
+  --t1: #14171c; --t2: #454d5a; --t3: #5d6675;
+  --am: #8f6210; --am-lift: #a8741a; --am-ink: #ffffff; --am-bg: rgba(143, 98, 16, .11);
+  --up: #13805a; --up-ink: #ffffff; --up-bg: rgba(19, 128, 90, .11);
+  --dn: #bf3347; --dn-ink: #ffffff; --dn-bg: rgba(191, 51, 71, .10);
+  --bl: #2b6cb8; --bl-bg: rgba(43, 108, 184, .10);
+  --sh: 0 18px 48px -14px rgba(30, 25, 10, .28), 0 2px 6px rgba(30, 25, 10, .1);
+}
+/* The app's type scale: every rem in app.css follows this. A console face is wider than the
+   sans it replaces, so the scale steps down with it. */
+html { font-size: 15px; }
+body { font-variant-ligatures: none; }
