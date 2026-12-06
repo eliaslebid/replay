@@ -23,6 +23,9 @@ against you.
 - **A DXY pane and SMT divergence** — the dollar index under the candles on the same
   time axis and clock, and a mark where the pair takes a swing while the index holds
   its matching extreme
+- **Five TradingView indicators** — AG FX - Watermark, WICK.ED Fractals and three BTA
+  Trading scripts (AM / PM, Sessions / Opens, Ranges), with their own inputs and a
+  settings dialog; credits in `assets/js/THIRD-PARTY-NOTICES.txt`
 - **Layouts** of 1, 2 or 4 charts on one clock, with symbol, timeframe, crosshair and
   drawing sync
 - **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export,

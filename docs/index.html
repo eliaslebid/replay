@@ -259,8 +259,9 @@
         </ul>
         
         <h2 id="indicators">Indicators</h2>
-        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays and
-        <a href="#smt">SMT divergence</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
+        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays,
+        <a href="#smt">SMT divergence</a> and five <a href="#tradingview">indicators from
+        TradingView</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
         Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
         only once the bars that confirm it have printed. On a higher timeframe the newest candle is
@@ -356,7 +357,144 @@
         reopens (29 since 2020, by comparing each break with EURUSD) and SMT never compares a level
         from before one with prices after it. Unlike the other indicators, SMT has no research detector
         behind it; its tests are its definition.</p>
-        
+
+        <h3 id="tradingview">Indicators from TradingView</h3>
+        <p>Five TradingView community indicators are rebuilt in the app under their original names,
+        with the same inputs and defaults, drawn by the scripts' rules as far as they could be read or
+        observed. They are under
+        <em>TradingView</em> in the Indicators panel, and like the overlays above they are drawn on
+        every chart of a layout, kept with the session, and computed from the bars revealed so far and
+        nothing else.</p>
+        <table>
+          <thead><tr><th>Indicator</th><th>Author</th><th>What it draws</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://www.tradingview.com/script/1n1Zab32-AG-FX-Watermark/"><strong>AG FX - Watermark</strong></a></td>
+                <td>AGFXTRADING</td><td>A title and a subtitle in a text block on the chart, and, in a
+                second block, the date and <em>symbol | timeframe</em>. Every timeframe.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/script/2o70sh19-WICK-ED-Fractals/"><strong>WICK.ED Fractals</strong></a></td>
+                <td>mit-wick</td><td>Bill Williams fractals: a triangle above a swing high and below a
+                swing low. Every timeframe.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts"><strong>BTA Trading Indicies AM / PM</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>Boxes over the parts of the New York day (AM, AM OTT,
+                Lunch, PM, PM OTT), and the same opens as Sessions / Opens.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/script/tZy3045w-bta-trading-sessions-opens/"><strong>BTA Trading Sessions / Opens</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>Boxes over the Asia, Frankfurt, London and New York
+                sessions, and lines at the daily, weekly and monthly opens, the New York midnight open and
+                the previous day's high and low.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts"><strong>BTA Trading Ranges</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>The CBDR, Asia and Flout ranges of each New York
+                evening, their size, and deviation lines above and below them.</td></tr>
+          </tbody>
+        </table>
+        <p>The watermark and the fractals are ports of their scripts' published source. The three BTA
+        scripts are closed-source, so they are rebuilt from how they behave on TradingView and from their
+        public list of inputs; they contain none of the author's code. The names keep the scripts' own
+        spellings (<em>Indicies</em>, and the watermark's <em>Tittle</em> field). The credits are in
+        <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</p>
+        <p><strong>Settings.</strong> The tick box beside a name switches the indicator on; the gear
+        beside it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
+        controls: the same fields, in the same order and groups, with a colour field and an opacity in
+        percent wherever the script has a colour. Every change shows on the chart at once.
+        <strong>Ok</strong> keeps the changes and switches the indicator on; <strong>Cancel</strong> or
+        <kbd>Esc</kbd> puts back the values the dialog opened with. <strong>Reset settings</strong>
+        restores the script's own defaults, and <strong>Apply site preset</strong> loads the values this
+        site's author uses on TradingView (AM / PM has none, so it has no such button). Both apply like
+        any other change, so Cancel still undoes them.</p>
+        <p><strong>Sessions.</strong> Each session follows its own city's clock, so its hours in UTC move
+        with that city's daylight saving and not with New York's:</p>
+        <table>
+          <thead><tr><th>Indicator</th><th>Group in the settings</th><th>Label</th><th>Hours</th></tr></thead>
+          <tbody>
+            <tr><td>Sessions / Opens</td><td>Asia</td><td>Asia</td><td>08:00–16:00 Tokyo (23:00–07:00 UTC all
+                year)</td></tr>
+            <tr><td>Sessions / Opens</td><td>Pre-London Frankfurt</td><td>Frankfurt</td><td>08:00–09:00
+                Frankfurt (its label is transparent to begin with)</td></tr>
+            <tr><td>Sessions / Opens</td><td>Pre-New York London</td><td>London</td><td>08:00 London to
+                08:00 New York</td></tr>
+            <tr><td>Sessions / Opens</td><td>London</td><td>London</td><td>08:00–16:00 London (off to begin
+                with)</td></tr>
+            <tr><td>Sessions / Opens</td><td>New York</td><td>NY</td><td>08:00–16:00 New York</td></tr>
+            <tr><td>AM / PM</td><td>AM, AM OTT, Lunch, PM, PM OTT</td><td>the same</td><td>08:30–12:00,
+                10:00–11:00, 12:00–13:00, 13:00–16:00 and 13:30–15:00 New York</td></tr>
+          </tbody>
+        </table>
+        <p>A session is drawn on every day that has at least one candle inside its hours. The box appears
+        with the session's first candle and already reaches to the session's end; its top and bottom
+        are the highest high and lowest low of the candles so far, so stepping forward only widens it.
+        Each session's mode chooses a box (<em>Border</em>), two lines at the high and the low
+        (<em>Highs &amp; Lows</em>) or both (<em>All</em>); the label sits over the middle of the
+        session in every mode. With <em>History › Sessions</em> on, every session on the chart is drawn;
+        off, only the latest of each. Sessions are drawn up to H4 and not on D1, W1 or MN.</p>
+        <p><strong>Opens.</strong> These follow the FX day, which starts at 17:00 New York, and are read
+        from the revealed 1- or 5-minute bars rather than from the chart's candles, so their prices are
+        the same on every timeframe:</p>
+        <ul>
+          <li><strong>DO</strong>, the open of the current day; <strong>WO</strong>, the open of the week,
+              which starts on Sunday at 17:00 New York; <strong>MO</strong>, the open of the first day of
+              the month, which can be the evening before the 1st (Monday 30 November 2026, 17:00 New York,
+              opens December).</li>
+          <li><strong>NYM</strong>, the open of the bar at 00:00 New York, until the next one (Friday's
+              runs on to Monday's). It is not drawn on D1.</li>
+          <li><strong>PDH</strong> and <strong>PDL</strong>, the high and low of the previous day, drawn
+              from the start of the current one.</li>
+        </ul>
+        <p>Each is a thin solid line with its name at the right-hand end, one candle past the newest.
+        With <em>History › Opens</em> on, earlier periods on the chart keep their lines too, each ending
+        at the last candle before the next period begins. Opens are drawn on every intraday timeframe
+        and on D1, and not on W1 or MN.</p>
+        <p><strong>Ranges.</strong> Each evening in New York time has three ranges: <strong>CBDR</strong>
+        from 16:00 to 20:00, <strong>Asia</strong> from 20:00 to midnight and <strong>Flout</strong>
+        from 16:00 to midnight. A range runs over the highs and lows of its candles (<em>Wicks</em>) or
+        their opens and closes (<em>Bodies</em>). Its label gives its size: in pips on a currency pair
+        (<em>Asia (13.4)</em> for 1.08174 to 1.08040 on EURUSD) and in price ticks on gold
+        (<em>25105</em> for a 25.105 range). A range is drawn while it is forming and once the market has
+        traded past its end; one the market closed on before its end (Friday's CBDR and Flout) is left
+        off when Sunday's first bar arrives.</p>
+        <p><strong>Deviations.</strong> <em>Level</em> sets how many range widths are drawn on each side.
+        With <em>0.5 Deviations</em> on, lines at half a width, one and a half, two and a half and so on
+        above the high and below the low; with <em>1.0 Deviations</em> on, lines at one, two, three
+        widths. Each line is labelled at its right end (<em>0.5</em>, <em>1</em>, <em>1.5</em> above;
+        <em>-0.5</em>, <em>-1</em> below) and spans the range's own hours.</p>
+        <p><strong>Prioritization.</strong> With <em>History › Show</em> off only the latest of each
+        range is kept; on, every range on the chart. With <em>Prioritization</em> enabled, every evening
+        whose midnight has passed gets exactly one range, whatever the ranges' own <em>Show</em> boxes
+        say: CBDR if its size is within the CBDR limits (15 to 40 to begin with), otherwise Asia if
+        within the Asia limits (20 to 40), otherwise Flout if it is at least the Flout limit (40),
+        otherwise none. The evening still before midnight is drawn by the <em>Show</em> boxes as usual.
+        The history rule comes first, so with history off and prioritization on only the latest
+        evening's chosen range can show. Ranges are drawn up to H1 and not above.</p>
+        <p><strong>Fractals.</strong> With <em>3 or 5 Bar Fractal</em> at 3, a candle whose high is
+        above the highs of the candle on each side is a swing high, marked with a triangle above it, and
+        a low below the lows on each side a swing low, marked below; at 5, two candles on each side.
+        The script compares the candle <em>Periods</em> back from each new candle but always places the
+        triangle two candles back, so at the default of 2 the mark is on the swing and at any other
+        value it is beside it, as on TradingView. A comparison with a candle that is not there yet
+        fails, so a mark never rests on an unrevealed candle; at the default 3-bar setting it appears
+        two candles after the swing. With the 5-bar setting at 2 periods the newest candle is one of
+        the neighbours, so on a timeframe above the clock a mark can come and go while that candle
+        forms.</p>
+        <p><strong>Watermark.</strong> The title and subtitle (at the top to begin with) and the symbol
+        block (at the bottom, switched by <em>Show Symbol Info</em>) each sit where their
+        <em>Vertical</em> and <em>Horizontal Position</em> put them, over the candles of the price
+        pane. The date is the day of the newest candle's close in New York; when that close
+        falls in the weekend (Friday 17:00 to Sunday 17:00 New York) it is the Sunday on which the market
+        reopens, as TradingView shows it. The timeframe is written the script's way: <em>5M</em>,
+        <em>60M</em>, <em>240M</em>, and <em>D</em>, <em>W</em>, <em>M</em>.</p>
+        <p><strong>Known differences from TradingView.</strong></p>
+        <ul>
+          <li>History reaches back over the chart's newest 1,500 candles, the same window as the other
+              indicators. TradingView keeps about the last 500 boxes, lines and labels of each script, so
+              with history on the app can show older sessions and ranges than TradingView does.</li>
+          <li>The scripts' default colours were made for TradingView's light chart and are kept as they
+              are, so on the dark theme the black labels and opens are hard to read. The colour fields
+              or the site preset change them.</li>
+          <li>Some details could not be measured on TradingView and are this app's choice: whether the
+              prioritization limits include their ends (they do here), how the evening still in progress
+              is drawn under prioritization (as above), opens on W1 and MN (not drawn), the
+              <em>auto</em> text size (the same as <em>normal</em>), and the watermark's padding and the
+              size of the fractal triangles, which were read off a screenshot.</li>
+        </ul>
+
         <h2 id="layouts">Layouts: one, two or four charts</h2>
         <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
         all read the session's one <a href="#timeframes">clock</a>, so stepping reveals the same time on
