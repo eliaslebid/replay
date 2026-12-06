@@ -16,7 +16,7 @@
   --serif: var(--ff); --sans: var(--ff); --mono: var(--ff);
 
   --bar-h: 40px;
-  --rail-w: 52px;
+  --rail-w: 48px;
   --panel-w: 336px;
 }
 
@@ -58,10 +58,10 @@ a:hover { color: var(--amber-lift); }
 .tsep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .grow { flex: 1 1 0; min-width: 0; }
 /* Controls on the bars are flat until hovered or on: 30px tall, 6px radius. */
-.topbar select, .topbar button, .rangebar select, .rangebar button:not(.btn-amber) {
+.topbar select, .topbar button, .rangebar button:not(.btn-amber) {
   background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--text-2); white-space: nowrap;
 }
-.topbar select:hover, .topbar button:hover:not(:disabled), .rangebar select:hover, .rangebar button:hover:not(:disabled):not(.btn-amber) {
+.topbar select:hover, .topbar button:hover:not(:disabled), .rangebar button:hover:not(:disabled):not(.btn-amber) {
   background: var(--ink-3); border-color: transparent; color: var(--text);
 }
 .topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
@@ -124,7 +124,7 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
   border-radius: 3px; padding: 2px 5px; border: 1px solid var(--line); color: var(--text-3);
 }
-.tag.lo { color: var(--amber); border-color: rgba(217,164,65,.45); }
+.tag.lo { color: var(--amber); border-color: var(--am); border-color: color-mix(in srgb, var(--am) 45%, transparent); }
 .tag.ny { color: var(--bl); border-color: var(--bl); border-color: color-mix(in srgb, var(--bl) 45%, transparent); }
 
 /* --- layout --------------------------------------------------------------- */
@@ -148,33 +148,41 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .pane { position: relative; min-width: 0; min-height: 0; }
 .pane > div:first-child { position: absolute; inset: 0; }
 
+/* The tool rail (the mockup's .rail / .rb): 48px, 36x34 buttons, the armed tool amber on its tint. */
 .rail {
   grid-area: rail; position: relative; z-index: 5; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0;
-  border-right: 1px solid var(--line); background: var(--ink-2);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
+  border-right: 1px solid var(--ln); background: var(--c1); scrollbar-width: none;
 }
 .rail button {
-  width: 40px; height: 36px; padding: 0; font-size: 17px; line-height: 1;
-  background: transparent; border: 1px solid transparent; color: var(--text-2);
+  width: 36px; height: 34px; padding: 0; font-size: 17px; line-height: 1; border-radius: 7px;
+  background: transparent; border: 0; color: var(--t2);
 }
-.rail button:hover { color: var(--text); background: var(--ink-3); border-color: transparent; }
-.rail button[aria-pressed="true"] { background: var(--ink-3); border-color: var(--amber); color: var(--amber); }
-.rail hr { width: 30px; border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+.rail button:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.rail button[aria-pressed="true"], .rail button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
+.rail hr { width: 24px; border: 0; border-top: 1px solid var(--ln); margin: 4px 0; flex: none; }
 
-/* --- range bar: visible range, session date, clock, price scale ------------------ */
+/* --- the status bar (the mockup's .stat): range, session date, clock, price scale --- */
+/* One 32px row above 900px; flat 24px controls, the armed one amber on its tint. */
 .rangebar {
-  grid-area: range; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 36px; padding: 3px 10px; min-width: 0;
-  border-top: 1px solid var(--line); background: var(--ink-2); font-size: .78rem; color: var(--text-2);
+  grid-area: range; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: 32px; min-height: 32px; padding: 0 8px; min-width: 0;
+  border-top: 1px solid var(--ln); background: var(--c1); font-size: 12px; color: var(--t2);
 }
-.rangebar label { font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-right: 3px; }
 .rangebar .ranges, .rangebar .scalebtns { display: flex; gap: 1px; flex: 0 0 auto; }
-.rangebar button, .rangebar select, .rangebar input { padding: 4px 7px; font-size: .76rem; }
-.rangebar input[type="date"] { background: var(--ink-3); }
-.rangebar .btn-amber { padding: 4px 11px; }
-.rangebar .clock { margin: 0 6px 0 0; flex: 0 0 auto; }
-.rangebar input[type="date"] { font-size: .72rem; padding: 4px 6px; }
-.rangebar .ranges button { padding: 4px 6px; }
-.rangebar #tz, .rangebar [data-for="tz"] { padding: 4px 2px; }
+.rangebar button, .rangebar .ui-select, .rangebar .ui-date {
+  height: 24px; padding: 0 7px; border: 0; border-radius: 6px; font-size: 12px; line-height: 1;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+}
+.rangebar .tsep { margin: 0 6px; }
+.rangebar .btn-amber { padding: 0 10px; margin-left: 2px; }
+.rangebar #random { width: 24px; padding: 0; justify-content: center; }
+.rangebar #random .ic { width: 16px; height: 16px; }
+.rangebar .ui-date .ui-ic .ic { width: 14px; height: 14px; }
+.rangebar .ui-date { color: var(--t1); }
+.rangebar .clock { margin: 0 4px 0 0; flex: 0 0 auto; font-size: 12px; color: var(--t3); }
+.rangebar .clock b { color: var(--t1); }
+.rangebar .clock .tag { margin-left: 2px; }
+.rangebar .clkbadge { margin-right: 2px; }
 
 /* --- side panel ----------------------------------------------------------- */
 .panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
@@ -238,7 +246,7 @@ tbody tr:hover { background: var(--ink-3); }
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
   background: var(--ink-3); border: 1px solid var(--line); border-left: 2px solid var(--amber);
   border-radius: 7px; padding: 10px 16px; font-size: .82rem; color: var(--text);
-  box-shadow: 0 16px 40px -18px #000; z-index: 60; max-width: min(92vw, 460px);
+  box-shadow: var(--sh); z-index: 60; max-width: min(92vw, 460px);
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
@@ -276,12 +284,12 @@ tbody tr:hover { background: var(--ink-3); }
   /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
   .topbar .ui-select.ui-arrow .ui-label { display: inline; }
+  .rangebar { flex-wrap: wrap; height: auto; min-height: 32px; padding: 4px 8px; row-gap: 4px; }
   .rangebar .clock { flex-basis: 100%; order: 9; }
 }
 @media (max-width: 560px) {
   /* Date pickers and selects have wide intrinsic minimums; let them shrink
      rather than pushing a bar past the viewport. */
-  .rangebar input[type="date"] { max-width: 150px; }
   .topbar select, .topbar .ui-select { max-width: 108px; }
   /* The rail lies along the top of the chart and scrolls sideways. */
   .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto auto;
@@ -291,6 +299,12 @@ tbody tr:hover { background: var(--ink-3); }
   .rail hr { width: 1px; height: 24px; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
   .fields { grid-template-columns: 1fr; }
   .statgrid { grid-template-columns: repeat(2, 1fr); }
+  /* The tabs take the head's first row, the balance and the buttons the second. */
+  .phead { flex-wrap: wrap; position: static; }
+  .phead .ptabs button { padding: 0 9px; }
+  .phead > .grow { display: none; }
+  .phead .acct { margin-left: auto; }
+  .acct .bal { padding-left: 0; border-left: 0; }
 }
 
 /* --- positions panel and account bar (multi-order book) ------------------- */
@@ -314,20 +328,37 @@ tbody tr:hover { background: var(--ink-3); }
 .positions.is-collapsed .ptable { display: none; }
 .positions.is-collapsed .phead { border-bottom-color: transparent; }
 .ptable .empty { margin: 0; padding: 10px 12px; }
-.ptabs button[aria-selected="true"] { background: var(--ink-3); }
-.ptabs .count { font: 500 10px/14px var(--ff); padding: 0 5px; border-radius: 7px; background: var(--ink-3); color: var(--text-2); }
-.ptable table { width: 100%; border-collapse: collapse; }
-.ptable td, .ptable th { padding: 3px 8px; text-align: right; white-space: nowrap; }
+.ptabs .count { font: 500 10px/14px var(--ff); padding: 0 5px; border-radius: 7px; background: var(--c3); color: var(--t2); }
+/* The table (the mockup's .tbl): 12px figures on the right, small capitals for the heads. */
+.ptable table { width: 100%; border-collapse: collapse; font: 12px var(--ff); font-variant-numeric: tabular-nums; }
+.ptable th { font: 500 10px var(--ff); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); padding: 6px 10px; border-bottom: 1px solid var(--ln2); }
+.ptable td { padding: 4px 10px; height: 32px; color: var(--t1); border-bottom: 1px solid var(--ln2); }
+.ptable td, .ptable th { text-align: right; white-space: nowrap; }
+.ptable tbody tr:hover, .ptable tr:hover { background: var(--c2); }
+.ptable tr:has(th):hover { background: transparent; }
 .ptable .l { text-align: left; }
-.ptable td.long { color: var(--up); } .ptable td.short { color: var(--down); }
-.ptable .acts button { font-size: .7rem; padding: 1px 6px; margin-left: 2px; }
+/* The side is a tag: the cell's word on a tint drawn by ::before (positions.js writes the word straight into the cell). */
+.ptable td.long, .ptable td.short { position: relative; width: 1%; padding-left: 16px; padding-right: 16px; font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.ptable td.long { color: var(--up); } .ptable td.short { color: var(--dn); }
+.ptable td.long::before, .ptable td.short::before { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 18px; margin-top: -9px;
+  border-radius: 4px; background: var(--up-bg); pointer-events: none; }
+.ptable td.short::before { background: var(--dn-bg); }
+.ptable td.pos { color: var(--up); } .ptable td.neg { color: var(--dn); }
+/* Row actions: small ghost buttons; Close is the one solid. */
+.ptable td.acts { padding-top: 0; padding-bottom: 0; }
+.ptable .acts button { height: 24px; min-width: 24px; padding: 0 8px; margin-left: 4px; border: 1px solid var(--ln); border-radius: 6px; background: transparent;
+  color: var(--t1); font: 500 11px var(--ff); display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.ptable .acts button[data-a="close"] { background: var(--c2); }
+.ptable .acts button[data-a="goto"] { width: 24px; padding: 0; color: var(--t2); }
+.ptable .acts button:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ptable .empty { font-size: 12px; }
 /* The balance as the mockup's .kv: a quiet label, the figure in the text colour. */
 .acct { display: flex; align-items: center; gap: 0; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 11px; color: var(--text-3); }
 .acct .bal { display: flex; align-items: baseline; gap: 6px; padding: 0 10px 0 12px; border-left: 1px solid var(--line-soft); font: 500 12px var(--ff); color: var(--text); }
 .acct .bal::before { content: "Balance"; font: 400 11px var(--ff); color: var(--text-3); }
 .acct .eq { padding-right: 8px; font: 500 12px var(--ff); color: var(--text-2); }
 .acct .eq:empty { display: none; }
-@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } .acct .bal::before { content: none; } }
+@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { height: 28px; min-width: 28px; } .acct .bal::before { content: none; } }
 .acct { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 901px) {
   body { display: flex; flex-direction: column; }
@@ -433,13 +464,14 @@ tbody tr:hover { background: var(--ink-3); }
 
 /* --- ordering from the chart ---------------------------------------------- */
 .ctxmenu, .posplace { position: absolute; z-index: 20; }
-.ctxmenu { background: var(--pop); border: 1px solid var(--line); box-shadow: var(--sh); border-radius: 6px; padding: 4px; display: grid; }
+.ctxmenu { background: var(--pop); border: 1px solid var(--ln); box-shadow: var(--sh); border-radius: 10px; padding: 6px; display: grid; min-width: 200px; }
 .ctxmenu[hidden], .posplace[hidden] { display: none; }
-.ctxmenu button { text-align: left; padding: 6px 10px; }
+.ctxmenu button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--t2); font-size: 12px; text-align: left; white-space: nowrap; }
+.ctxmenu button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
 .posplace { font-size: .72rem; padding: 2px 8px; }
 /* --- indicator panel ----------------------------------------------------------- */
-.indmenu { position: absolute; z-index: 20; width: 230px; padding: 8px 12px 10px; background: var(--ink-2);
-  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.indmenu { position: absolute; z-index: 20; width: 230px; padding: 8px 12px 10px; background: var(--pop);
+  border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); }
 .indmenu[hidden] { display: none; }
 .indmenu .indhead { margin: 8px 0 0; font-family: var(--mono); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
 .indmenu .indhead:first-child { margin-top: 0; }
@@ -472,14 +504,14 @@ tbody tr:hover { background: var(--ink-3); }
 .rail button[data-mode="weak_magnet"] { color: var(--amber); }
 .rail button[data-mode="strong_magnet"] { color: var(--amber-lift); background: var(--ink-3); }
 .favbar { grid-area: chart; align-self: start; justify-self: start; margin: 6px 0 0 8px;
-  position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; }
+  position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); }
 .favbar[hidden] { display: none; }
-.favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--text-2); }
-.favbar button:hover { border-color: var(--line); color: var(--text); }
+.favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 0; border-radius: 7px; color: var(--t2); }
+.favbar button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.favbar button[aria-pressed="true"] { background: var(--am-bg); color: var(--am); }
 
 /* --- light theme ------------------------------------------------------------- */
 :root[data-theme="light"] .veil { background: rgba(252, 251, 248, .86); }
-:root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
 /* --- shortcuts sheet --------------------------------------------------------- */
 .keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
   box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
@@ -603,9 +635,9 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .chartlegend {
   position: absolute; left: 10px; top: 6px; z-index: 3; pointer-events: none; white-space: pre;
   max-width: calc(100% - 84px); overflow: hidden; text-overflow: ellipsis;
-  font: 11px/1.5 var(--mono); color: var(--text-2);
+  font: 11px/1.5 var(--ff); color: var(--t2);
 }
-.chartlegend .ltitle { color: var(--text); font: 600 12.5px/1.5 var(--sans); margin-right: 10px; }
+.chartlegend .ltitle { color: var(--t1); font: 600 12px/1.5 var(--ff); margin-right: 10px; }
 .chartlegend .lbar.up { color: var(--up); }
 .chartlegend .lbar.down { color: var(--down); }
 #chart.hasfav .chartlegend { top: 40px; }
@@ -613,16 +645,18 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* --- layouts: 1, 2 or 4 charts on one clock --------------------------------- */
 #panes.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #panes.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-#panes:not(.n1) { gap: 1px; background: var(--line); }
-#panes:not(.n1) .pane { background: var(--ink); }
+#panes:not(.n1) { gap: 1px; background: var(--ln); }
+#panes:not(.n1) .pane { background: var(--c0); }
 #panes:not(.n1) .pane > div:first-child { top: 28px; }
 .panehead { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 4px;
-  padding: 0 6px; background: var(--ink-2); border-bottom: 1px solid var(--line); }
+  padding: 0 6px; background: var(--c1); border-bottom: 1px solid var(--ln); font: 11px var(--ff); color: var(--t2); }
 #panes.n1 .panehead { display: none; }
-.panehead select, .panehead .ui-select { font-size: .72rem; padding: 1px 4px; border-radius: 4px; }
-.pane.active .panehead { box-shadow: inset 0 -2px 0 var(--amber); }
+.panehead select, .panehead .ui-select { height: 22px; font: 500 11px var(--ff); padding: 0 6px; border: 0; border-radius: 5px; background: transparent; color: var(--t2); }
+.panehead .ui-select:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.panehead .ui-select:first-of-type { color: var(--t1); font-weight: 600; }
+.pane.active .panehead { box-shadow: inset 0 -2px 0 var(--am); }
 /* The active chart is outlined above its canvases, which never take the outline's clicks. */
-#panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
+#panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--am);
   pointer-events: none; z-index: 4; }
 /* The layout picker (a popover holding #layoutPop): pictogram tiles, then the sync switches. */
 .topbar #layoutBtn { padding: 0 6px; gap: 2px; }
@@ -667,20 +701,20 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .rail button svg { display: block; margin: auto; }
 .rail button svg { width: 24px; height: 24px; }
 .rail .rgroup .rmore {
-  position: absolute; right: -6px; top: 0; width: 11px; height: 36px; padding: 0; font-size: 8px;
+  position: absolute; right: -6px; top: 0; width: 11px; height: 34px; padding: 0; font-size: 8px;
   border: 0; background: transparent; color: var(--text-3);
 }
-.rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--amber); border: 0; }
+.rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--am); border: 0; background: transparent; }
 .flyout {
   position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 4px 0 6px;
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh);
 }
 .flyout[hidden] { display: none; }
 .flyout h4 { margin: 8px 12px 3px; font: 500 .62rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
 .flyout .frow { display: flex; align-items: stretch; }
 .flyout button { background: transparent; border: 0; color: var(--text-2); font-size: .78rem; padding: 5px 12px; text-align: left; cursor: pointer; }
 .flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 8px; }
-.flyout button:hover { background: var(--ink-3); color: var(--text); }
+.flyout button:hover { background: var(--c3); color: var(--t1); }
 .flyout button[aria-current="true"] { color: var(--amber); }
 .flyout button[data-star] { flex: 0 0 auto; padding: 5px 10px; color: var(--text-3); }
 .flyout button[data-star][aria-pressed="true"] { color: var(--amber); }
@@ -691,22 +725,23 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* --- toolbar of the selected drawing --------------------------------------------- */
 .drawbar {
   position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
-  padding: 3px 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; white-space: nowrap;
-  font-size: .72rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  padding: 3px 4px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; white-space: nowrap;
+  font-size: .72rem; box-shadow: var(--sh);
 }
 .drawbar[hidden] { display: none; }
 .drawbar .dname { padding: 0 8px 0 4px; color: var(--text-3); }
 .drawbar button, .drawbar select {
   height: 26px; min-width: 26px; padding: 0 5px; background: transparent; border: 1px solid transparent; color: var(--text-2); font-size: .72rem;
 }
-.drawbar button:hover:not(:disabled), .drawbar select:hover:not(:disabled) { border-color: var(--line); color: var(--text); }
-.drawbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.drawbar button, .drawbar select { border-radius: 6px; }
+.drawbar button:hover:not(:disabled), .drawbar select:hover:not(:disabled) { background: var(--c3); border-color: transparent; color: var(--t1); }
+.drawbar button[aria-pressed="true"] { background: var(--am-bg); border-color: transparent; color: var(--am); }
 .drawbar :disabled { opacity: .4; }
 .drawbar .sw { display: block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .6); }
 .drawbar .sw.fill { opacity: .7; }
 .dpal {
   position: absolute; top: 34px; z-index: 7; display: grid; grid-template-columns: repeat(8, 20px); gap: 5px; padding: 8px;
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh);
 }
 .drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
 

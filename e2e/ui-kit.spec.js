@@ -1079,3 +1079,157 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
     });
   }
 }
+
+/* ---- the status bar, the account table and the narrow layout --------------------- */
+// A token as the browser resolves it (rgb / rgba), to compare with a computed colour.
+const token = (page, name) => R(page, (n) => {
+  const s = document.createElement("i");
+  s.style.color = "var(" + n + ")";
+  document.body.appendChild(s);
+  const c = getComputedStyle(s).color;
+  s.remove();
+  return c;
+}, name);
+
+for (const clk of ["m5", "m1"]) {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1600, height: 950 }]) {
+    test("the status bar is one 32px row at " + vp.width + " wide on the " + clk.toUpperCase() + " clock, with the clock unclipped", async ({ page }) => {
+      await page.setViewportSize(vp);
+      await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
+      await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+      const g = await R(page, () => {
+        const bar = document.getElementById("rangebar"), b = bar.getBoundingClientRect();
+        const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
+        const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
+        const clock = document.getElementById("clock");
+        return { n: kids.length, h: b.height, sw: bar.scrollWidth, cw: bar.clientWidth,
+          off: Math.max.apply(null, kids.map((e) => Math.abs(mid(e) - mid(kids[0])))),
+          outside: kids.filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1; }).map((e) => e.id || e.className),
+          clockW: clock.clientWidth, clockFull: clock.scrollWidth };
+      });
+      expect(g.n).toBeGreaterThanOrEqual(9);
+      expect(g.h).toBeGreaterThanOrEqual(31);
+      expect(g.h).toBeLessThanOrEqual(33);
+      expect(g.off, "every child on the bar's centre line").toBeLessThanOrEqual(2);
+      expect(g.sw).toBeLessThanOrEqual(g.cw + 1);
+      expect(g.outside).toEqual([]);
+      expect(g.clockFull).toBeLessThanOrEqual(g.clockW + 1);
+      expect(g.clockW).toBeGreaterThan(150);
+      // Random is the dice, named; its tooltip is kept.
+      const rnd = page.locator("#random");
+      await expect(rnd).toHaveAttribute("aria-label", "Random date");
+      await expect(rnd).toHaveAttribute("title", /random date/i);
+      expect(await rnd.evaluate((b) => b.innerText.trim())).toBe("");
+      expect(await rnd.locator("svg path").getAttribute("d")).toBe(await R(page, () => Icons.PATHS.dice));
+    });
+  }
+}
+
+test("the selected positions tab is underlined in amber and each tab carries a count chip", async ({ page }) => {
+  await open(page);
+  const am = await token(page, "--am");
+  const tabs = page.locator("#positions .ptabs [role=tab]");
+  await expect(tabs).toHaveCount(3);
+  const snap = () => R(page, () => [...document.querySelectorAll("#positions .ptabs [role=tab]")].map((t) => {
+    const c = getComputedStyle(t), n = getComputedStyle(t.querySelector(".count"));
+    return { tab: t.dataset.tab, sel: t.getAttribute("aria-selected"), bb: c.borderBottomColor, bw: c.borderBottomWidth, bg: c.backgroundColor,
+      chip: n.backgroundColor !== "rgba(0, 0, 0, 0)" && parseFloat(n.borderTopLeftRadius) > 0 };
+  }));
+  for (const pick of ["pending", "closed", "open"]) {
+    await page.click('#positions .ptabs [data-tab="' + pick + '"]');
+    await page.mouse.move(5, 5);
+    // The colours ease over a moment: wait for the strip to settle.
+    await expect.poll(async () => (await snap()).map((t) => [t.tab, t.sel, t.bb === am, t.chip]))
+      .toEqual(["open", "pending", "closed"].map((k) => [k, String(k === pick), k === pick, true]));
+    const sel = (await snap()).find((t) => t.tab === pick);
+    expect(sel.bw).toBe("2px");
+    expect(sel.bg).toBe("rgba(0, 0, 0, 0)");   // the underline marks it, not a fill
+  }
+});
+
+test("with an open position and a resting order the side cells are tinted tags and the row actions are small named buttons", async ({ page }) => {
+  await open(page);
+  await page.click("#qBuy");
+  for (let i = 0; i < 4; i++) await page.click("#next1");
+  await expect(page.locator("#ptable tr[data-id] td.long")).toHaveCount(1);
+  const upBg = await token(page, "--up-bg"), dnBg = await token(page, "--dn-bg");
+  // The tint is on the cell or on its ::before (the cell's text is the tag's label).
+  const tagOf = (sel) => R(page, (q) => {
+    const td = document.querySelector(q), c = getComputedStyle(td), b = getComputedStyle(td, "::before");
+    return { bg: c.backgroundColor, before: b.content !== "none" ? b.backgroundColor : null, upper: c.textTransform, fs: parseFloat(c.fontSize) };
+  }, sel);
+  const t = await tagOf("#ptable tr[data-id] td.long");
+  expect([t.bg, t.before]).toContain(upBg);
+  expect(t.upper).toBe("uppercase");
+  expect(t.fs).toBeLessThanOrEqual(10.5);
+  const acts = await R(page, () => [...document.querySelectorAll("#ptable tr[data-id] button[data-a]")].map((b) => {
+    const c = getComputedStyle(b), r = b.getBoundingClientRect();
+    return { a: b.dataset.a, name: (b.textContent.trim() || b.getAttribute("aria-label") || ""), h: r.height, bg: c.backgroundColor };
+  }));
+  expect(acts.map((a) => a.a)).toEqual(expect.arrayContaining(["half", "close", "goto"]));
+  for (const a of acts) {
+    expect(a.name, a.a).not.toBe("");
+    expect(a.h, a.a).toBeLessThanOrEqual(26);
+    if (a.a !== "close") expect(a.bg, a.a + " is a ghost").toBe("rgba(0, 0, 0, 0)");
+  }
+  // Numbers line up on the right; the heads are small capitals.
+  const cells = await R(page, () => {
+    const row = document.querySelector("#ptable tr[data-id]"), th = getComputedStyle(document.querySelector("#ptable th:nth-child(4)"));
+    return { num: getComputedStyle(row.children[3]).textAlign, fs: parseFloat(getComputedStyle(row.children[3]).fontSize), thFs: parseFloat(th.fontSize), thUp: th.textTransform };
+  });
+  expect(cells.num).toBe("right");
+  expect(cells.fs).toBe(12);
+  expect(cells.thFs).toBe(10);
+  expect(cells.thUp).toBe("uppercase");
+  // A resting sell limit: its "sell limit" cell is a red tag, its Cancel a small named button.
+  const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  await R(page, (p) => window.__replay.place({ dir: "short", type: "limit", entry: p + 0.05, sl: p + 0.051, targets: [{ price: p + 0.04, pct: 1 }], lots: 1 }), px);
+  await page.click('#positions .ptabs [data-tab="pending"]');
+  await expect(page.locator("#ptable tr[data-id] td.short")).toHaveCount(1);
+  const s = await tagOf("#ptable tr[data-id] td.short");
+  expect([s.bg, s.before]).toContain(dnBg);
+  const cancel = await R(page, () => { const b = document.querySelector("#ptable button[data-a=cancel]"); return { name: b.textContent.trim(), h: b.getBoundingClientRect().height }; });
+  expect(cancel.name).toBe("Cancel");
+  expect(cancel.h).toBeLessThanOrEqual(26);
+});
+
+test("at 800 wide the page scrolls down, never sideways; the replay bar and the quick order sit under the chart and the panel follows", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await open(page);
+  const g = await R(page, () => {
+    const se = document.scrollingElement, r = (id) => document.querySelector(id).getBoundingClientRect();
+    return { sh: se.scrollHeight, ch: se.clientHeight, sw: se.scrollWidth, cw: se.clientWidth,
+      rbPos: getComputedStyle(document.getElementById("replaybar")).position, qtPos: getComputedStyle(document.getElementById("quicktrade")).position,
+      panes: r("#panes"), rb: r("#replaybar"), qt: r("#quicktrade"), wrap: r(".chartwrap"), panel: r(".panel") };
+  });
+  expect(g.sh).toBeGreaterThan(g.ch);
+  expect(g.sw).toBeLessThanOrEqual(g.cw);
+  expect(g.rbPos).toBe("static");
+  expect(g.qtPos).toBe("static");
+  expect(g.rb.top).toBeGreaterThanOrEqual(g.panes.bottom - 0.5);
+  expect(g.qt.top).toBeGreaterThanOrEqual(g.rb.bottom - 0.5);
+  expect(g.rb.width).toBeGreaterThan(700);
+  expect(g.panel.top).toBeGreaterThanOrEqual(g.wrap.bottom - 0.5);
+  // the status bar wraps but stays inside the page
+  const out = await R(page, () => {
+    const bar = document.getElementById("rangebar"), b = bar.getBoundingClientRect();
+    return [...bar.children].filter((e) => e.offsetWidth > 0).filter((e) => { const r = e.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1; }).map((e) => e.id || e.className);
+  });
+  expect(out).toEqual([]);
+});
+
+test("at 390 wide nothing runs off the side of the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const g = await R(page, () => {
+    const se = document.scrollingElement, wide = [];
+    // The bars and heads of the page; the chart's own canvas and legend clip themselves, the rail and the table scroll inside their boxes.
+    for (const e of document.querySelectorAll(".topbar > *, #rangebar > *, .phead, .phead *, #replaybar > *, #quicktrade > *, .panel > *")) {
+      const r = e.getBoundingClientRect();
+      if (r.width && e.offsetParent !== null && (r.right > window.innerWidth + 1 || r.left < -1) && !e.closest(".ui-native")) wide.push(e.id || String(e.getAttribute("class")) || e.tagName);
+    }
+    return { sw: se.scrollWidth, cw: se.clientWidth, wide: wide.slice(0, 8) };
+  });
+  expect(g.sw).toBeLessThanOrEqual(g.cw);
+  expect(g.wide).toEqual([]);
+});

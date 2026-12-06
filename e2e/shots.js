@@ -97,5 +97,51 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
 
   // Under 900 wide the replay bar and the quick order are rows of their own under the chart.
   await page.setViewportSize({ width: 820, height: 1000 }); await app(); await full("31-narrow");
+
+  // The status bar and the account table: an open position and a resting order, at each width, in both themes.
+  const book = async () => {
+    await page.evaluate(() => {
+      const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+      r.place({ dir: "long", type: "market", entry: p, sl: p - 0.002, targets: [{ price: p + 0.004, pct: 1 }], lots: 1 });
+      r.place({ dir: "short", type: "limit", entry: p + 0.003, sl: p + 0.004, targets: [{ price: p - 0.002, pct: 1 }], lots: 1 });
+    });
+    await next(2);
+  };
+  for (const w of [1600, 1280, 800, 390]) {
+    await page.setViewportSize({ width: w, height: w < 900 ? 900 : 900 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(() => localStorage.clear());
+      await app(); if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      await book();
+      const snap = w < 900 ? full : shot;
+      await snap("40-book-" + w + "-" + theme);
+      await page.click('#positions .ptabs [data-tab="pending"]'); await page.mouse.move(5, 5); await page.waitForTimeout(250);
+      await page.locator("#positions").screenshot({ path: out + "/41-pending-" + w + "-" + theme + ".png" });
+      if (theme === "light") await page.click("#themeBtn");
+    }
+  }
+  // Four charts with a position, and the DXY pane, at 1600 in both themes.
+  await page.setViewportSize({ width: 1600, height: 950 });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate(() => localStorage.clear());
+    await app(); if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+    await book(); await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("42-four-book-" + theme);
+    await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(600);
+    await app("sym=EURUSD&tf=15m&from=2026-11-30&at=120");
+    await page.waitForFunction(() => !document.getElementById("dxyBtn").disabled);
+    if (!(await page.locator("#dxyBtn[aria-pressed=true]").count())) await page.click("#dxyBtn");
+    await page.waitForFunction(() => window.__replay.panes()[0].refShown > 0); await page.waitForTimeout(800);
+    await shot("43-dxy-" + theme);
+    await page.click("#dxyBtn");
+    // The popups: the chart's menu, a tool group's flyout, the indicators.
+    await app();
+    const c = await page.locator("#chart").boundingBox();
+    await page.mouse.click(c.x + c.width * 0.5, c.y + c.height * 0.4, { button: "right" }); await page.waitForTimeout(200); await shot("44-ctxmenu-" + theme); await page.keyboard.press("Escape");
+    await page.mouse.click(c.x + 5, c.y + c.height - 5);
+    const fly = page.locator(".rail button.rmore").first();
+    await fly.click(); await page.waitForTimeout(200); await shot("45-flyout-" + theme); await page.keyboard.press("Escape");
+    await page.click("#indBtn"); await page.waitForTimeout(200); await shot("46-indicators-" + theme); await page.keyboard.press("Escape");
+    if (theme === "light") await page.click("#themeBtn");
+  }
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
