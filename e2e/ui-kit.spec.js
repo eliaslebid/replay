@@ -230,3 +230,97 @@ test("a date and a colour keep their label as their name; the native inputs are 
   await page.locator('label[for="newStart"]').click();
   await expect(page.locator('.ui-date[data-for="newStart"]')).toBeFocused();
 });
+
+/* ---- the calendar's keyboard ------------------------------------------------ */
+const focusOn = (page) => R(page, () => { const a = document.activeElement; return { day: a.classList.contains("ui-day"), iso: a.dataset.iso || null }; });
+async function press(page, key, iso) {
+  await page.keyboard.press(key);
+  const f = await focusOn(page);
+  expect(f.day, "focus is on a day after " + key).toBe(true);   // never on body
+  if (iso) expect(f.iso, "after " + key).toBe(iso);
+}
+const setStart = (page, iso) => R(page, (v) => { document.getElementById("start").value = v; }, iso);
+const rangeOf = (page) => R(page, () => ({ min: document.getElementById("start").min, max: document.getElementById("start").max }));
+
+test("the calendar's arrows move a day and a week; Enter picks the focused day", async ({ page }) => {
+  await open(page);
+  const btn = page.locator('.ui-date[data-for="start"]');
+  await btn.click();
+  expect((await focusOn(page)).iso).toBe("2025-03-03");
+  await press(page, "ArrowRight", "2025-03-04");
+  await press(page, "ArrowDown", "2025-03-11");
+  await press(page, "ArrowLeft", "2025-03-10");
+  await press(page, "ArrowUp", "2025-03-03");
+  await press(page, "ArrowRight", "2025-03-04");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#start")).toHaveValue("2025-03-04");
+  await expect(btn).toHaveText("Tue 4 Mar 2025");
+  await expect(btn).toBeFocused();
+});
+
+test("the calendar's arrows cross a month and a year", async ({ page }) => {
+  await open(page);
+  const { min, max } = await rangeOf(page);
+  test.skip(!(min <= "2025-03-31" && max >= "2025-04-01" && min <= "2024-12-31" && max >= "2025-01-01"), "the data range holds no such month end");
+  const btn = page.locator('.ui-date[data-for="start"]');
+  await setStart(page, "2025-03-31");
+  await btn.click();
+  await expect(page.locator(".ui-cal-title")).toHaveText("March 2025");
+  await press(page, "ArrowRight", "2025-04-01");
+  await expect(page.locator(".ui-cal-title")).toHaveText("April 2025");
+  await press(page, "ArrowLeft", "2025-03-31");
+  await expect(page.locator(".ui-cal-title")).toHaveText("March 2025");
+  await page.keyboard.press("Escape");
+  await setStart(page, "2024-12-31");
+  await btn.click();
+  await expect(page.locator(".ui-cal-title")).toHaveText("December 2024");
+  await press(page, "ArrowRight", "2025-01-01");
+  await expect(page.locator(".ui-cal-title")).toHaveText("January 2025");
+  await press(page, "ArrowLeft", "2024-12-31");
+  await expect(page.locator(".ui-cal-title")).toHaveText("December 2024");
+  await press(page, "PageDown", "2025-01-01");
+  await expect(page.locator(".ui-cal-title")).toHaveText("January 2025");
+  await press(page, "PageUp", "2024-12-01");
+});
+
+test("the calendar stops at the last day of the data and at the first", async ({ page }) => {
+  await open(page);
+  const { min, max } = await rangeOf(page);
+  const btn = page.locator('.ui-date[data-for="start"]');
+  const title = page.locator(".ui-cal-title");
+  const next = page.locator('.ui-nav[aria-label="Next month"]'), prev = page.locator('.ui-nav[aria-label="Previous month"]');
+  await setStart(page, max);
+  await btn.click();
+  const shown = await title.textContent();
+  await expect(next).toBeDisabled();
+  await expect(prev).toBeEnabled();
+  for (const k of ["ArrowRight", "ArrowDown", "PageDown"]) await press(page, k, max);
+  await expect(title).toHaveText(shown);
+  await expect(next).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await setStart(page, min);
+  await btn.click();
+  const first = await title.textContent();
+  await expect(prev).toBeDisabled();
+  await expect(next).toBeEnabled();
+  for (const k of ["ArrowLeft", "ArrowUp", "PageUp"]) await press(page, k, min);
+  await expect(title).toHaveText(first);
+  await expect(prev).toBeDisabled();
+  await press(page, "ArrowRight", min.slice(0, 8) + "02");   // the way back in still works
+});
+
+test("a month step by the buttons into the edge month keeps a day in focus", async ({ page }) => {
+  await open(page);
+  const { max } = await rangeOf(page);
+  await setStart(page, max.slice(0, 8) + "01");
+  await page.locator('.ui-date[data-for="start"]').click();
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("PageDown");
+  expect(await focusOn(page)).toEqual({ day: true, iso: max.slice(0, 8) + "01" });
+  await page.locator('.ui-nav[aria-label="Previous month"]').click();
+  expect((await focusOn(page)).day).toBe(true);
+  await page.locator('.ui-nav[aria-label="Next month"]').click();
+  expect((await focusOn(page)).day).toBe(true);
+  await expect(page.locator(".ui-cal-title")).toContainText(max.slice(0, 4));
+});

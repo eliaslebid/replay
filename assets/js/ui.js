@@ -28,6 +28,22 @@
     }
     return out;
   }
+  function daysIn(y, m) { return new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); }
+  /* Does the month hold at least one day inside [min, max]? An empty bound is no bound. */
+  function monthInRange(y, m, min, max) {
+    return !(max && isoDate(y, m, 1) > max) && !(min && isoDate(y, m, daysIn(y, m)) < min);
+  }
+  function clampIso(iso, min, max) {
+    if (min && iso < min) return min;
+    if (max && iso > max) return max;
+    return iso;
+  }
+  /* The enabled day of a month nearest to iso (the enabled days of a month are one run), or "" when none is. */
+  function nearestDay(y, m, iso, min, max) {
+    var lo = clampIso(isoDate(y, m, 1), min, ""), hi = clampIso(isoDate(y, m, daysIn(y, m)), "", max);
+    if (!monthInRange(y, m, min, max) || lo > hi) return "";
+    return clampIso(iso, lo, hi);
+  }
   function dateLabel(iso) {
     var p = parseIso(iso);
     if (!p) return "";
@@ -73,7 +89,7 @@
   }
 
   var api = { MONTHS: MONTHS, DAYS: DAYS, monthGrid: monthGrid, dateLabel: dateLabel, parseIso: parseIso, isoDate: isoDate,
-    hex: hex, nextIndex: nextIndex, typeAhead: typeAhead, place: place, splitKey: splitKey };
+    monthInRange: monthInRange, clampIso: clampIso, nearestDay: nearestDay, hex: hex, nextIndex: nextIndex, typeAhead: typeAhead, place: place, splitKey: splitKey };
 
   if (root.document) dom(api);
 
@@ -324,8 +340,10 @@
         var cur, y, m, box;
         if (open && open.anchor === btn) { closePopover(true); return; }
         cur = api.parseIso(inp.value) || api.parseIso(inp.max) || api.parseIso(new Date().toISOString().slice(0, 10));
+        cur = api.parseIso(api.clampIso(api.isoDate(cur.y, cur.m, cur.d), inp.min, inp.max)) || cur;   // a value outside the data opens on the nearest month with days
         y = cur.y; m = cur.m;
         box = el("div", "ui-cal");
+        box.tabIndex = -1;
         function draw(focusIso) {
           var head = el("div", "ui-cal-head"), prev = el("button", "ui-nav"), next = el("button", "ui-nav"), grid = el("div", "ui-cal-grid"), f;
           box.textContent = "";
@@ -334,6 +352,8 @@
           next.setAttribute("aria-label", "Next month");
           prev.appendChild(ic("left"));
           next.appendChild(ic("right"));
+          prev.disabled = !api.monthInRange(m ? y : y - 1, m ? m - 1 : 11, inp.min, inp.max);
+          next.disabled = !api.monthInRange(m < 11 ? y : y + 1, m < 11 ? m + 1 : 0, inp.min, inp.max);
           prev.onclick = function () { step(-1); };
           next.onclick = function () { step(1); };
           head.appendChild(el("span", "ui-cal-title", api.MONTHS[m] + " " + y));
@@ -350,12 +370,15 @@
           });
           box.appendChild(head);
           box.appendChild(grid);
-          f = grid.querySelector('.ui-day[data-iso="' + focusIso + '"]:not(:disabled)') || grid.querySelector(".ui-day:not(.is-out):not(:disabled)") || grid.querySelector(".ui-day:not(:disabled)");
-          if (f) f.focus();
+          // A day always takes focus: the one asked for, else the nearest enabled day of the month.
+          f = grid.querySelector('.ui-day[data-iso="' + api.nearestDay(y, m, focusIso, inp.min, inp.max) + '"]:not(:disabled)') || grid.querySelector(".ui-day:not(.is-out):not(:disabled)");
+          (f || box).focus();
         }
         function step(n) {
-          m += n;
-          if (m < 0) { m = 11; y--; } else if (m > 11) { m = 0; y++; }
+          var ny = y, nm = m + n;
+          if (nm < 0) { nm = 11; ny--; } else if (nm > 11) { nm = 0; ny++; }
+          if (!api.monthInRange(ny, nm, inp.min, inp.max)) return;   // the months of the data are the only ones there are
+          y = ny; m = nm;
           draw(api.isoDate(y, m, 1));
         }
         box.addEventListener("click", function (e) {
@@ -366,7 +389,7 @@
           fire(inp);
         });
         box.addEventListener("keydown", function (e) {
-          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, p, t;
+          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, p, t, iso;
           if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); step(e.key === "PageUp" ? -1 : 1); return; }
           if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
           if (!d || !b || !b.getAttribute("data-iso")) return;
@@ -374,8 +397,10 @@
           e.stopPropagation();
           p = api.parseIso(b.getAttribute("data-iso"));
           t = new Date(Date.UTC(p.y, p.m, p.d + d));
+          iso = api.isoDate(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+          if (api.clampIso(iso, inp.min, inp.max) !== iso) return;   // outside the data: focus stays where it is
           y = t.getUTCFullYear(); m = t.getUTCMonth();
-          draw(api.isoDate(y, m, t.getUTCDate()));
+          draw(iso);
         });
         draw(inp.value);                       // once for its size…
         popover(btn, box, { cls: "ui-cal-pop" });

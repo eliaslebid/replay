@@ -75,3 +75,29 @@ test("splitKey reads a trailing shortcut out of a title", () => {
   assert.deepStrictEqual(UI.splitKey("Light theme"), { text: "Light theme", key: "" });
   assert.deepStrictEqual(UI.splitKey(""), { text: "", key: "" });
 });
+
+test("monthInRange: a month counts when one of its days is inside the data; an empty bound is no bound", () => {
+  assert.strictEqual(UI.monthInRange(2025, 2, "2025-03-03", "2025-03-28"), true);
+  assert.strictEqual(UI.monthInRange(2025, 1, "2025-03-03", "2025-03-28"), false);   // February ends before min
+  assert.strictEqual(UI.monthInRange(2025, 3, "2025-03-03", "2025-03-28"), false);   // April starts after max
+  assert.strictEqual(UI.monthInRange(2025, 1, "2025-02-28", "2025-03-28"), true);    // its last day is min
+  assert.strictEqual(UI.monthInRange(2025, 3, "2025-03-03", "2025-04-01"), true);    // its first day is max
+  assert.strictEqual(UI.monthInRange(2025, 11, "2025-03-03", "2026-01-05"), true);
+  assert.strictEqual(UI.monthInRange(2026, 1, "2025-03-03", "2026-01-05"), false);
+  assert.strictEqual(UI.monthInRange(1999, 0, "", ""), true);
+  assert.strictEqual(UI.monthInRange(1999, 0, "2025-03-03", ""), false);
+  assert.strictEqual(UI.monthInRange(2099, 0, "", "2025-03-28"), false);
+});
+
+test("clampIso and nearestDay: the enabled day of a month closest to a date", () => {
+  assert.strictEqual(UI.clampIso("2025-03-01", "2025-03-03", "2025-03-28"), "2025-03-03");
+  assert.strictEqual(UI.clampIso("2025-04-01", "2025-03-03", "2025-03-28"), "2025-03-28");
+  assert.strictEqual(UI.clampIso("2025-03-10", "", ""), "2025-03-10");
+  assert.strictEqual(UI.nearestDay(2025, 2, "2025-03-10", "2025-03-03", "2025-03-28"), "2025-03-10");
+  assert.strictEqual(UI.nearestDay(2025, 2, "2025-03-01", "2025-03-03", "2025-03-28"), "2025-03-03");
+  assert.strictEqual(UI.nearestDay(2025, 2, "2025-03-31", "2025-03-03", "2025-03-28"), "2025-03-28");
+  assert.strictEqual(UI.nearestDay(2025, 3, "2025-04-01", "2025-03-03", "2025-03-28"), "");   // no enabled day in April
+  assert.strictEqual(UI.nearestDay(2025, 1, "2025-02-01", "2025-02-28", "2025-03-28"), "2025-02-28");
+  assert.strictEqual(UI.nearestDay(2024, 1, "2024-02-29", "", ""), "2024-02-29");
+  assert.strictEqual(UI.nearestDay(2025, 2, "2025-02-27", "", ""), "2025-03-01");   // a date outside the month lands in it
+});
