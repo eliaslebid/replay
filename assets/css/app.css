@@ -433,22 +433,23 @@ tbody tr:hover { background: var(--ink-3); }
 .chartwrap:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 63px; }
 .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 90px; }
 .quicktrade > button {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 8px; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 4px; min-width: 0;
   border: 0; border-radius: 0; background: transparent; text-align: left; line-height: 1.15;
 }
 .quicktrade > button:focus-visible { outline-offset: -2px; }   /* the strip clips what is outside it */
 .quicktrade small { font: 500 9px var(--ff); letter-spacing: .12em; }
-.quicktrade b { font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
+/* A quote cell holds eight digits whatever the instrument, so a longer price never widens the strip. */
+.quicktrade b { display: block; min-width: 8ch; font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
 .quicktrade .qs { color: var(--dn); }
 .quicktrade .qs:hover:not(:disabled) { background: var(--dn-bg); }
 .quicktrade .qb { color: var(--up); align-items: flex-end; text-align: right; }
 .quicktrade .qb:hover:not(:disabled) { background: var(--up-bg); }
-.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 6px;
+.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 3px;
   border-left: 1px solid var(--ln); border-right: 1px solid var(--ln); }
 .quicktrade #qLots { width: 40px; height: 17px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
   font: 500 12px var(--ff); color: var(--t1); text-align: center; }
 .quicktrade #qLots:hover, .quicktrade #qLots:focus { background: var(--c3); }
-.quicktrade .qbr { display: inline-flex; align-items: center; gap: 3px; margin: 0; font-size: 9px; letter-spacing: .02em; color: var(--t3); white-space: nowrap; cursor: pointer; }
+.quicktrade .qbr { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 9px; letter-spacing: 0; color: var(--t3); white-space: nowrap; cursor: pointer; }
 .quicktrade .qbr input { width: 10px; height: 10px; margin: 0; border-radius: 2px; }
 
 @media (max-width: 900px) {
@@ -458,8 +459,12 @@ tbody tr:hover { background: var(--ink-3); }
   .replaybar .rb-grip { display: none; }
   .quicktrade { grid-area: quick; position: static; margin: 0; justify-self: stretch; align-self: auto; border-radius: 0; border-width: 1px 0 0; }
   .quicktrade > button { flex: 1 1 0; }
+  /* The same row whatever the layout (a stored 2 or 4 waits for a wider window). */
   .chartwrap.multi > .quicktrade, .chartwrap:has(> .favbar:not([hidden])) > .quicktrade,
-  .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin: 0; }
+  .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin: 0; flex-direction: row; }
+  .chartwrap.multi > .quicktrade > .qs { align-items: flex-start; text-align: left; }
+  .chartwrap.multi > .quicktrade > .qb { align-items: flex-end; text-align: right; }
+  .chartwrap.multi > .quicktrade .ql { border-width: 0 1px; padding: 1px 3px; }
 }
 
 /* --- ordering from the chart ---------------------------------------------- */

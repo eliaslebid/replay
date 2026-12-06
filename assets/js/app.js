@@ -2209,23 +2209,28 @@
     rbWant = { dx: Number(ui0.replay.dx), dy: Number(ui0.replay.dy) };
     placeReplayBar(rbWant.dx, rbWant.dy);
   }
-  if (window.ResizeObserver) new ResizeObserver(function () { placeReplayBar(rbWant.dx, rbWant.dy); }).observe($("panes"));
+  /* The charts change size with the window and the table; the bar with its contents (the step list follows the clock). */
+  if (window.ResizeObserver) {
+    var rbObs = new ResizeObserver(function () { placeReplayBar(rbWant.dx, rbWant.dy); });
+    rbObs.observe($("panes"));
+    rbObs.observe($("replaybar"));
+  }
   (function () {
     var grip = document.querySelector("#replaybar .rb-grip"), drag = null;
     grip.addEventListener("pointerdown", function (e) {
-      if (e.button !== 0 || narrowMq.matches) return;
+      if (e.button !== 0 || narrowMq.matches || drag) return;
       e.preventDefault();
-      if (grip.setPointerCapture) grip.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, y: e.clientY, dx: rbAt.dx, dy: rbAt.dy, moved: false };
+      if (grip.setPointerCapture) { try { grip.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ } }
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: rbAt.dx, dy: rbAt.dy, moved: false };
     });
     grip.addEventListener("pointermove", function (e) {
-      if (!drag) return;
+      if (!drag || e.pointerId !== drag.id) return;   // only the pointer that took hold of the grip moves it
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (dx || dy) drag.moved = true;
       placeReplayBar(drag.dx + dx, drag.dy + dy);
     });
-    function drop() {
-      if (!drag) return;
+    function drop(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
       var moved = drag.moved;
       drag = null;
       if (!moved) return;
@@ -2234,10 +2239,26 @@
     }
     grip.addEventListener("pointerup", drop);
     grip.addEventListener("pointercancel", drop);
-    grip.addEventListener("dblclick", function () {
+    grip.addEventListener("lostpointercapture", drop);
+    function goHome() {
       rbWant = { dx: 0, dy: 0 };
       placeReplayBar(0, 0);
       writeUi("replay", undefined);
+    }
+    grip.addEventListener("dblclick", goHome);
+    /* On the keyboard: the arrows move it 16px a press, kept on the charts and stored like a drag;
+       Home puts it back. The keys stop here, so → does not also step the replay. */
+    var STEPS = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+    grip.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Home") { e.preventDefault(); e.stopPropagation(); goHome(); return; }
+      var d = STEPS[e.key];
+      if (!d || narrowMq.matches) return;
+      e.preventDefault();
+      e.stopPropagation();
+      placeReplayBar(rbAt.dx + d[0], rbAt.dy + d[1]);
+      rbWant = { dx: rbAt.dx, dy: rbAt.dy };
+      writeUi("replay", rbWant);
     });
   })();
   /* The positions fold to their head (tabs, balance); the charts take the room. */
@@ -2252,6 +2273,12 @@
     foldPositions(shut);
     writeUi("pos", !shut);
   };
+  /* A tab of the folded table means "show me this": it unfolds (positions.js switches the tab). */
+  document.querySelector("#positions .ptabs").addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("[role=tab]") || !$("positions").classList.contains("is-collapsed")) return;
+    foldPositions(false);
+    writeUi("pos", true);
+  });
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
   $("share").onclick = shareLink;
