@@ -69,12 +69,19 @@
     return manifest;
   }
 
+  /* A tradable instrument or the reference one, by symbol. */
   function instrument(symbol) {
     if (!manifest) return null;
-    for (var i = 0; i < manifest.instruments.length; i++) {
-      if (manifest.instruments[i].symbol === symbol) return manifest.instruments[i];
+    var lists = [manifest.instruments, manifest.reference || []];
+    for (var k = 0; k < lists.length; k++) {
+      for (var i = 0; i < lists[k].length; i++) if (lists[k][i].symbol === symbol) return lists[k][i];
     }
     return null;
+  }
+  /* The reference instrument (the dollar index): charted beside a symbol for comparison,
+     never traded, and not in `manifest.instruments`. Null when the data set has none. */
+  function reference() {
+    return (manifest && manifest.reference && manifest.reference[0]) || null;
   }
 
   function timeframe(id) {
@@ -202,6 +209,18 @@
     for (var i = 0; i < symbols.length; i++) if (!hasM1(symbols[i], dateStr)) return "m5";
     return "m1";
   }
+  /* The last of `bars` (each `len` seconds long) that has closed by the close of the clock
+     bar at `clockTs` (`clockLen` seconds long); -1 when none has. A series that is not the
+     session's own (the reference instrument) is revealed by this rule, so a longer bar
+     never shows before its last minute is over. */
+  function closedIdx(bars, len, clockTs, clockLen) {
+    var limit = clockTs + clockLen - len, lo = 0, hi = bars.length - 1, ans = -1;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      if (bars[mid].time <= limit) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    return ans;
+  }
   function baseSeconds(clock) { return clock === "m1" ? 60 : 300; }
   function tfOf(clock) { return clock === "m1" ? "1m" : "5m"; }
   /* The chart timeframes a session on `clock` can show: the sub-M5 ones need M1 bars. */
@@ -227,6 +246,8 @@
       return manifest;
     },
     instrument: instrument,
+    reference: reference,
+    closedIdx: closedIdx,
     timeframe: timeframe,
     loadWindow: loadWindow,
     aggregate: aggregate,
