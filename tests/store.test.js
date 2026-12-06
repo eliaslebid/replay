@@ -223,7 +223,7 @@ test("a session saved before 0.7.0 keeps the M5 clock; one never opened has none
 test("indicator settings are backfilled and clamped", () => {
   const f = St.fresh().prefs.ind;
   assert.deepEqual(f, { asia: false, pdhl: false, midnight: false, fvg: false, fvgFilled: false, structure: false,
-    ema: false, vwap: false, swing: 2, emaLen: 20 });
+    ema: false, vwap: false, smt: false, swing: 2, emaLen: 20 });
   assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.ind, f);
   const s = St.backfill({ v: 2, id: "b", prefs: { ind: { fvg: true, swing: 99, emaLen: 0 } } });
   assert.equal(s.prefs.ind.fvg, true);
@@ -231,6 +231,9 @@ test("indicator settings are backfilled and clamped", () => {
   assert.equal(s.prefs.ind.swing, 5);
   assert.equal(s.prefs.ind.emaLen, 2);
   assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: "junk" } }).prefs.ind.swing, 2);
+  // A session saved before SMT existed has it off; a stored `true` is kept.
+  assert.equal(St.backfill({ v: 2, id: "d", prefs: { ind: { structure: true } } }).prefs.ind.smt, false);
+  assert.equal(St.backfill({ v: 2, id: "e", prefs: { ind: { smt: true } } }).prefs.ind.smt, true);
 });
 
 test("the layout is backfilled from the saved symbol and timeframe, and kept consistent", () => {

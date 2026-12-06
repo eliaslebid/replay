@@ -33,6 +33,7 @@
         <option value="line" data-icon="line">Line</option><option value="area" data-icon="area">Area</option><option value="ha" data-icon="candles">Heikin Ashi</option>
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
+      <button id="dxyBtn" aria-pressed="false" disabled title="Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis">DXY</button>
       <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
       <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
         <option value="1" data-icon="l1">1 chart</option><option value="2" data-icon="l2">2 charts</option><option value="4" data-icon="l4">4 charts</option>
@@ -81,6 +82,8 @@
       <p class="indhead">Lines</p>
       <div class="chk"><label><input type="checkbox" id="indEma" /> EMA</label> <label for="indEmaLen" class="visually-hidden">EMA length</label><input type="number" id="indEmaLen" min="2" max="400" step="1" /></div>
       <label class="chk"><input type="checkbox" id="indVwap" /> VWAP</label>
+      <p class="indhead">Intermarket</p>
+      <label class="chk"><input type="checkbox" id="indSmt" /> SMT divergence (DXY)</label>
       <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>

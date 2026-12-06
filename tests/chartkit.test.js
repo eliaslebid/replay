@@ -120,6 +120,18 @@ test("a level is a horizontal segment with its label; a break is labelled on the
   ]);
 });
 
+test("an SMT level is a labelled segment: red above for a bearish divergence, green below for a bullish one", () => {
+  const k = C.keys(900, "UTC"), times = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => u("2026-11-30T04:00Z") + i * 900);
+  const g = C.layoutComputed([
+    { k: "smt", id: "smt:1:high", text: "SMT", dir: "bear", price: 1.09248, from: times[3], to: times[6] },
+    { k: "smt", id: "smt:2:low", text: "SMT", dir: "bull", price: 1.09, from: times[1] + 300, to: times[4] + 600 },
+  ], k.toKey, times);
+  assert.deepEqual(g.segments.map((s) => [s.from, s.to, s.price, s.text, s.tone, s.place, s.mid]), [
+    [times[3], times[6], 1.09248, "SMT", "down", "above", true],
+    [times[1], times[4], 1.09, "SMT", "up", "below", true],   // a time inside a candle is drawn at that candle
+  ]);
+});
+
 test("a swing label sits above a high and below a low", () => {
   const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
   const g = C.layoutComputed([

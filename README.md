@@ -20,6 +20,9 @@ against you.
 - **Indicators** — Asia range, prior-day high/low, midnight open, fair value gaps,
   swings with BOS/MSS, EMA, VWAP — drawn from revealed bars only and pinned to the
   research detectors by fixtures
+- **A DXY pane and SMT divergence** — the dollar index under the candles on the same
+  time axis and clock, and a mark where the pair takes a swing while the index holds
+  its matching extreme
 - **Layouts** of 1, 2 or 4 charts on one clock, with symbol, timeframe, crosshair and
   drawing sync
 - **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export,

@@ -6,6 +6,9 @@
    session levels from sweep_fade.session_levels, fair value gaps from the SIBI / BISI
    detectors, swings and BOS / MSS from MarketStructureDetector. The trading day here is
    the research one: it rolls at 18:00 New York, an hour after the chart's D1 candle.
+
+   SMT divergence is the exception: it reads a second series (the dollar index) and has
+   no research detector behind it; tests/smt.test.js is its specification.
    ========================================================================== */
 (function (root) {
   "use strict";
@@ -130,6 +133,69 @@
     return out;
   }
 
+  /* SMT divergence. `lead` is the pair's candles and `follow` the dollar index's at the same
+     timeframe, matched by candle time. For each fractal swing of the pair (as in structure()):
+     the first later candle, within `span`, that trades through it is the sweep; the index's
+     matching extreme is its lowest low (highest high) over the candles `strength` either side
+     of the swing: the opposite side when the pair is quoted in USD (`inverse`), the same side
+     otherwise. If the index has not traded through that level by the close of the sweep
+     candle, the two have diverged: bearish for the pair when a high was swept, bullish when a
+     low was. Touching the level is not taking it.
+
+     An event reads nothing after its sweep candle, so it never changes once that candle has
+     closed. No event when the index has no candle at the sweep or around the swing (it is shut
+     three hours a day), or when one of `jumps` (times the index reopened on another futures
+     contract; `seconds` is the candle length) falls between the swing's window and the end of
+     the sweep candle: a level from before a roll says nothing about prices after it. */
+  function smt(lead, follow, params) {
+    var p = params || {}, n = p.strength || 2, inverse = p.inverse !== false, span = p.span || 100;
+    var jumps = p.jumps || [], len = p.seconds || 0, at = {}, out = [], i, j;
+    for (i = 0; i < follow.length; i++) at[follow[i].time] = follow[i];
+    function sweep(a, side) {
+      var up = side === "high", price = up ? lead[a].high : lead[a].low, t = -1, k, f;
+      for (k = a + 1; k < lead.length && k <= a + span; k++) {
+        if (up ? lead[k].high > price : lead[k].low < price) { t = k; break; }
+      }
+      if (t < 0 || !at[lead[t].time]) return;
+      for (k = 0; k < jumps.length; k++) if (jumps[k] > lead[a - n].time && jumps[k] < lead[t].time + len) return;
+      var wantLow = up === inverse, level = null, levelTime = null;
+      for (k = a - n; k <= a + n; k++) {
+        f = at[lead[k].time];
+        if (!f) continue;
+        var v = wantLow ? f.low : f.high;
+        if (level === null || (wantLow ? v < level : v > level)) { level = v; levelTime = f.time; }
+      }
+      if (level === null) return;
+      for (k = a + n + 1; k <= t; k++) {
+        f = at[lead[k].time];
+        if (f && (wantLow ? f.low < level : f.high > level)) return;   // the index took its level too
+      }
+      out.push({ idx: t, swing: a, side: side, dir: up ? "bear" : "bull", price: price, time: lead[a].time,
+        at: lead[t].time, level: level, levelTime: levelTime });
+    }
+    for (i = n; i < lead.length - n; i++) {
+      var hi = true, lo = true;
+      for (j = 1; j <= n; j++) {
+        if (!(lead[i].high > lead[i - j].high && lead[i].high > lead[i + j].high)) hi = false;
+        if (!(lead[i].low < lead[i - j].low && lead[i].low < lead[i + j].low)) lo = false;
+      }
+      if (hi) sweep(i, "high");
+      if (lo) sweep(i, "low");
+    }
+    return out.sort(function (x, y) { return x.idx - y.idx || x.swing - y.swing; });
+  }
+  /* What to draw for smt() events: on the price pane the swept level from the swing to the
+     sweep candle, on the index pane the level it held, from the candle that set it. */
+  function smtSpecs(events) {
+    var main = [], ref = [];
+    events.forEach(function (e) {
+      var id = "smt:" + e.time + ":" + e.side;
+      main.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.price, from: e.time, to: e.at });
+      ref.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.level, from: e.levelTime, to: e.at });
+    });
+    return { main: main, ref: ref };
+  }
+
   var NAMES = ["asia", "pdhl", "midnight", "fvg", "structure", "ema", "vwap"];
 
   /* What to draw for one indicator, from `bars` alone. Every overlay has a stable id. */
@@ -187,7 +253,7 @@
   }
 
   var api = { tradingDay: tradingDay, sessionDays: sessionDays, dayIndex: dayIndex, levelsAtClose: levelsAtClose,
-    fvgs: fvgs, structure: structure, ema: ema, vwap: vwap, NAMES: NAMES, run: run };
+    fvgs: fvgs, structure: structure, ema: ema, vwap: vwap, smt: smt, smtSpecs: smtSpecs, NAMES: NAMES, run: run };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayIndicators = api;
 })(this);

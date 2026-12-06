@@ -30,7 +30,7 @@
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
      is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400. */
-  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "ema", "vwap"];
+  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "ema", "vwap", "smt"];
   var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
   function indPrefs(x) {
     var src = x && typeof x === "object" ? x : {}, out = {};

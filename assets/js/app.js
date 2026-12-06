@@ -89,6 +89,9 @@
      and is append-only, so the indices orders.js derives stay valid. S.inst, S.context
      and S.bars alias the charted symbol's entry. */
   var SER = Object.create(null);
+  /* The reference series (the dollar index), in the same shape, or null. It is not a session
+     symbol: it is never in SER, the book or the watchlist, and never decides the clock. */
+  var REF = null, refJob = 0;
   /* The length in seconds of one clock bar. A session's clock never changes once started. */
   function base() { return D.baseSeconds(session.clock); }
   var epoch = 0;     // bumped whenever the session's series are replaced; stale awaits bail on it
@@ -206,6 +209,7 @@
     });
     makeHead(p);
     setupChart(p);
+    if (REF) { p.setReference(REF); p.view.refShown = !!session.prefs.dxy; }   // charted by its first render
     return p;
   }
   /* Pane k's header: its own symbol and timeframe (shown with more than one chart). */
@@ -640,8 +644,10 @@
     });
   }
   function extendOthers(ts) {
-    return Promise.all(Object.keys(SER).map(function (k) {
-      return extendSeries(SER[k], ts).catch(function () { return false; });
+    var list = Object.keys(SER).map(function (k) { return SER[k]; });
+    if (REF) list.push(REF);
+    return Promise.all(list.map(function (ser) {
+      return extendSeries(ser, ts).catch(function () { return false; });
     }));
   }
   function validSymbol(sym, dateStr) {
@@ -763,6 +769,9 @@
     }
 
     SER = loaded;
+    REF = null;   // it belonged to the session date being replaced; syncRef() loads this one's below
+    refJob += 1;
+    panes.forEach(function (p) { p.setReference(null); });
     session.symbols = kept;
     activePane().setSeries(SER[chartSym], session.clockTs);   // the cursor is placed below, once the clock is known
 
@@ -839,7 +848,61 @@
     applyVol();
     renderWatch();
     if (otherClock) toast("That link was made on the other clock — open it in a new session.");
+    syncRef();   // not awaited: the session is usable while the dollar index loads
     return true;
+  }
+
+  /* --- the reference series: the dollar index beside the session ------------------------
+     Loaded when its pane or the SMT indicator is on, for the session's date and up to its
+     clock, on the session's clock where it has those bars (M5 otherwise, revealed five
+     minutes late by D.closedIdx). Every pane folds it to its own timeframe. */
+  function refWanted() { return !!(session.prefs.dxy || session.prefs.ind.smt); }
+  /* Why this session cannot show the reference, or null. */
+  function refBlocked() {
+    var inst = D.reference();
+    if (!inst) return "This data set has no dollar index.";
+    if (loadedStart && inst.months.indexOf(monthOf(loadedStart)) === -1) {
+      return "No " + inst.symbol + " data for " + monthOf(loadedStart) + ". Coverage is " + inst.start + " to " + inst.end + ".";
+    }
+    return null;
+  }
+  /* Pane `p` with the reference it should have: attached or dropped, its sub-pane on or off, SMT redrawn. */
+  function attachRef(p) {
+    p.setReference(REF);
+    p.drawReference(!!REF && !!session.prefs.dxy);
+    drawIndicators(p);
+  }
+  function refChrome() {
+    var why = S && S.inst ? refBlocked() : "Load a session first.", btn = $("dxyBtn");
+    btn.disabled = !!why;
+    btn.setAttribute("aria-pressed", String(!why && !!session.prefs.dxy));
+    btn.title = why || "Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis";
+    $("indSmt").disabled = !!why;
+    if (why) $("indSmt").title = why; else $("indSmt").removeAttribute("title");
+  }
+  /* Bring the reference in line with the settings: load it, show or hide its pane, or drop it. */
+  async function syncRef() {
+    var job = ++refJob;
+    refChrome();
+    if (!S.inst) return;
+    if (!refWanted() || refBlocked()) {
+      REF = null;
+      panes.forEach(attachRef);
+      return;
+    }
+    if (!REF) {
+      var inst = D.reference(), my = epoch, ser;
+      var clock = session.clock === "m1" && D.hasM1(inst.symbol, loadedStart) ? "m1" : "m5";
+      try { ser = await loadSeries(inst.symbol, loadedStart, session.clockTs, clock); }
+      catch (err) {
+        if (job === refJob && my === epoch) toast("Could not load " + inst.symbol + ": " + (err && err.message ? err.message : err));
+        return;
+      }
+      // Superseded: another session was opened, or the settings changed again while it loaded.
+      if (job !== refJob || my !== epoch) return;
+      REF = ser;
+    }
+    panes.forEach(attachRef);
   }
 
   /* Load a symbol into the session (as chartSymbol does) unless it is there already.
@@ -1828,7 +1891,7 @@
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
   var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", ema: "indEma", vwap: "indVwap" };
+    structure: "indStructure", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
   var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
@@ -1857,10 +1920,25 @@
     }
     return out;
   }
+  /* SMT divergence on one pane: its candles against the dollar index's at the same timeframe.
+     `main` goes on the price pane, `ref` on the index pane. A pair quoted in USD mirrors the
+     index; a USD-base pair moves with it. */
+  function smtSpecs(p) {
+    var v = p.view, none = { main: [], ref: [] };
+    if (!session.prefs.ind.smt || !v.inst || !v.bars[v.cursor] || !v.ref || !v.ref.display.length) return none;
+    var candles = v.display.slice(-IND_CANDLES);
+    if (!candles.length) return none;
+    // The index's candles from the first of those candles on (its history runs further back).
+    var ref = v.ref.display, lo = 0, hi = ref.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (ref[mid].time < candles[0].time) lo = mid + 1; else hi = mid; }
+    return IND.smtSpecs(IND.smt(candles, ref.slice(lo), { strength: session.prefs.ind.swing, inverse: v.inst.quote === "USD",
+      seconds: v.tfSec, jumps: v.ref.inst.jumps || [] }));
+  }
   /* Compute and draw one pane's indicators. A pane with none on and none drawn is left alone. */
   function drawIndicators(p) {
-    var specs = indicatorSpecs(p);
+    var smt = smtSpecs(p), specs = indicatorSpecs(p).concat(smt.main);
     if (specs.length || p.view.ind.length) p.setIndicators(specs);
+    if (smt.ref.length || p.view.refInd.length) p.setRefOverlays(smt.ref);
     if (p === activePane()) syncIndMenu();
   }
   /* The menu shows the settings; VWAP is off where the active pane's bars carry no volume. */
@@ -1872,6 +1950,15 @@
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
+  /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
+     pane can be switched off again); either way the index is loaded or dropped to match. */
+  $("indSmt").addEventListener("change", function () {
+    session.prefs.ind.smt = this.checked;
+    if (this.checked) session.prefs.dxy = true;
+    save();
+    syncRef();
+  });
+  $("dxyBtn").onclick = function () { session.prefs.dxy = !session.prefs.dxy; save(); syncRef(); };
   Object.keys(IND_BOXES).forEach(function (k) {
     $(IND_BOXES[k]).addEventListener("change", function () { session.prefs.ind[k] = this.checked; indChanged(); });
   });
@@ -2396,6 +2483,8 @@
     return { k: p.k, active: p === activePane(), symbol: v.inst ? v.inst.symbol : null, tf: v.tf, cursor: v.cursor,
       displayLen: v.display.length, lastTime: last ? last.time : null, lines: lines,
       drawings: v.shown ? v.shown.length : 0, ind: v.ind.length, crosshairTs: p.chart.crosshairTime(),
+      // The dollar index: candles folded for this pane, candles charted in its sub-pane, overlays on it.
+      ref: v.ref ? v.ref.display.length : 0, refShown: p.chart.referenceCount(), refInd: p.chart.referenceOverlayCount(),
       ready: v.display.length > 0 && p.chart.ready() };
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
@@ -2409,7 +2498,7 @@
     D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     base: function () { return D.baseSeconds(session.clock); },
-    SER: function () { return SER; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
+    SER: function () { return SER; }, ref: function () { return REF; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
     drawings: function () { return drawList(); }, undo: undo, redo: redo,
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions
       var ov = chart.getOverlayById(id);
