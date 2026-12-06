@@ -67,13 +67,13 @@
       });
       return s;
     }
-    function button(act, title, text, pressed) {
+    function button(act, title, icon, pressed) {
       var b = document.createElement("button");
       b.dataset.act = act;
       b.title = title;
       b.setAttribute("aria-label", title);
       if (pressed != null) b.setAttribute("aria-pressed", String(pressed));
-      b.textContent = text;
+      b.innerHTML = root.Icons ? root.Icons.svg(icon) : "";
       return b;
     }
 
@@ -111,8 +111,8 @@
         parts.push(select("width", "Line width", WIDTHS, info.width, function (v) { return v + " px"; }));
         parts.push(select("lineStyle", "Line style", LINES, info.lineStyle, function (v) { return v; }));
         parts.forEach(function (c) { c.disabled = !!info.lock; el.appendChild(c); });
-        el.appendChild(button("lock", info.lock ? "Unlock" : "Lock", info.lock ? "🔒" : "🔓", !!info.lock));
-        el.appendChild(button("remove", "Remove", "×", null)).disabled = !!info.lock;
+        el.appendChild(button("lock", info.lock ? "Unlock" : "Lock", info.lock ? "lock" : "unlock", !!info.lock));
+        el.appendChild(button("remove", "Remove", "trash", null)).disabled = !!info.lock;
       },
       hide: function () { closePalette(); el.hidden = true; shown = null; },
       visible: function () { return !el.hidden; },

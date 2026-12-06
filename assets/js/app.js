@@ -1975,6 +1975,7 @@
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
     $("themeBtn").setAttribute("aria-pressed", String(light));
     $("themeBtn").title = light ? "Dark theme" : "Light theme";
+    $("themeBtn").innerHTML = Icons.svg(light ? "moon" : "sun");
     panes.forEach(function (p) { p.applyTheme(PALETTES[light ? "light" : "dark"]); drawIndicators(p); });
   }
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
@@ -2293,9 +2294,9 @@
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
       return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + "</span>" +
-        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
-        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
-        "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
+        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + Icons.svg(visible ? "eye" : "eyeoff") + "</button>" +
+        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + Icons.svg(lock ? "lock" : "unlock") + "</button>" +
+        "<button data-act='remove' aria-label='Remove' title='Remove'>" + Icons.svg("trash") + "</button></li>";
     }).join("");
     $("treeEmpty").hidden = list.length > 0;
   }

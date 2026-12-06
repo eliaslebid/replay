@@ -28,3 +28,8 @@
    sans it replaces, so the scale steps down with it. */
 html { font-size: 15px; }
 body { font-variant-ligatures: none; }
+
+/* --- icons ---------------------------------------------------------------- */
+.ic { width: 18px; height: 18px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+button > .ic:only-child { margin: auto; }
+.tree .ic, .ptable .ic, .drawbar .ic, .watch .ic { width: 14px; height: 14px; }

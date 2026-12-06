@@ -32,3 +32,13 @@ test("the light theme swaps the tokens and the old names follow", async ({ page 
   expect(await v("--ink")).toBe("#fcfbf8");
   expect(await v("--amber")).toBe("#8f6210");
 });
+
+test("toolbar actions are drawn icons, not glyphs", async ({ page }) => {
+  await open(page);
+  for (const id of ["undoBtn", "redoBtn", "snap", "styleBtn", "themeBtn", "keysBtn"]) {
+    const b = page.locator("#" + id);
+    await expect(b.locator("svg.ic")).toHaveCount(1);
+    expect((await b.textContent()).trim()).toBe("");
+    expect(await b.getAttribute("aria-label")).toBeTruthy();
+  }
+});

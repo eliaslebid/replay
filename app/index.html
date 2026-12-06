@@ -46,12 +46,12 @@
       </span>
       </div>
       <span class="grow"></span>
-      <button id="undoBtn" title="Undo the last drawing change (⌘Z)" aria-label="Undo">↶</button>
-      <button id="redoBtn" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
-      <button id="snap" title="Download a PNG of the chart" aria-label="Download a PNG of the chart">⤓</button>
-      <button id="styleBtn" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog">⚙</button>
-      <button id="themeBtn" aria-pressed="false" title="Light theme">☼</button>
-      <button id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      <button id="undoBtn" data-icon="undo" title="Undo the last drawing change (⌘Z)" aria-label="Undo"></button>
+      <button id="redoBtn" data-icon="redo" title="Redo (⇧⌘Z)" aria-label="Redo"></button>
+      <button id="snap" data-icon="camera" title="Download a PNG of the chart" aria-label="Download a PNG of the chart"></button>
+      <button id="styleBtn" data-icon="sliders" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog"></button>
+      <button id="themeBtn" data-icon="sun" aria-pressed="false" title="Light theme" aria-label="Theme"></button>
+      <button id="keysBtn" data-icon="keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
     </header>
     <div class="rail" role="toolbar" aria-label="Drawing tools">
       <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v8M14 16v8M4 14h8M16 14h8"/></svg></button>
@@ -317,6 +317,8 @@
 
 <script src="../assets/js/lightweight-charts.standalone.production.js"></script>
 <script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
+<script src="../assets/js/icons.js"></script>
+<script>Icons.fill(document);</script>
 <script src="../assets/js/calendar.js"></script>
 <script src="../assets/js/indicators.js"></script>
 <script src="../assets/js/transform.js"></script>
