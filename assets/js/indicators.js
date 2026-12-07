@@ -399,18 +399,21 @@
       var code = function (r) { return (r.term === "long" ? "LT" : "IT") + (r.side === "high" ? "H" : "L"); };
       var weak = function (r) { return !!(r.weakLeft || r.weakRight); };
       var toneOf = function (r) { return r.term === "long" ? "termLong" : weak(r) ? "termWeak" : "term"; };
+      // `termsOnly`: the term levels without the swings indicator — no HH / LH labels, no BOS / MSS.
+      var only = !!p.termsOnly;
       s.swings.forEach(function (x) {
         var r = held[x.idx + ":" + x.type];
+        if (only && !r) return;
         var spec = { k: "swing", id: "sw:" + bars[x.idx].time + ":" + x.type, side: x.type, time: bars[x.idx].time,
           price: x.price, text: x.label || "" };
         if (r) {
-          spec.text = code(r) + (weak(r) ? " w" : "") + (x.label ? " · " + x.label : "");
+          spec.text = code(r) + (weak(r) ? " w" : "") + (x.label && !only ? " · " + x.label : "");
           spec.tone = toneOf(r);
         }
         out.push(spec);
       });
       var shown = Object.create(null);
-      s.breaks.forEach(function (b) {
+      (only ? [] : s.breaks).forEach(function (b) {
         var key = b.swing + ":" + (b.dir === "bull" ? "high" : "low"), r = held[key], t = gone[key];
         var text = b.kind;
         if (r && t && t.idx === b.idx) { text += " · " + code(r); shown[key] = true; }   // e.g. "MSS · ITL"
