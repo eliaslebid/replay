@@ -544,6 +544,39 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .chartlegend .lbar.up { color: var(--up); }
 .chartlegend .lbar.down { color: var(--down); }
 #chart.hasfav .chartlegend { top: 40px; }
+/* The indicator legend, directly under the chart legend line. Only its rows and its chevron take
+   the pointer, each as wide as its content: the chart beside them stays draggable and clickable. */
+.indlegend {
+  position: absolute; left: 6px; top: 27px; z-index: 3; pointer-events: none; max-width: calc(100% - 84px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  font: 11px/1.5 var(--mono); color: var(--text-2);
+}
+.indlegend[hidden], .indlegend .ilrows[hidden] { display: none; }
+#chart.hasfav .indlegend { top: 61px; }
+.indlegend .ilrows { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; }
+.indlegend .ilrow, .indlegend .iltoggle { pointer-events: auto; }
+.indlegend .ilrow {
+  display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 22px; padding: 0 2px 0 4px;
+  border: 1px solid transparent; border-radius: 4px; white-space: nowrap; user-select: none; -webkit-user-select: none;
+}
+.indlegend .ilrow:hover, .indlegend .ilrow:has(:focus-visible) { border-color: var(--line); background: var(--ink-2); }
+.indlegend .ilname { color: var(--text); font-family: var(--sans); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.indlegend .ilvals { font-variant-numeric: tabular-nums; }
+.indlegend .ilvals:empty { display: none; }
+.indlegend .ilacts { display: inline-flex; gap: 1px; }
+.indlegend button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 2px; margin: 0;
+  border: 0; background: transparent; color: var(--text-2); border-radius: 3px;
+}
+.indlegend button:hover, .indlegend button:focus-visible { color: var(--text); background: var(--ink-3); }
+.indlegend .ilacts button { opacity: 0; }
+.indlegend .ilrow:hover .ilacts button, .indlegend .ilrow:has(:focus-visible) .ilacts button,
+.indlegend .ilrow.off .ilacts .ileye { opacity: 1; }
+.indlegend .ilrow.off .ilname, .indlegend .ilrow.off .ilvals { opacity: .45; }
+.indlegend .iltoggle { padding: 1px 4px; border: 1px solid transparent; font: inherit; }
+.indlegend.collapsed .iltoggle { border-color: var(--line); background: var(--ink-2); }
+.indlegend.collapsed .iltoggle svg { transform: rotate(180deg); }
+.indlegend .ilcount:empty { display: none; }
 
 /* --- layouts: 1, 2 or 4 charts on one clock --------------------------------- */
 #panes.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

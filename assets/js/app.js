@@ -216,6 +216,8 @@
     });
     makeHead(p);
     setupChart(p);
+    p.legend = LEG.create(p.host, legendHandlers);
+    syncLegend(p);
     if (REF) { p.setReference(REF); p.view.refShown = !!session.prefs.dxy; }   // charted by its first render
     return p;
   }
@@ -263,7 +265,7 @@
     c.setKeepDrawing(session.prefs.keepDrawing);
     c.setMagnet(magnetMode());
     c.on(chartHandlers(p));
-    c.onCrosshair(function (ts, price) { mirrorCrosshair(p, ts, price); });
+    c.onCrosshair(function (ts, price) { mirrorCrosshair(p, ts, price); legendAt(p); });
     c.setInteractive(false);
     // A press on a pane that is not the active one only makes it active: it stops here, so
     // the chart never takes it as the start of a line drag, a selection or a drawing.
@@ -1157,6 +1159,7 @@
       if (q === p) return;
       if (ts == null) q.chart.clearCrosshair();
       else q.chart.setCrosshair(ts, q.view.inst && q.view.inst.symbol === sym ? price : null);
+      legendAt(q);
     });
   }
   /* A pane header's symbol. With symbol sync on, every pane takes it (the active pane too). */
@@ -1932,11 +1935,14 @@
     if (v.anchorKey !== key) { v.anchorKey = key; v.anchorBars = T.fold(v.context.concat(v.bars.slice(0, v.cursor + 1)), u); }
     return v.anchorBars;
   }
-  /* The overlay specs of every indicator that is on, for one pane. Session levels and VWAP
-     belong to intraday charts: a D1, W1 or MN candle spans several sessions. */
+  /* The overlay specs of every indicator that is on and not hidden (the legend's eye), for one
+     pane. Session levels and VWAP belong to intraday charts: a D1, W1 or MN candle spans several
+     sessions. Term levels are drawn with the swings, so hiding the swings hides them too. */
   function indicatorSpecs(p) {
-    var v = p.view, on = session.prefs.ind, out = [];
+    var v = p.view, ind = session.prefs.ind, out = [], on = {};
     if (!v.inst || !v.bars[v.cursor]) return out;
+    Object.keys(ind).forEach(function (k) { on[k] = ind[k] === true && !ind.hidden[k]; });
+    on.swing = ind.swing; on.emaLen = ind.emaLen;
     function add(name, bars, params) { out = out.concat(IND.run(name, bars, params)); }
     var candles = v.display.slice(-IND_CANDLES), intraday = typeof v.unit === "number";
     if (on.fvg) add("fvg", candles, { showFilled: on.fvgFilled });
@@ -1956,7 +1962,7 @@
      index; a USD-base pair moves with it. */
   function smtSpecs(p) {
     var v = p.view, none = { main: [], ref: [] };
-    if (!session.prefs.ind.smt || !v.inst || !v.bars[v.cursor] || !v.ref || !v.ref.display.length) return none;
+    if (!session.prefs.ind.smt || session.prefs.ind.hidden.smt || !v.inst || !v.bars[v.cursor] || !v.ref || !v.ref.display.length) return none;
     var candles = v.display.slice(-IND_CANDLES);
     if (!candles.length) return none;
     // The index's candles from the first of those candles on (its history runs further back).
@@ -1990,14 +1996,15 @@
     return { candles: v.display.slice(-n), base: tvBase(p), tfSec: v.tfSec, intraday: typeof v.unit === "number",
       symbol: v.inst.symbol, mintick: Math.pow(10, -v.inst.digits), forex: v.inst.klass !== "metal" };
   }
-  /* The values of an open settings dialog, { id, v }: drawn as if that port were on, never
-     stored, so a save while the dialog is open (an auto-play tick) keeps the settings in force. */
+  /* The values of an open settings dialog, { id, v }: drawn as if that port were on (but not as
+     if it were shown: a hidden port stays hidden while it is edited), never stored, so a save
+     while the dialog is open (an auto-play tick) keeps the settings in force. */
   var tvDraft = null;
   function tvPrefs() {
     if (!tvDraft) return session.prefs.tv;
     var out = {};
     TVS.LIST.forEach(function (x) { out[x.id] = session.prefs.tv[x.id]; });
-    out[tvDraft.id] = { on: true, v: tvDraft.v };
+    out[tvDraft.id] = { on: true, hidden: session.prefs.tv[tvDraft.id].hidden, v: tvDraft.v };
     return out;
   }
   function tvAny() { var tv = tvPrefs(); return TVS.LIST.some(function (x) { return tv[x.id].on; }); }
@@ -2010,6 +2017,7 @@
     if (tv.watermark || p.tvWatermark) p.setWatermark(tv.watermark);
     p.tvWatermark = tv.watermark;
     if (p === activePane()) syncIndMenu();
+    syncLegend(p);
   }
   /* The menu shows the settings; VWAP is off where the active pane's bars carry no volume. */
   function syncIndMenu() {
@@ -2037,7 +2045,11 @@
   });
   $("dxyBtn").onclick = function () { session.prefs.dxy = !session.prefs.dxy; save(); syncRef(); };
   Object.keys(IND_BOXES).forEach(function (k) {
-    $(IND_BOXES[k]).addEventListener("change", function () { session.prefs.ind[k] = this.checked; indChanged(); });
+    $(IND_BOXES[k]).addEventListener("change", function () {
+      session.prefs.ind[k] = this.checked;
+      if (!this.checked) delete session.prefs.ind.hidden[k];   // switched off is off the legend: on again, it is shown
+      indChanged();
+    });
   });
   Object.keys(IND_NUMS).forEach(function (k) {
     var el = $(IND_NUMS[k]);
@@ -2064,7 +2076,11 @@
     row.querySelector("label").appendChild(document.createTextNode(x.name));
     row.querySelector("button").setAttribute("aria-label", "Settings of " + x.name);
     $("tvRows").appendChild(row);
-    $("tvOn-" + x.id).addEventListener("change", function () { session.prefs.tv[x.id].on = this.checked; indChanged(); });
+    $("tvOn-" + x.id).addEventListener("change", function () {
+      session.prefs.tv[x.id].on = this.checked;
+      if (!this.checked) session.prefs.tv[x.id].hidden = false;
+      indChanged();
+    });
     $("tvSet-" + x.id).addEventListener("click", function () {
       closeIndMenu();
       tvDraft = { id: x.id, v: session.prefs.tv[x.id].v };
@@ -2074,7 +2090,7 @@
         onDone: function (v) {
           tvDraft = null;
           if (!v) { panes.forEach(drawIndicators); return; }
-          session.prefs.tv[x.id] = { on: true, v: v };
+          session.prefs.tv[x.id] = { on: true, hidden: session.prefs.tv[x.id].hidden, v: v };
           indChanged();
         } });
     });
@@ -2100,6 +2116,97 @@
   document.addEventListener("click", function (e) {
     if (indMenuOpen() && !$("indMenu").contains(e.target) && !$("indBtn").contains(e.target)) closeIndMenu();
   });
+
+  /* --- the indicator legend (ReplayIndLegend): a row per indicator on the chart, on every pane ---
+     The settings are the session's, so every pane shows the same rows and an action applies to
+     all of them; the values follow each pane's own crosshair and candles. */
+  var LEG = window.ReplayIndLegend;
+  function syncLegend(p) {
+    p.legend.setRows(LEG.rows(session.prefs));
+    p.legend.setCollapsed(session.prefs.legendCollapsed);
+    legendAt(p);
+  }
+  /* The rows' values at the candle under the pane's crosshair, else its last candle. */
+  function legendAt(p) {
+    var v = p.view, d = v.display, ts = p.chart.crosshairTime(), c = d[d.length - 1];
+    if (ts != null) for (var i = d.length - 1; i >= 0; i--) if (d[i].time <= ts) { c = d[i]; break; }
+    LEG.rows(session.prefs).forEach(function (r) {
+      p.legend.setValues(r.id, r.hidden || !c || !v.inst ? [] : LEG.values(r.id, v.ind, c.time, v.inst.digits));
+    });
+  }
+  function legendRow(id) { return LEG.rows(session.prefs).filter(function (r) { return r.id === id; })[0] || null; }
+  function isTv(id) { return !!TVS.byId(id); }
+  /* Eye: hidden indicators stay on (and in the legend) but are not drawn. */
+  function legendEye(id) {
+    var r = legendRow(id);
+    if (!r) return;
+    if (r.kind === "tv") session.prefs.tv[id].hidden = !r.hidden;
+    else if (r.hidden) delete session.prefs.ind.hidden[id];
+    else session.prefs.ind.hidden[id] = true;
+    indChanged();
+  }
+  /* A port's settings dialog (its gear in the menu); for the app's own, the menu on its checkbox. */
+  function legendSettings(id) {
+    hideLegendMenu();
+    if (isTv(id)) { $("tvSet-" + id).click(); return; }
+    if (!indMenuOpen()) $("indBtn").onclick.call($("indBtn"));
+    $(IND_BOXES[id]).focus();
+  }
+  /* Bin: switched off through its menu checkbox, so everything that box does follows. */
+  function legendRemove(id) {
+    hideLegendMenu();
+    var box = isTv(id) ? $("tvOn-" + id) : $(IND_BOXES[id]);
+    box.checked = false;
+    box.dispatchEvent(new Event("change"));
+  }
+  function legendMenuOpen() { return !$("ctxmenu").hidden && !!$("ctxmenu").dataset.legend; }
+  function hideLegendMenu() {
+    if (!legendMenuOpen()) return;
+    var m = $("ctxmenu"), inside = m.contains(document.activeElement), from = m.legendBtn;
+    m.hidden = true;
+    if (inside && from && document.body.contains(from)) from.focus();
+  }
+  /* ⋯: Settings…, Reset settings (ports), Apply site preset (ports that have one), Hide / Show, Remove. */
+  function legendMore(id, b) {
+    var m = $("ctxmenu"), r = legendRow(id);
+    if (legendMenuOpen() && m.dataset.legend === id) { hideLegendMenu(); return; }
+    if (!r) return;
+    var items = [["settings", "Settings…"]];
+    if (r.kind === "tv") items.push(["reset", "Reset settings"]);
+    if (r.preset) items.push(["preset", "Apply site preset"]);
+    items.push(["eye", r.hidden ? "Show" : "Hide"], ["remove", "Remove"]);
+    m.innerHTML = items.map(function (it) { return "<button role='menuitem' data-act='" + it[0] + "'>" + it[1] + "</button>"; }).join("");
+    var wrap = b.closest(".chartwrap").getBoundingClientRect(), at = b.getBoundingClientRect();
+    m.style.left = (at.left - wrap.left) + "px";
+    m.style.top = (at.bottom - wrap.top + 2) + "px";
+    m.dataset.legend = id;
+    m.legendBtn = b;
+    m.hidden = false;
+    m.querySelectorAll("button[data-act]").forEach(function (x) {
+      x.onclick = function (e) {
+        var act = x.dataset.act;
+        e.stopPropagation();   // not a click outside the Indicators menu it may open
+        hideLegendMenu();
+        if (act === "settings") legendSettings(id);
+        else if (act === "eye") legendEye(id);
+        else if (act === "remove") legendRemove(id);
+        else {   // the script's defaults or the site preset, applied and saved at once
+          session.prefs.tv[id].v = act === "reset" ? TVS.defaults(id) : TVS.preset(id);
+          indChanged();
+        }
+      };
+    });
+    m.querySelector("button").focus();
+  }
+  var legendHandlers = {
+    eye: legendEye, settings: legendSettings, remove: legendRemove, more: legendMore,
+    collapse: function () {
+      hideLegendMenu();
+      session.prefs.legendCollapsed = !session.prefs.legendCollapsed;
+      save();
+      panes.forEach(syncLegend);
+    },
+  };
 
   function scaleName() { return ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal"; }
   function applyScale() {
@@ -2549,6 +2656,7 @@
     var items = !over ? [] : below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
                                    : [["short", "Sell limit", false], ["long", "Buy stop", true]];
     var m = $("ctxmenu");
+    delete m.dataset.legend;
     m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only
       return "<button role='menuitem' data-k='" + k + "'>" + it[1] + " @ " + fmt(price) + "</button>";
     }).join("") + (over ? "<hr />" : "") + "<button role='menuitem' data-settings='1'>Chart settings…</button>";
@@ -2570,6 +2678,7 @@
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || tvDlgOpen()) return;   // in the TradingView settings Escape only cancels them
+    if (legendMenuOpen()) { hideLegendMenu(); return; }   // the legend's ⋯ menu alone
     $("ctxmenu").hidden = true;
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.
@@ -2580,7 +2689,7 @@
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen() || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
@@ -2627,6 +2736,8 @@
     ind: function () { return activePane().view.ind; },
     tv: function () { return activePane().view.ind.filter(function (o) { return o.k.indexOf("tv") === 0; }); },
     tvWatermark: function () { return activePane().tvWatermark || null; },
+    /* Pane k's (default: the active pane's) indicator legend rows: { id, name, hidden, values }. */
+    legend: function (k) { var p = k == null ? activePane() : panes[k]; return p ? p.legend.state() : null; },
     refInd: function () { return activePane().view.refInd; },
     indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,
