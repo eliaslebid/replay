@@ -1145,6 +1145,7 @@
     });
     $("syncBox").hidden = n < 2;
     $("syncNote").hidden = n >= 2;
+    placeLegends();
     [["syncSym", "symbol"], ["syncTf", "tf"], ["syncCross", "crosshair"], ["syncDraw", "drawings"]].forEach(function (b) {
       $(b[0]).setAttribute("aria-pressed", String(!!sync[b[1]]));
     });
@@ -2474,44 +2475,46 @@
     box.checked = false;
     box.dispatchEvent(new Event("change"));
   }
-  function legendMenuOpen() { return !$("ctxmenu").hidden && !!$("ctxmenu").dataset.legend; }
-  function hideLegendMenu() {
-    if (!legendMenuOpen()) return;
-    var m = $("ctxmenu"), inside = m.contains(document.activeElement), from = m.legendBtn;
-    m.hidden = true;
-    if (inside && from && document.body.contains(from)) from.focus();
-  }
-  /* ⋯: Settings…, Reset settings (ports), Apply site preset (ports that have one), Hide / Show, Remove. */
+  /* The ⋯ menu is the kit's (UI.menu): Escape, a press elsewhere, the arrow keys and Tab are its
+     own. While it is open the replay keys and undo stay out (the keydown handlers below ask). */
+  function legendMenuOpen() { return !!document.querySelector('.indlegend button[data-act="more"][aria-expanded="true"]'); }
+  function hideLegendMenu() { if (legendMenuOpen()) UI.closePopover(false); }
+  /* ⋯: Settings…, Reset settings (ports), Apply site preset (ports that have one), Hide / Show,
+     Remove. A right-click on the row (`open`) leaves an open menu open; the ⋯ button toggles it. */
   function legendMore(id, b, open) {
-    var m = $("ctxmenu"), r = legendRow(id);
-    if (!open && legendMenuOpen() && m.dataset.legend === id) { hideLegendMenu(); return; }
+    var r = legendRow(id);
+    if (open && b.getAttribute("aria-expanded") === "true") return;
     if (!r) return;
-    var items = [["settings", "Settings…"]];
-    if (r.kind === "tv") items.push(["reset", "Reset settings"]);
-    if (r.preset) items.push(["preset", "Apply site preset"]);
-    items.push(["eye", r.hidden ? "Show" : "Hide"], ["remove", "Remove"]);
-    m.innerHTML = items.map(function (it) { return "<button role='menuitem' data-act='" + it[0] + "'>" + it[1] + "</button>"; }).join("");
-    var wrap = b.closest(".chartwrap").getBoundingClientRect(), at = b.getBoundingClientRect();
-    m.style.left = (at.left - wrap.left) + "px";
-    m.style.top = (at.bottom - wrap.top + 2) + "px";
-    m.dataset.legend = id;
-    m.legendBtn = b;
-    m.hidden = false;
-    m.querySelectorAll("button[data-act]").forEach(function (x) {
-      x.onclick = function (e) {
-        var act = x.dataset.act;
-        e.stopPropagation();   // not a click outside the Indicators menu it may open
-        hideLegendMenu();
-        if (act === "settings") legendSettings(id);
-        else if (act === "eye") legendEye(id);
-        else if (act === "remove") legendRemove(id);
-        else {   // the script's defaults or the site preset, applied and saved at once
-          session.prefs.tv[id].v = act === "reset" ? TVS.defaults(id) : TVS.preset(id);
-          indChanged();
-        }
-      };
+    function apply(act) {   // the script's defaults or the site preset, applied and saved at once
+      session.prefs.tv[id].v = act === "reset" ? TVS.defaults(id) : TVS.preset(id);
+      indChanged();
+    }
+    var items = [{ label: "Settings…", icon: "settings", onPick: function () { legendSettings(id); } }];
+    if (r.kind === "tv") items.push({ label: "Reset settings", icon: "undo", onPick: function () { apply("reset"); } });
+    if (r.preset) items.push({ label: "Apply site preset", icon: "star", onPick: function () { apply("preset"); } });
+    items.push({ sep: true },
+      { label: r.hidden ? "Show" : "Hide", icon: r.hidden ? "eye" : "eyeoff", onPick: function () { legendEye(id); } },
+      { label: "Remove", icon: "trash", onPick: function () { legendRemove(id); } });
+    UI.menu(b, items);
+  }
+  /* The quick order strip floats over the first pane's top-left corner, under its legend line
+     (lower with the pane heads and the favourites strip); there the indicator legend goes under the
+     strip: legend line, quick order, indicator legend. Measured, so every layout is followed; where
+     the strip is not over a pane (the other panes, the narrow layout, which puts it under the
+     charts) the stylesheet's place under the legend line holds. */
+  function placeLegends() {
+    var q = $("quicktrade").getBoundingClientRect();
+    panes.forEach(function (p) {
+      if (!p.legend) return;
+      var h = p.host.getBoundingClientRect();
+      var over = q.width > 0 && q.left < h.right && q.right > h.left && q.top < h.bottom && q.bottom > h.top;
+      p.legend.setTop(over ? Math.round(q.bottom - h.top + 4) : null);
     });
-    m.querySelector("button").focus();
+  }
+  if (window.ResizeObserver) {
+    var legObs = new ResizeObserver(placeLegends);
+    legObs.observe($("panes"));
+    legObs.observe($("quicktrade"));
   }
   var legendHandlers = {
     eye: legendEye, settings: legendSettings, remove: legendRemove, more: legendMore,
@@ -3102,6 +3105,7 @@
     },
     onFavs: function (count) {
       $("chart").classList.toggle("hasfav", count > 0);   // the chart legend moves under the strip
+      placeLegends();                                     // the quick order with it, and the indicator legend under that
       if (bar) bar.place();                               // and the drawing bar with it
     },
   });
@@ -3227,7 +3231,6 @@
     var items = !over ? [] : below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
                                    : [["short", "Sell limit", false], ["long", "Buy stop", true]];
     var m = $("ctxmenu");
-    delete m.dataset.legend;
     m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only: "Buy limit at 1.06120", the side as a tag
       var w = it[1].split(" ");
       return "<button class='mi' role='menuitem' data-k='" + k + "'><span class='tag " + (it[0] === "long" ? "up" : "dn") + "'>" + w[0] + "</span> " +
@@ -3253,7 +3256,6 @@
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (document.querySelector("dialog[open]")) return;   // Escape closes the top overlay only: the dialog, not the tool or the selection
-    if (legendMenuOpen()) { hideLegendMenu(); return; }   // the legend's ⋯ menu alone
     $("ctxmenu").hidden = true;
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.

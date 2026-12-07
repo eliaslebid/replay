@@ -51,6 +51,10 @@ test("rows follow the Indicators menu: its order, app indicators and ports toget
   expect(rows.map((r) => r.id)).toEqual(["fvg", "ema", "fractals", "ranges"]);
   expect(rows.map((r) => r.name)).toEqual(["Fair value gaps", "EMA 20", "WICK.ED Fractals", "BTA Trading Ranges"]);
   await expect(pane(page).locator(".ilname")).toHaveText(["Fair value gaps", "EMA 20", "WICK.ED Fractals", "BTA Trading Ranges"]);
+  // the buttons' tooltips are the kit's (from their title), as on the chrome around them
+  await btn(page, "Settings of EMA 20").hover();
+  await expect(page.locator(".ui-tip")).toHaveText("Settings");
+  await away(page);
   // the EMA row reads its length
   await page.click("#indBtn");
   await page.fill("#indEmaLen", "50");
@@ -150,17 +154,17 @@ test("settings: a port's row opens its dialog; an app indicator's opens the menu
 test("more: the right items per row; preset and reset apply and persist; Escape closes only the menu; replay keys do nothing", async ({ page }) => {
   await open(page);
   await menu(page, ["indEma", "tv:ampm", "tv:ranges"]);
-  const items = () => page.locator("#ctxmenu [role=menuitem]");
+  const items = () => page.locator(".ui-menu [role=menuitem]");
   await btn(page, "More actions for BTA Trading Ranges").click();
-  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator(".ui-menu")).toBeVisible();
   await expect(items()).toHaveText(["Settings…", "Reset settings", "Apply site preset", "Hide", "Remove"]);
   await page.keyboard.press("Escape");
-  await expect(page.locator("#ctxmenu")).toBeHidden();
+  await expect(page.locator(".ui-menu")).toBeHidden();
   await btn(page, "More actions for BTA Trading Indicies AM / PM").click();
   await expect(items()).toHaveText(["Settings…", "Reset settings", "Hide", "Remove"]);
   // a click elsewhere closes it
   await page.click("#clock");
-  await expect(page.locator("#ctxmenu")).toBeHidden();
+  await expect(page.locator(".ui-menu")).toBeHidden();
   await btn(page, "More actions for EMA 20").click();
   await expect(items()).toHaveText(["Settings…", "Hide", "Remove"]);
   await page.keyboard.press("Escape");
@@ -170,7 +174,7 @@ test("more: the right items per row; preset and reset apply and persist; Escape 
   const before = await lines();
   await btn(page, "More actions for BTA Trading Ranges").click();
   await items().filter({ hasText: "Apply site preset" }).click();
-  await expect(page.locator("#ctxmenu")).toBeHidden();
+  await expect(page.locator(".ui-menu")).toBeHidden();
   expect(await lines()).toBeLessThan(before);
   await reload(page);
   expect(await R(page, () => window.__replay.session.prefs.tv.ranges.v)).toEqual(await R(page, () => window.ReplayTvSchema.preset("ranges")));
@@ -186,9 +190,9 @@ test("more: the right items per row; preset and reset apply and persist; Escape 
   await arm(page, "horizontalStraightLine");
   expect(await R(page, () => window.__replay.chart.armed())).toBe(true);
   await btn(page, "More actions for EMA 20").click();
-  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator(".ui-menu")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#ctxmenu")).toBeHidden();
+  await expect(page.locator(".ui-menu")).toBeHidden();
   expect(await R(page, () => window.__replay.chart.armed())).toBe(true);
   await page.keyboard.press("Escape");
   expect(await R(page, () => window.__replay.chart.armed())).toBe(false);
@@ -196,12 +200,12 @@ test("more: the right items per row; preset and reset apply and persist; Escape 
   // the replay keys do nothing while it is open
   const at = await R(page, () => [window.__replay.session.clockTs, window.__replay.S.inst.symbol]);
   await btn(page, "More actions for EMA 20").click();
-  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator(".ui-menu")).toBeVisible();
   // (Space and Enter press the focused item, natively, so they are not among them)
   for (const k of ["n", "ArrowRight", "Shift+ArrowLeft", "j", "r", "p", "b"]) await page.keyboard.press(k);
   await page.waitForTimeout(300);
   expect(await R(page, () => [window.__replay.session.clockTs, window.__replay.S.inst.symbol])).toEqual(at);
-  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator(".ui-menu")).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Hide and Remove from the menu
@@ -323,18 +327,57 @@ test("two panes: both show the rows; hiding in one hides in both", async ({ page
   await expect(pane(page, 1).locator(".ilrow.off")).toHaveCount(1);
 });
 
-test("with the favourites strip shown the legend sits under the chart legend line, clear of the strip", async ({ page }) => {
+/* Pane k's legend against what floats over the pane's top-left corner: its first row and its
+   chevron are what a pointer there reaches (nothing covers them), and the legend starts below
+   the pane's legend line and, where the quick order strip is over the pane, below the strip,
+   directly under the lower of the two. */
+async function placed(page, k = 0) {
+  const leg = await pane(page, k).boundingBox();
+  const line = await page.locator('.pane[data-k="' + k + '"] .chartlegend').boundingBox();
+  const host = await page.locator('.pane[data-k="' + k + '"] .indlegend').evaluate((el) => el.parentNode.getBoundingClientRect().toJSON());
+  const q = await page.locator("#quicktrade").boundingBox();
+  const over = !!q && q.x < host.right && q.x + q.width > host.left && q.y < host.bottom && q.y + q.height > host.top;
+  expect(leg.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+  const above = over ? Math.max(line.y + line.height, q.y + q.height) : line.y + line.height;
+  if (over) expect(leg.y).toBeGreaterThanOrEqual(q.y + q.height);
+  expect(leg.y - above).toBeLessThan(12);   // directly under it
+  for (const sel of [".ilrow .ilname", ".iltoggle"]) {
+    const hit = await pane(page, k).locator(sel).first().evaluate((el) => {
+      const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!top && el.contains(top);
+    });
+    expect(hit, sel + " on pane " + k).toBe(true);
+  }
+  return { over };
+}
+
+test("the legend sits under the chart legend line and the quick order strip: one chart, the favourites strip, two charts, the narrow layout", async ({ page }) => {
   await open(page);
   await menu(page, ["indEma"]);
-  const plain = await pane(page).boundingBox(), line = await page.locator("#chart .chartlegend").boundingBox();
-  expect(plain.y).toBeGreaterThanOrEqual(line.y + line.height - 1);
+  expect((await placed(page)).over).toBe(true);   // the strip is over the first chart: legend line, quick order, indicator legend
+  // with the favourites strip the legend line, the quick order and the indicator legend move down together
   await page.click('.rail button[data-tool="fibonacciLine"]', { button: "right" });
   await expect(page.locator("#favbar")).toBeVisible();
-  const strip = await page.locator("#favbar").boundingBox(), line2 = await page.locator("#chart .chartlegend").boundingBox();
-  const leg = await pane(page).boundingBox();
-  expect(line2.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
-  expect(leg.y).toBeGreaterThanOrEqual(line2.y + line2.height - 1);
-  expect(leg.y - (line2.y + line2.height)).toBeLessThan(12);   // directly under it
+  const strip = await page.locator("#favbar").boundingBox();
+  expect((await placed(page)).over).toBe(true);
+  expect((await pane(page).boundingBox()).y).toBeGreaterThanOrEqual(strip.y + strip.height);
+  // two charts: the first under the strip (it stacks up there), the second under its own legend line
+  await page.selectOption("#layoutSel", "2");
+  await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
+  await chartsReady(page);
+  await expect(pane(page, 1)).toBeVisible();
+  expect((await placed(page, 0)).over).toBe(true);
+  expect((await placed(page, 1)).over).toBe(false);
+  // the favourites strip off again
+  await page.click('.rail button[data-tool="fibonacciLine"]', { button: "right" });
+  await expect(page.locator("#favbar")).toBeHidden();
+  expect((await placed(page, 0)).over).toBe(true);
+  expect((await placed(page, 1)).over).toBe(false);
+  // the narrow layout: one chart, the quick order under it, the indicator legend under the legend line
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.locator("#panes .pane")).toHaveCount(1);
+  await chartsReady(page);
+  await expect.poll(async () => (await placed(page)).over).toBe(false);
 });
 
 /* A horizontal line drawn and selected at mid-chart; returns nothing, the chart holds the selection. */
@@ -368,8 +411,13 @@ test("on a focused legend button Space presses it and the replay keys and Delete
   expect((await legend(page))[0].hidden).toBe(false);
 });
 
-test("after a mouse click on a legend button the stepping keys still step", async ({ page }) => {
+test("after a mouse click on a legend button the replay keys work at once: stepping, and Space as the page's shortcut", async ({ page }) => {
   await open(page);
+  // a second symbol in the session, so Space (the next symbol) has somewhere to go
+  await R(page, () => window.__replay.chartSymbol("GBPUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);
   await menu(page, ["indEma"]);
   await btn(page, "Hide EMA 20").click();
   await expect(btn(page, "Show EMA 20")).toBeFocused();
@@ -377,8 +425,15 @@ test("after a mouse click on a legend button the stepping keys still step", asyn
   await page.keyboard.press("n");
   await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 + 1);
   await pane(page).locator(".iltoggle").click();
+  await expect(pane(page).locator(".iltoggle")).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 + 2);
+  // Space runs the shortcut (main's rule after a mouse click) and never presses the chevron again
+  await page.keyboard.press("Space");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("EURUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(pane(page).locator(".iltoggle")).toHaveAttribute("aria-expanded", "false");
+  expect((await legend(page))[0].hidden).toBe(true);
 });
 
 test("right-click on a row opens its own menu, never the order menu; the eye closes it; undo waits while it is open", async ({ page }) => {
@@ -388,16 +443,16 @@ test("right-click on a row opens its own menu, never the order menu; the eye clo
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });
-  await expect(page.locator("#ctxmenu")).toBeVisible();
-  await expect(page.locator("#ctxmenu [role=menuitem]")).toHaveText(["Settings…", "Hide", "Remove"]);
+  await expect(page.locator(".ui-menu")).toBeVisible();
+  await expect(page.locator(".ui-menu [role=menuitem]")).toHaveText(["Settings…", "Hide", "Remove"]);
   // a second right-click keeps it open
   await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });
-  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator(".ui-menu")).toBeVisible();
   await page.keyboard.press("Meta+z");
   await page.keyboard.press("Control+z");
   expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
   await btn(page, "Hide EMA 20").click();
-  await expect(page.locator("#ctxmenu")).toBeHidden();
+  await expect(page.locator(".ui-menu")).toBeHidden();
   expect((await legend(page))[0].hidden).toBe(true);
 });
 

@@ -8,6 +8,7 @@
    values(id, specs, time, digits) a row's values at the candle `time`, from the specs drawn
    create(host, on)                one pane's legend, in `host`; `on` holds the callbacks
      { eye(id), settings(id), remove(id), more(id, button, open), collapse() }
+     → { setRows(rows), setValues(id, vals), setCollapsed(bool), setTop(px | null), state() }
    The legend lives in the pane's element and goes with it.
    The DOM only: app.js decides what each action does.
    ========================================================================== */
@@ -70,15 +71,8 @@
   }
 
   /* --- the DOM ------------------------------------------------------------------- */
-  function svg(body) {
-    return '<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
-  }
-  var EYE = svg('<path d="M1.8 9S4.5 4 9 4s7.2 5 7.2 5-2.7 5-7.2 5-7.2-5-7.2-5z"/><circle cx="9" cy="9" r="2.3"/>');
-  var EYE_OFF = svg('<path d="M1.8 9S4.5 4 9 4s7.2 5 7.2 5-2.7 5-7.2 5-7.2-5-7.2-5z"/><circle cx="9" cy="9" r="2.3"/><path d="M3 15L15 3"/>');
-  var GEAR = svg('<circle cx="9" cy="9" r="2.4"/><path d="M9 2v2.2M9 13.8V16M2 9h2.2M13.8 9H16M4 4l1.6 1.6M12.4 12.4L14 14M4 14l1.6-1.6M12.4 5.6L14 4"/>');
-  var BIN = svg('<path d="M3.5 5h11M7 5V3.2h4V5M5 5l.7 10h6.6L13 5M7.6 7.8v4.6M10.4 7.8v4.6"/>');
-  var MORE = svg('<circle cx="4" cy="9" r=".9" fill="currentColor"/><circle cx="9" cy="9" r=".9" fill="currentColor"/><circle cx="14" cy="9" r=".9" fill="currentColor"/>');
-  var CHEVRON = svg('<path d="M5 11l4-4 4 4"/>');
+  /* The app's icon set (icons.js): eye, eyeoff, settings, trash, more, chev. */
+  function icon(name) { return root.Icons.svg(name); }
 
   function button(cls, act, html) {
     var b = document.createElement("button");
@@ -94,7 +88,7 @@
     el.className = "indlegend";
     el.hidden = true;
     list.className = "ilrows";
-    var toggle = button("iltoggle", "collapse", CHEVRON + '<span class="ilcount"></span>');
+    var toggle = button("iltoggle", "collapse", icon("chev") + '<span class="ilcount"></span>');
     el.appendChild(list);
     el.appendChild(toggle);
     host.appendChild(el);
@@ -106,11 +100,12 @@
       r.dataset.id = id;
       r.innerHTML = '<span class="ilname"></span><span class="ilvals"></span><span class="ilacts"></span>';
       var acts = r.lastChild;
-      acts.appendChild(button("ileye", "eye", EYE));
-      acts.appendChild(button("", "settings", GEAR));
-      acts.appendChild(button("", "remove", BIN));
-      acts.appendChild(button("", "more", MORE));
+      acts.appendChild(button("ileye", "eye", icon("eye")));
+      acts.appendChild(button("", "settings", icon("settings")));
+      acts.appendChild(button("", "remove", icon("trash")));
+      acts.appendChild(button("", "more", icon("more")));
       acts.lastChild.setAttribute("aria-haspopup", "menu");
+      acts.lastChild.setAttribute("aria-expanded", "false");
       return r;
     }
     /* Update a row in place, so a button that has the focus keeps it. */
@@ -122,7 +117,7 @@
       r.querySelector(".ilname").textContent = row.name;
       r.classList.toggle("off", row.hidden);
       if (row.hidden) r.querySelector(".ilvals").textContent = "";
-      b[0].innerHTML = row.hidden ? EYE_OFF : EYE;
+      b[0].innerHTML = icon(row.hidden ? "eyeoff" : "eye");
       b[0].setAttribute("aria-label", (row.hidden ? "Show " : "Hide ") + row.name);
       b[0].title = row.hidden ? "Show" : "Hide";
       b[1].setAttribute("aria-label", "Settings of " + row.name);
@@ -166,11 +161,12 @@
       if (cell.textContent !== text) cell.textContent = text;
     }
     function setCollapsed(c) { collapsed = !!c; chrome(); }
+    /* Where the legend starts, in px from the top of its host; null: where the stylesheet puts it. */
+    function setTop(px) { el.style.top = px == null ? "" : px + "px"; }
 
     el.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-act]");
       if (!b) return;
-      e.stopPropagation();   // a click here is not a click elsewhere: open menus stay as the action leaves them
       if (b.dataset.act === "collapse") { on.collapse(); return; }
       var id = b.closest(".ilrow").dataset.id;
       if (b.dataset.act === "more") on.more(id, b);
@@ -189,7 +185,7 @@
     });
 
     return {
-      setRows: setRows, setValues: setValues, setCollapsed: setCollapsed,
+      setRows: setRows, setValues: setValues, setCollapsed: setCollapsed, setTop: setTop,
       /* The rows as shown: { id, name, hidden, values }. */
       state: function () {
         return Array.prototype.map.call(list.children, function (r) {
