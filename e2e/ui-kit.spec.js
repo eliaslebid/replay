@@ -3225,3 +3225,73 @@ test("Escape with a palette open in the TradingView settings closes the palette 
   // the gear closed the panel and the panel gave the focus to its button: it is there after the dialog
   await expect(page.locator("#indBtn")).toBeFocused();
 });
+
+/* ---- the merged surfaces follow one set of rules ---------------------------------------- */
+test("a press outside the TradingView settings neither closes them nor reverts or commits an edit: Cancel and Ok decide", async ({ page }) => {
+  await open(page);
+  const stored = () => R(page, () => JSON.stringify(window.__replay.session.prefs.tv.ranges));
+  const before = await stored();
+  await page.click("#indBtn");
+  await page.click("#tvSet-ranges");
+  const dlg = page.locator("#tvDlg");
+  await expect(dlg).toBeVisible();
+  const field = dlg.locator('.dlg-body input[type="number"]:visible').first();
+  const was = await field.inputValue(), to = String(+was > 0 ? +was - 1 : +was + 1);
+  await field.fill(to);
+  await field.dispatchEvent("change");
+  // a primary press, a right press and a drag that ends outside, each on the chart beside the dialog
+  const p = await backdrop(page);
+  await page.mouse.click(p.x, p.y);
+  await expect(dlg, "primary press outside").toBeVisible();
+  await page.mouse.click(p.x, p.y, { button: "right" });
+  await expect(dlg, "right press outside").toBeVisible();
+  const head = await dlg.locator(":scope > header h2").boundingBox();
+  await page.mouse.move(head.x + 4, head.y + 4); await page.mouse.down();
+  await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.up();
+  await expect(dlg, "drag out").toBeVisible();
+  await expect(field).toHaveValue(to);   // the edit is still there
+  expect(await stored()).toBe(before);                   // and not stored
+  await page.click("#tvCancel");
+  await expect(dlg).toBeHidden();
+  expect(await stored()).toBe(before);
+});
+
+test("in the TradingView settings the palette shows the current colour first when it is not a swatch, and the arrow keys walk it", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  await page.click("#tvSet-sessions");
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  // a colour input of the dialog whose value is not among the kit's swatches (most TradingView colours are not)
+  const btns = page.locator("#tvDlg .ui-color");
+  const n = await btns.count();
+  expect(n).toBeGreaterThan(0);
+  let found = null;
+  for (let i = 0; i < n && !found; i++) {
+    const b = btns.nth(i);
+    if (!(await b.isVisible())) continue;
+    const id = await b.getAttribute("data-for"), v = await page.locator("#" + id).inputValue();
+    await b.click();
+    const pal = page.locator(".ui-pal-pop .ui-pal");
+    await expect(pal).toBeVisible();
+    const grid = await pal.locator(".ui-pal-grid .ui-sw").evaluateAll((s) => s.map((x) => x.getAttribute("data-c")));
+    if (grid.indexOf(v) < 0) found = { id, v, grid };
+    else { await page.keyboard.press("Escape"); await expect(pal).toHaveCount(0); }
+  }
+  expect(found, "a TradingView colour off the swatches").not.toBeNull();
+  const pal = page.locator(".ui-pal-pop .ui-pal"), first = pal.locator(".ui-sw").first();
+  await expect(first).toHaveAttribute("data-c", found.v);
+  await expect(first).toHaveClass(/is-on/);
+  await expect(first).toBeFocused();
+  await expect(pal.locator(".ui-sw.is-on")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");
+  expect(await R(page, () => document.activeElement.getAttribute("data-c"))).toBe(found.grid[0]);
+  await page.keyboard.press("ArrowRight");
+  expect(await R(page, () => document.activeElement.getAttribute("data-c"))).toBe(found.grid[1]);
+  await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowUp");
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pal).toHaveCount(0);
+  await expect(page.locator("#tvDlg")).toBeVisible();   // Escape closed the palette only
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+});

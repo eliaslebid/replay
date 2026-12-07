@@ -9,7 +9,7 @@ test("every icon is path data on the 20-unit grid", () => {
     assert.match(Icons.PATHS[n], /^M[\d.\s-]/, n);
     assert.doesNotMatch(Icons.PATHS[n], /[<>"]/, n);
   }
-  for (const n of ["chev", "check", "x", "undo", "redo", "camera", "sliders", "sun", "moon", "keys", "eye", "lock", "trash", "cal", "left", "right", "plus", "settings"]) assert.ok(Icons.PATHS[n], n);
+  for (const n of ["chev", "check", "x", "undo", "redo", "camera", "sliders", "sun", "moon", "keys", "eye", "lock", "trash", "cal", "left", "right", "plus", "settings", "warn"]) assert.ok(Icons.PATHS[n], n);
 });
 
 test("svg() wraps a known icon and returns nothing for an unknown one", () => {

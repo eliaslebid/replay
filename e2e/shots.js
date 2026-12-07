@@ -209,6 +209,71 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await page.click("#tvCancel"); await page.click("#themeBtn"); await page.waitForTimeout(300);
     await open(); await page.click("#tvSet-watermark"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); await page.hover("#tvDlg .dlg-x"); await page.waitForTimeout(700); await shot("D6-tvdlg-close");
   }
+  // `node e2e/shots.js <dir> <port> integration`: the surfaces both redesign branches touched, after their merge (I0-…).
+  if (process.argv[4] === "integration") { await integration(); await browser.close(); return; }
+  async function integration() {
+    const open = async () => { await page.click("#indBtn"); await page.waitForSelector(".ui-ind #indMenu"); await page.waitForTimeout(200); };
+    const fresh = async (q) => { await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app(q); };
+    const theme = async () => { await page.click("#themeBtn"); await page.waitForTimeout(300); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await fresh();
+    // the indicators panel, dark, light, with the anchor list open
+    await open(); for (const id of ["#indFvg", "#indTerms", "#indEma", "#tvOn-fractals"]) await page.check(id); await page.waitForTimeout(300);
+    await shot("I0-indicators-dark");
+    await page.click('#indMenu .ui-select[data-for="indTermsAnchor"]'); await page.waitForSelector(".ui-pop [role=listbox]"); await page.waitForTimeout(200);
+    await shot("I1-indicators-anchor-list-dark"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await theme(); await open(); await shot("I2-indicators-light");
+    await page.click('#indMenu .ui-select[data-for="indTermsAnchor"]'); await page.waitForSelector(".ui-pop [role=listbox]"); await page.waitForTimeout(200);
+    await shot("I3-indicators-anchor-list-light"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await theme();
+    // the TradingView settings with a palette whose current colour is not a swatch
+    await open(); await page.click("#tvSet-sessions"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400);
+    await shot("I4-tvdlg-dark");
+    await page.locator("#tvDlg .ui-color").first().click(); await page.waitForTimeout(250); await shot("I5-tvdlg-palette-dark");
+    console.log("ghost footer buttons", JSON.stringify(await page.evaluate(() => {
+      const st = (el) => { const s = getComputedStyle(el); return [s.color, s.borderTopColor, s.backgroundColor, s.height, s.fontSize, s.borderTopLeftRadius].join(" | "); };
+      return { tvCancel: st(document.getElementById("tvCancel")), tvOk: st(document.getElementById("tvOk")) };
+    })));
+    await page.keyboard.press("Escape"); await page.click("#tvCancel");
+    await theme(); await open(); await page.click("#tvSet-sessions"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400);
+    await page.locator("#tvDlg .ui-color").first().click(); await page.waitForTimeout(250); await shot("I6-tvdlg-palette-light");
+    await page.keyboard.press("Escape"); await page.click("#tvCancel"); await theme();
+    // chart settings, with its ghost button measured beside the TradingView one
+    await page.click("#styleBtn"); await page.waitForTimeout(200); await shot("I7-chart-settings");
+    console.log("styleReset", JSON.stringify(await page.evaluate(() => { const s = getComputedStyle(document.getElementById("styleReset")); return [s.color, s.borderTopColor, s.backgroundColor, s.height, s.fontSize, s.borderTopLeftRadius].join(" | "); })));
+    await page.click("#styleClose");
+    // the trade entry
+    const id = await page.evaluate(() => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+      return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
+    await next(3); await page.evaluate((i) => window.__replay.act(i, "close", "all"), id); await next(1);
+    await page.waitForFunction(async () => { const r = window.__replay; return !!(await r.shots.get(r.shots.key(r.session.id, r.session.journal[0]))); });
+    await page.evaluate(() => window.__replay.openTrade(0)); await page.waitForSelector("#tdShot:not([hidden])"); await page.waitForTimeout(250);
+    await shot("I8-trade-entry"); await page.keyboard.press("Escape");
+    // the context menu, the tool flyout, a warning toast
+    const box = await page.locator("#chart").boundingBox();
+    await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.8, { button: "right" }); await page.waitForTimeout(150);
+    await shot("I9-ctxmenu"); await page.keyboard.press("Escape");
+    await page.click('.rail button[data-flyout="lines"]'); await page.waitForTimeout(150); await shot("I10-flyout"); await page.keyboard.press("Escape");
+    await fresh(); await pv("journal"); await page.click("#export"); await page.waitForTimeout(250); await shot("I11-toast-warn");
+    await page.waitForTimeout(3600);
+    // the Drawings panel with a drawing on the DXY pane
+    await fresh("sym=EURUSD&tf=15m&from=2026-11-30&at=120");
+    await page.click("#dxyBtn");
+    await page.waitForFunction(() => window.__replay.panes()[0].refShown > 0);
+    await page.waitForTimeout(600);
+    const b = await page.evaluate(() => { const p = window.__replay.paneChart(0), s = p.getSize("ref"), h = document.querySelector("#panes .pane").firstElementChild.getBoundingClientRect();
+      return { x: h.x, y: h.y + s.top, width: h.width, height: s.height }; });
+    await pv("drawings");
+    await require("./arm").arm(page, "horizontalStraightLine");
+    await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.5); await page.waitForTimeout(500);
+    await shot("I12-drawings-dxy");
+    // the Sessions page with the rename dialog
+    await page.goto(base + "/app/sessions/"); await page.evaluate(() => localStorage.clear()); await page.reload();
+    await page.waitForFunction(() => document.querySelector("#newSymbols input[name=sym]:checked"));
+    await page.fill("#newName", "Alpha"); await page.fill("#newStart", "2025-03-03"); await page.click("#createBtn");
+    await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Alpha" }) }).locator("[data-act=rename]").click();
+    await page.waitForSelector("#renameDlg[open]"); await page.waitForTimeout(200); await shot("I13-sessions-rename");
+    console.log("renameCancel", JSON.stringify(await page.evaluate(() => { const s = getComputedStyle(document.getElementById("renameCancel")); return [s.color, s.borderTopColor, s.backgroundColor, s.height, s.fontSize, s.borderTopLeftRadius].join(" | "); })));
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {

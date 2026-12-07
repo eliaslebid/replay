@@ -947,11 +947,10 @@ body.page input[type="checkbox"].switch:checked {
 .pside .warn { margin: 0; }
 .pside .warn[hidden] { display: none; }
 
-/* the rename dialog (a dialog.dlg from ui.css): one field, its error under it, the trade entry's footer buttons */
+/* the rename dialog (a dialog.dlg from ui.css): one field, its error under it; footer buttons: the dialogs' rule below */
 .renamedlg .dlg-body { padding: 0 14px 16px; }
 .renamedlg .error { margin: 8px 0 0; min-height: 0; font-size: 11px; }
 .renamedlg .error:empty { display: none; }
-.renamedlg > footer button { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; font: 500 12px var(--ff); }
 body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input; out of sight means 1px */
 @media (max-width: 560px) {
   .page .sess .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1212,9 +1211,6 @@ body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input;
 .tvdlg .tvpct input.tvalpha::-webkit-inner-spin-button, .tvdlg .tvpct input.tvalpha::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }   /* three digits in view */
 .tvdlg .tvpct .u { padding: 0 6px 0 1px; color: var(--t3); font-size: 11px; }
 .tvdlg > footer .tvleft { display: flex; gap: 8px; }
-.tvdlg > footer button { height: 30px; padding: 0 12px; font: 500 12px var(--ff); border-radius: 6px; white-space: nowrap; }
-.tvdlg > footer .btn-ghost { background: transparent; border: 1px solid var(--ln); color: var(--t2); }
-.tvdlg > footer .btn-ghost:hover:not(:disabled) { background: var(--c3); color: var(--t1); border-color: var(--ln); }
 
 /* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */
 .symdlg .mi { min-height: 40px; }
@@ -1228,7 +1224,8 @@ body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input;
 @media (max-width: 560px) { .symdlg .sym-name { display: none; } }
 
 /* --- chart settings, the shortcuts sheet, the trade entry (dialog.dlg from ui.css) ------- */
-.styledlg > footer button, .tradedlg > footer button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; font: 500 12px var(--ff); }
+/* every dialog's footer buttons: chart settings, the trade entry, the TradingView settings, the rename dialog */
+.dlg > footer button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; font: 500 12px var(--ff); white-space: nowrap; }
 .dlg > footer button[hidden] { display: none; }
 .tradedlg > footer .tbi .ic { width: 14px; height: 14px; }
 .tradedlg > footer form { display: flex; }

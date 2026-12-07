@@ -2505,7 +2505,9 @@
   $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
-  /* A primary press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it. */
+  /* A primary press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it.
+     Not the TradingView settings (#tvDlg): there Cancel reverts every edit and Ok stores them, so a
+     stray press must do neither. */
   ["styleDlg", "keysDlg", "tradeDlg"].forEach(function (id) {
     $(id).addEventListener("pointerdown", function (e) {
       var r = this.getBoundingClientRect();
