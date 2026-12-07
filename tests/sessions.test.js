@@ -128,6 +128,16 @@ test("quota counts the app's keys and warns past 4 MB", () => {
   assert.equal(Se.overQuota(st), true);
 });
 
+test("quota counts every smcreplay key the app writes: the rail's held tools, the candle look and the layout too", () => {
+  const st = mem();
+  Se.create(st, OPTS);
+  for (const k of ["smcreplay.favtools", "smcreplay.railtools", "smcreplay.candles", "smcreplay.ui", "smcreplay.strategies.v1"]) {
+    const before = Se.quota(st), v = JSON.stringify({ pad: "x".repeat(1000) });
+    st.setItem(k, v);
+    assert.equal(Se.quota(st) - before, (k.length + v.length) * 2, k);
+  }
+});
+
 test("import rejects a structurally broken session and stores nothing", () => {
   const good = St.fresh("EURUSD", "x1", "Good");
   const broken = [{ journal: "x" }, { book: null }, { book: {} }, { symbols: 5 }, { prefs: null }, { drawings: [] }];

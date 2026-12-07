@@ -124,13 +124,16 @@
       disarm();
     }
 
+    var MODES = [["r", "R"], ["pips", "pips"], ["price", "price"], ["cash", "$"]];
     function legRow(l, k) {
-      return "<div class='leg' data-k='" + k + "'><span>TP" + (k + 1) + "</span>" +
-        "<input class='lv' value='" + esc(isNaN(l.value) ? "" : l.value) + "' size='6' aria-label='TP" + (k + 1) + " value' /><select class='lm' aria-label='TP" + (k + 1) + " mode'>" +
-        ["r", "price", "pips", "cash"].map(function (m) { return "<option" + (m === l.mode ? " selected" : "") + ">" + m + "</option>"; }).join("") +
-        "</select><input class='lp' value='" + esc(l.pct) + "' size='3' aria-label='TP" + (k + 1) + " percent' />%" +
-        (k ? "<button class='rm' aria-label='Remove leg'>×</button>" : "") +
-        "<span class='chips'>" + [25, 50, 75, 100].map(function (p) { return "<button class='chip' data-p='" + p + "'>" + p + "</button>"; }).join("") + "</span></div>";
+      var n = "TP" + (k + 1), x = root.Icons.svg("x");   // icons.js loads before this file
+      return "<div class='leg' data-k='" + k + "' data-pct='" + esc(l.pct) + "'><span class='tpn'>" + n + "</span>" +
+        "<div class='fld lvf'><input class='lv' value='" + esc(isNaN(l.value) ? "" : l.value) + "' inputmode='decimal' aria-label='" + n + " value' />" +
+        "<select class='lm' data-ui='seg' aria-label='" + n + " mode'>" +
+        MODES.map(function (m) { return "<option value='" + m[0] + "'" + (m[0] === l.mode ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") +
+        "</select></div><div class='fld lpf'><input class='lp' value='" + esc(l.pct) + "' inputmode='decimal' aria-label='" + n + " percent' /><span class='u'>%</span></div>" +
+        (k ? "<button type='button' class='rm' aria-label='Remove leg' title='Remove " + n + "'>" + x + "</button>" : "") +
+        "<span class='chips'>" + [25, 50, 75, 100].map(function (p) { return "<button type='button' class='chip' data-p='" + p + "'>" + p + "%</button>"; }).join("") + "</span></div>";
     }
     function drawLegs() {
       $("legs").innerHTML = st.legs.map(legRow).join("");
@@ -138,7 +141,7 @@
         var k = +row.dataset.k;
         row.querySelector(".lv").oninput = function () { st.legs[k].value = parseFloat(this.value); refresh(); };
         row.querySelector(".lm").onchange = function () { st.legs[k].mode = this.value; refresh(); };
-        row.querySelector(".lp").oninput = function () { st.legs[k].pct = parseFloat(this.value) || 0; refresh(); };
+        row.querySelector(".lp").oninput = function () { st.legs[k].pct = parseFloat(this.value) || 0; row.setAttribute("data-pct", String(st.legs[k].pct)); refresh(); };
         row.querySelectorAll(".chip").forEach(function (c) { c.onclick = function () { st.legs[k].pct = +c.dataset.p; drawLegs(); refresh(); }; });
         var rm = row.querySelector(".rm");
         if (rm) rm.onclick = function () { st.legs.splice(k, 1); drawLegs(); refresh(); };
@@ -156,6 +159,21 @@
         checks: strat() ? checks() : null, strategyId: strat() ? strat().id : null,
       };
     }
+    /* The risk / reward card: a bar split in the ratio of the loss at the stop to the ladder-weighted
+       profit, each with its pips and money, then the lots. Display only: the numbers are the estimate's. */
+    function money(v) { return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function card(o, c, riskPips, est) {
+      var rewPips = o.targets.reduce(function (a, t) { return a + t.pct * Math.abs(t.price - o.entry) / c.pip; }, 0);
+      var tp = o.targets.length;
+      // shares of the bar that always sum to 1, so it fills its width whatever the amounts
+      var sum = est.loss + (tp ? est.profit : 0), rs = tp && sum > 0 ? est.loss / sum : 1;
+      return "<div class='rrbar' aria-hidden='true'><i class='r' style='flex:" + esc(rs) + " 1 0'></i>" +
+        (tp ? "<i class='w' style='flex:" + esc(1 - rs) + " 1 0'></i>" : "") + "</div>" +
+        "<div class='g2'><div class='rk'><span>Risk · " + esc(riskPips.toFixed(1)) + " pips</span><b class='dn'>−" + esc(money(est.loss)) + "</b></div>" +
+        "<div class='rw'><span>" + (tp ? "Reward · " + esc(rewPips.toFixed(1)) + " pips" : "Reward") + "</span>" +
+        (tp ? "<b class='up'>+" + esc(money(est.profit)) + " <small>" + esc(est.r.toFixed(2)) + "R</small></b>" : "<b class='t3'>no target</b>") + "</div></div>" +
+        "<div class='szl'><span><b>" + esc(o.lots.toFixed(2)) + " lots</b></span><span>" + esc(tp + " TP" + (o.be ? " · BE" : "")) + "</span></div>";
+    }
     function refresh() {
       disarm();
       var c = ctx.live();
@@ -166,13 +184,11 @@
         var o = buildOrder(draft(), c);
         var riskPips = Math.abs(o.entry - o.sl) / c.pip;
         var est = estimate(o, c);
-        $("sizing").textContent = o.lots.toFixed(2) + " lots · stop " + riskPips.toFixed(1) + " pips · −$" +
-          est.loss.toFixed(2) + (o.targets.length ? " · +$" + est.profit.toFixed(2) + " (" + est.r.toFixed(2) + "R)" : "") +
-          " · " + o.targets.length + " TP" + (o.be ? " · BE" : "");
+        $("sizing").innerHTML = card(o, c, riskPips, est);
         $("ticketError").textContent = "";
         ctx.drawDraft(o);
       } catch (e) {
-        $("sizing").textContent = "";
+        $("sizing").innerHTML = "";
         $("ticketError").textContent = e.message;
         ctx.drawDraft(null);
       }
@@ -228,7 +244,7 @@
         checks: strat() ? checks() : null, strategyId: strat() ? strat().id : null });
       if (id !== null) clearChecks();
     }
-    document.querySelectorAll("#riskQuick button").forEach(function (b) {
+    document.querySelectorAll("#riskQuick button[data-risk]").forEach(function (b) {
       b.onclick = function () { $("sizeMode").value = "pct"; $("sizeValue").value = b.dataset.risk; refresh(); };
     });
     $("qBuy").onclick = function () { quick("long"); };

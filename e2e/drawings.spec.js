@@ -1,5 +1,7 @@
 const { test, expect } = require("@playwright/test");
+const { answerNext } = require("./ask");
 const { arm } = require("./arm");
+const { panel } = require("./panel");
 
 function watchErrors(page) {
   const errors = [];
@@ -62,6 +64,7 @@ test("hide, lock and remove from the tree", async ({ page }) => {
   await open(page);
   await draw(page, "segment", [[0.4, 0.4], [0.6, 0.3]]);
   const id = await R(page, () => window.__replay.drawings()[0].id);
+  await panel(page, "drawings");
   await page.click('#tree li button[data-act="visible"]');
   expect(await R(page, (i) => window.__replay.chart.getOverlayById(i).visible, id)).toBe(false);
   await page.click('#tree li button[data-act="visible"]');
@@ -90,6 +93,7 @@ test("dragging an unlocked line records a modify that undo reverts; a locked lin
   expect(v1).not.toBe(v0);
   await page.keyboard.press("Meta+z");
   expect(await R(page, () => window.__replay.drawings()[0].points[0].value)).toBe(v0);
+  await panel(page, "drawings");
   await page.click('#tree li button[data-act="lock"]');
   await drag();
   expect(await R(page, () => window.__replay.drawings()[0].points[0].value)).toBe(v0);
@@ -142,11 +146,11 @@ test("a position saved by 0.6.0 as three clicked points still mounts, with its e
 
 test("double-clicking a label edits its text as one undoable change", async ({ page }) => {
   await open(page);
-  page.once("dialog", (d) => d.accept("First"));
+  await answerNext(page, "First");
   await draw(page, "textLabel", [[0.45, 0.3]]);
   expect(await R(page, () => window.__replay.drawings()[0].extendData)).toBe("First");
   const box = await page.locator("#chart").boundingBox();
-  page.once("dialog", (d) => d.accept("Second"));
+  await answerNext(page, "Second");
   await page.mouse.dblclick(box.x + box.width * 0.45 + 10, box.y + box.height * 0.3 + 10);   // the box hangs below-right of its anchor
   await page.waitForTimeout(300);
   expect(await R(page, () => window.__replay.drawings()[0].extendData)).toBe("Second");

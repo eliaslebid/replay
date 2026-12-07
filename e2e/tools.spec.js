@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { answerNext } = require("./ask");
 const { arm } = require("./arm");
 
 function watchErrors(page) {
@@ -35,7 +36,7 @@ test("the six new tools draw and persist", async ({ page }) => {
   await open(page);
   await draw(page, "rectBox", [[0.4, 0.4], [0.5, 0.5]]);
   await draw(page, "verticalStraightLine", [[0.55, 0.5]]);
-  page.once("dialog", (d) => d.accept("Entry idea"));
+  await answerNext(page, "Entry idea");
   await draw(page, "textLabel", [[0.45, 0.3]]);
   await draw(page, "priceRange", [[0.6, 0.6], [0.65, 0.4]]);
   await draw(page, "dateRange", [[0.6, 0.7], [0.7, 0.7]]);
@@ -71,7 +72,7 @@ test("the range labels are the real overlay text: pips and $ per lot, bars and t
 
 test("cancelling the text prompt leaves no drawing", async ({ page }) => {
   await open(page);
-  page.once("dialog", (d) => d.dismiss());
+  await answerNext(page, false);
   await draw(page, "textLabel", [[0.45, 0.3]]);
   expect(await names(page)).toEqual([]);
 });

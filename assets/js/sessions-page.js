@@ -21,10 +21,9 @@
     return (v < 0 ? "-$" : "+$") + abs;
   }
   function plain(v) { return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 0 }); }
-
-  function applyTheme() {
-    document.documentElement.dataset.theme = St.theme(storage);
-  }
+  function cents(v) { return (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function icon(name) { return window.Icons ? window.Icons.svg(name) : ""; }
+  // The theme is applied, and switched, by pagebar.js.
 
   /* --- the form ------------------------------------------------------------ */
   function defaultDate(inst) {
@@ -49,7 +48,8 @@
   }
   function fillForm() {
     $("newSymbols").innerHTML = manifest.instruments.map(function (i, k) {
-      return '<label class="symopt"><input type="checkbox" name="sym" value="' + esc(i.symbol) + '"' + (k === 0 ? " checked" : "") + " /> " + esc(i.symbol) + "</label>";
+      // A chip over the checkbox: the box stays the control and covers the chip; the chip shows its state.
+      return '<label class="chip"><input type="checkbox" name="sym" value="' + esc(i.symbol) + '"' + (k === 0 ? " checked" : "") + " />" + esc(i.symbol) + "</label>";
     }).join("");
     $("newCosts").innerHTML = Object.keys(Co.PRESETS).filter(function (k) { return k !== "custom"; }).map(function (k) {
       return '<option value="' + esc(k) + '">' + esc(Co.PRESETS[k].label) + "</option>";
@@ -96,6 +96,23 @@
   }
 
   /* --- the list ------------------------------------------------------------ */
+  /* The running net $ trade by trade, from zero, as a 120x36 line; numbers only. Legacy rows add
+     nothing, as in the Net figure. Fewer than two trades: no line. */
+  function spark(id, net) {
+    var s = Se.get(storage, id), j = s && Array.isArray(s.journal) ? s.journal : [], v = [0], lo = 0, hi = 0, i, c;
+    if (j.length < 2) return "";
+    for (i = 0; i < j.length; i++) {
+      c = v[i] + (j[i].legacy ? 0 : Number(j[i].cash) || 0);
+      v.push(c);
+      if (c < lo) lo = c;
+      if (c > hi) hi = c;
+    }
+    if (hi === lo) hi = lo + 1;
+    return '<svg class="spark ' + (net < 0 ? "dn" : "up") + '" viewBox="0 0 120 36" width="120" height="36" aria-hidden="true" focusable="false">' +
+      '<polyline points="' + v.map(function (x, k) {
+        return (Math.round(k / (v.length - 1) * 1180) / 10) + "," + (Math.round((2 + (hi - x) / (hi - lo) * 32) * 10) / 10);
+      }).join(" ") + '" /></svg>';
+  }
   function card(r) {
     var meta = [];
     if (r.symbols.length) meta.push(esc(r.symbols.join(", ")));
@@ -105,41 +122,58 @@
     meta.push(r.trades + (r.trades === 1 ? " trade" : " trades"));
     meta.push('<span class="' + (r.net < 0 ? "neg" : r.net > 0 ? "pos" : "") + '">' + money(r.net) + "</span>");
     meta.push("from " + plain(r.startBalance));
+    var checklist = null;
     var strategyOpts = '<option value="">No checklist</option>' + Se.strategies(storage).map(function (x) {
+      if (x.id === r.strategyId) checklist = x.name;
       return '<option value="' + esc(x.id) + '"' + (x.id === r.strategyId ? " selected" : "") + ">" + esc(x.name) + "</option>";
     }).join("");
-    var badge = r.status ? ' <span class="badge ' + esc(r.status) + '">' + esc(r.status) + "</span>" : "";
-    var cur = r.current ? ' <span class="tag lo">current</span>' : "";
-    return '<article class="sess" data-id="' + esc(r.id) + '"' + (r.current ? ' aria-current="true"' : "") + ">" +
-      '<div class="sesshead"><span class="sname">' + esc(r.name) + "</span>" + cur + badge + "</div>" +
+    var tone = r.status === "failed" ? " dn" : r.status === "passed" ? " up" : "";
+    var badge = r.status ? '<span class="tag badge ' + esc(r.status) + tone + '">Prop · ' + esc(r.status) + "</span>" : "";
+    var cur = r.current ? '<span class="tag am">Current</span>' : "";
+    function fig(cap, val, cls) { return '<div><span class="cap">' + cap + "</span><b" + (cls ? ' class="' + cls + '"' : "") + ">" + val + "</b></div>"; }
+    return '<article class="card sess" data-id="' + esc(r.id) + '"' + (r.current ? ' aria-current="true"' : "") + ">" +
+      '<div class="sesshead"><h3 class="sname">' + esc(r.name) + "</h3>" + cur + badge + spark(r.id, r.net) + "</div>" +
       '<p class="smeta">' + meta.join(" · ") + "</p>" +
+      '<div class="stats">' +
+      fig("Trades", String(r.trades)) +
+      fig("Net", money(r.net), r.net < 0 ? "neg" : r.net > 0 ? "pos" : "") +
+      fig("Balance", cents(r.startBalance + r.net)) +
+      fig("Checklist", checklist == null ? "None" : esc(checklist), checklist == null ? "word none" : "word") +
+      "</div>" +
       '<label class="sstrat">Checklist <select data-act="strategy" aria-label="Checklist for ' + esc(r.name) + '">' + strategyOpts + "</select></label>" +
       '<div class="sessact">' +
-      '<button data-act="open" class="btn-amber">Open</button>' +
-      '<button data-act="rename" class="btn-ghost">Rename</button>' +
-      '<button data-act="duplicate" class="btn-ghost">Duplicate</button>' +
-      '<button data-act="export" class="btn-ghost">Export</button>' +
-      '<button data-act="delete" class="btn-ghost">Delete</button>' +
+      '<button data-act="open" class="btn' + (r.current ? " pri" : "") + '" type="button">Open</button>' +
+      '<button data-act="rename" class="btn ghost" type="button">Rename</button>' +
+      '<button data-act="duplicate" class="btn ghost" type="button">Duplicate</button>' +
+      '<button data-act="export" class="btn ghost" type="button">' + icon("download") + "Export</button>" +
+      '<span class="grow"></span>' +
+      '<button data-act="delete" class="btn quiet-danger" type="button">Delete</button>' +
       "</div></article>";
   }
   function render() {
     var rows = Se.list(storage);
-    $("sessList").innerHTML = rows.length ? rows.map(card).join("") : '<p class="empty">No sessions yet. Create one above.</p>';
-    var q = Se.quota(storage);
-    $("quota").textContent = (q / (1024 * 1024)).toFixed(1) + " MB of browser storage used";
-    $("quotaWarn").hidden = !Se.overQuota(storage);
+    $("sessList").innerHTML = rows.length ? rows.map(card).join("") :
+      '<p class="empty card">No sessions yet. Create one with the New session card.</p>';
+    // The meter fills towards the point where the page starts warning (Se.QUOTA_WARN).
+    var q = Se.quota(storage), full = Math.min(100, Math.round(q / Se.QUOTA_WARN * 100)), over = Se.overQuota(storage);
+    $("quota").textContent = (q / (1024 * 1024)).toFixed(1) + " MB used";
+    $("quotaMeter").setAttribute("aria-valuenow", String(full));
+    $("quotaMeter").firstChild.style.width = Math.max(full, q > 0 ? 1 : 0) + "%";
+    $("quotaMeter").classList.toggle("over", over);
+    $("quotaWarn").hidden = !over;
   }
 
   /* --- strategies ------------------------------------------------------------ */
   function renderStrategies() {
     var list = Se.strategies(storage);
     $("stratList").innerHTML = list.length ? list.map(function (s) {
-      return '<article class="strat" data-id="' + esc(s.id) + '"><div class="sesshead"><span class="stname">' + esc(s.name) + "</span></div>" +
-        "<ul>" + s.rules.map(function (r) {
-          return "<li>" + esc(r.text) + (r.required ? ' <span class="req">required</span>' : "") + "</li>";
-        }).join("") + "</ul>" +
-        '<div class="sessact"><button data-act="edit" class="btn-ghost" type="button">Edit</button>' +
-        '<button data-act="delete" class="btn-ghost" type="button">Delete</button></div></article>';
+      return '<article class="card strat" data-id="' + esc(s.id) + '"><div class="sesshead"><h3 class="stname">' + esc(s.name) + "</h3>" +
+        '<span class="grow"></span><button data-act="edit" class="btn sm ghost" type="button">Edit</button>' +
+        '<button data-act="delete" class="btn sm quiet-danger" type="button">Delete</button></div>' +
+        '<ul class="rules">' + s.rules.map(function (r) {
+          return '<li class="rule' + (r.required ? " is-req" : "") + '"><span class="tick" aria-hidden="true">' + (r.required ? icon("check") : "") + "</span>" +
+            "<span>" + esc(r.text) + "</span>" + (r.required ? '<span class="tag am req">Required</span>' : "") + "</li>";
+        }).join("") + "</ul></article>";
     }).join("") : '<p class="empty">No strategies yet. Add one below.</p>';
     var pick = $("newStrategy"), keep = pick.value;
     pick.innerHTML = '<option value="">No checklist</option>' + list.map(function (s) {
@@ -178,12 +212,15 @@
       $("stratError").textContent = "";
       $("stratSave").textContent = "Update strategy";
       $("stratName").focus();
-    } else if (confirm("Delete the strategy “" + s.name + "”? Sessions that use it lose their checklist; trades already taken keep their ticks.")) {
-      Se.removeStrategy(storage, s.id);
-      Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
-      if (editing && editing.id === s.id) clearStrategyForm();
-      renderStrategies();
-      render();
+    } else {
+      UI.confirm({ title: "Delete the strategy “" + s.name + "”?", text: "Sessions that use it lose their checklist; trades already taken keep their ticks.", ok: "Delete strategy", danger: true }).then(function (yes) {
+        if (!yes) return;
+        Se.removeStrategy(storage, s.id);
+        Se.list(storage).forEach(function (r) { if (r.strategyId === s.id) setStrategy(r.id, null); });
+        if (editing && editing.id === s.id) clearStrategyForm();
+        renderStrategies();
+        render();
+      });
     }
   }
   function setStrategy(id, strategyId) {
@@ -237,11 +274,12 @@
     } else if (act === "delete") {
       var t = Se.get(storage, id);
       if (!t) return;
-      if (confirm("Delete “" + t.name + "” and its " + t.journal.length + (t.journal.length === 1 ? " trade" : " trades") + "? This cannot be undone.")) {
+      UI.confirm({ title: "Delete “" + t.name + "”?", text: "Its " + t.journal.length + (t.journal.length === 1 ? " trade goes" : " trades go") + " with it. This cannot be undone.", ok: "Delete session", danger: true }).then(function (yes) {
+        if (!yes) return;
         Se.remove(storage, id, true);
         if (window.ReplayShots) window.ReplayShots.removeSession(id).catch(function () {});
         render();
-      }
+      });
     }
   }
 
@@ -270,8 +308,30 @@
     input.value = "";
   }
 
+  /* The drop zone hands a dropped file to the file input, as if it had been picked there. */
+  function wireDrop() {
+    var zone = document.querySelector("label.dropzone"), input = $("importFile");
+    if (!zone) return;
+    if (window.Icons) window.Icons.fill(zone);
+    function over(on) { zone.classList.toggle("is-over", on); }
+    function files(ev) { return !!(ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], "Files") !== -1); }
+    // A file dropped anywhere else on the page would replace the page with the file: a near miss loses the form.
+    window.addEventListener("dragover", function (ev) { if (files(ev)) ev.preventDefault(); });
+    window.addEventListener("drop", function (ev) { if (files(ev)) ev.preventDefault(); });
+    zone.addEventListener("dragenter", function (ev) { if (!files(ev)) return; ev.preventDefault(); over(true); });
+    zone.addEventListener("dragover", function (ev) { if (!files(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; over(true); });
+    zone.addEventListener("dragleave", function (ev) { if (!zone.contains(ev.relatedTarget)) over(false); });
+    zone.addEventListener("drop", function (ev) {
+      ev.preventDefault();
+      over(false);
+      var files = ev.dataTransfer && ev.dataTransfer.files;
+      if (!files || !files.length) return;
+      try { input.files = files; } catch (e) { return; }
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+
   async function boot() {
-    applyTheme();
     render();
     renderStrategies();
     $("sessList").addEventListener("click", onAction);
@@ -288,8 +348,15 @@
     $("newSymbols").addEventListener("change", syncDateRange);
     $("renameOk").onclick = renameOk;
     $("renameCancel").onclick = function () { $("renameDlg").close(); };
+    if (window.Icons) window.Icons.fill($("renameDlg"));
+    /* A primary press outside the dialog (on the backdrop) closes it, as the workspace's dialogs do. */
+    $("renameDlg").addEventListener("pointerdown", function (e) {
+      var r = this.getBoundingClientRect();
+      if (e.button === 0 && e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
+    });
     $("renameInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); renameOk(); } });
     $("importFile").addEventListener("change", onImport);
+    wireDrop();
     try {
       manifest = await D.init();
       fillForm();

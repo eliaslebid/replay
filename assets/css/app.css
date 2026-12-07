@@ -1,142 +1,140 @@
 /* ==========================================================================
    SMC Replay — the replay workspace itself.
-   Same tokens as the marketing site; denser, and laid out as a tool rather
-   than a document. Stacks to a single column under 900px so the chart stays
+   Its colours and type are ui.css's tokens; laid out as a tool rather than
+   a document. Stacks to a single column under 900px so the chart stays
    usable on a phone instead of being squeezed by a fixed sidebar.
    ========================================================================== */
 
 :root {
-  --ink:        #0b0e13;
-  --ink-2:      #11151c;
-  --ink-3:      #161b24;
-  --line:       #232a37;
-  --line-soft:  #1a202b;
-  --text:       #e8eaef;
-  --text-2:     #98a0ad;
-  --text-3:     #6b7483;
-  --amber:      #d9a441;
-  --amber-lift: #f2c46b;
-  --up:         #4cc286;
-  --down:       #e0687a;
-
-  --serif: "Instrument Serif", Georgia, serif;
-  --sans:  "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --mono:  "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
-
-  --bar-h: 44px;
-  --rail-w: 52px;
-  --panel-w: 336px;
+  --bar-h: 40px;
+  --rail-w: 48px;
+  --panel-w: 320px;
+  --dock-w: 44px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
-  margin: 0; background: var(--ink); color: var(--text);
-  font-family: var(--sans); font-size: 14px; overflow: hidden;
+  margin: 0; background: var(--c0); color: var(--t1);
+  font-family: var(--ff); font-size: 13px; overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-:focus-visible { outline: 2px solid var(--amber-lift); outline-offset: 2px; border-radius: 3px; }
+a { color: var(--am); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--am-lift); }
+:focus-visible { outline: 2px solid var(--am-lift); outline-offset: 2px; border-radius: 3px; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 .skip {
   position: absolute; left: -9999px; top: 0; z-index: 100;
-  background: var(--amber); color: #14100a; padding: 10px 18px; font-weight: 600;
+  background: var(--am); color: var(--am-ink); padding: 10px 18px; font-weight: 600;
 }
 .skip:focus { left: 0; }
 
-/* --- the chart toolbar: symbol, timeframes, chart settings ---------------------- */
+/* --- the chart toolbar: brand, symbol, timeframes, chart settings, session ------- */
 .topbar {
-  grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: var(--bar-h); padding: 4px 10px;
-  border-bottom: 1px solid var(--line); background: var(--ink-2); min-width: 0;
+  grid-area: top; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: var(--bar-h); min-height: var(--bar-h); padding: 0 8px;
+  border-bottom: 1px solid var(--ln); background: var(--c1); min-width: 0;
 }
-.brand {
-  display: flex; align-items: baseline; gap: 7px; text-decoration: none;
-  color: var(--text); font-family: var(--serif); font-size: 1.1rem; white-space: nowrap;
+.mark {
+  width: 26px; height: 26px; border-radius: 7px; background: var(--am); color: var(--am-ink);
+  display: grid; place-items: center; margin-right: 6px; flex: none; text-decoration: none;
 }
-.brand:hover { color: var(--amber); }
-.brand span {
-  font-family: var(--mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
-  color: var(--amber); border: 1px solid var(--amber); border-radius: 3px; padding: 1px 4px;
-}
-.tsep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+.mark:hover { color: var(--am-ink); background: var(--am-lift); }
+.mark .ic { width: 16px; height: 16px; }
+.tsep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 4px; background: var(--ln); }
 .grow { flex: 1 1 0; min-width: 0; }
-/* Controls on the bars are flat until hovered or on. */
-.topbar select, .topbar button, .rangebar select, .rangebar button:not(.btn-amber) {
-  background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--text-2); white-space: nowrap;
+/* Controls on the bars are flat until hovered or on: 30px tall, 6px radius. */
+.topbar button {
+  background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--t2); white-space: nowrap;
 }
-.topbar select:hover, .topbar button:hover:not(:disabled), .rangebar select:hover, .rangebar button:hover:not(:disabled):not(.btn-amber) {
-  background: var(--ink-3); border-color: transparent; color: var(--text);
+.topbar button:hover:not(:disabled) {
+  background: var(--c2); border-color: transparent; color: var(--t1);
 }
-.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
-.rangebar button[aria-pressed="true"] { background: var(--ink-3); color: var(--amber); }
-.topbar #symbol { font-weight: 600; font-size: .9rem; color: var(--text); }
+.topbar button, .topbar .ui-select, .topbar .sesschip, .topbar .statslink {
+  height: 30px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font-size: 12px; white-space: nowrap;
+}
+/* The session chip is the one that gives way: a long name shrinks to an ellipsis (the whole name is
+   the link's text and its title), so the toolbar never runs past its row. */
+.topbar .sesschip { flex: 0 1 auto; min-width: 0; }
+.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"] { background: var(--am-bg); color: var(--am); }
+.topbar .ui-select.ui-icononly { padding: 0 6px; gap: 2px; }
+.topbar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--am); border-color: transparent; }
+.topbar .tbi { display: inline-flex; flex: none; }
+.topbar #volBtn, .topbar #dxyBtn { padding: 0 6px; }
+.topbar .tbi .ic, .topbar .ui-icononly .ui-ic:not(.ui-chev) .ic { width: 16px; height: 16px; }
+/* The symbol: the strong item, a search icon and the active chart's symbol; it opens the symbol search. */
+.topbar #symbolBtn { font-weight: 600; font-size: 13px; color: var(--t1); }
+.topbar #symbolBtn .tbi { color: var(--t3); }
+.topbar #symbolBtn[aria-expanded="true"] { background: var(--c2); color: var(--t1); }
 .tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
-.tfbar button { padding: 5px 5px; font-size: .77rem; font-weight: 500; font-variant-numeric: tabular-nums; }
-.tfbar button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-/* The full list of timeframes sits behind the arrow after the buttons. */
-.topbar #tf { width: 26px; padding: 5px 0; text-indent: -200px; flex: 0 0 auto; }
+.tfbar button { padding: 0 6px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tfbar button[aria-pressed="true"] { font-weight: 600; }
+/* A timeframe shows when the toolbar pins it or when it is the one in use; the rest wait behind the arrow. */
+.tfbar button:not([data-pin]):not([aria-pressed="true"]) { display: none; }
+.topbar .ui-select.ui-arrow { width: 22px; padding: 0; justify-content: center; }
 .chartbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
-.topbar .chartbar select, .topbar .chartbar button { padding: 5px 6px; }
-.topbar .tsep { margin: 0 4px; }
-.topbar > button { padding: 5px 6px; }
-.topbar #undoBtn, .topbar #redoBtn { font-size: 1rem; padding: 3px 5px; }
-.synclabel { display: none; }
-.sesslink {
-  font-family: var(--mono); font-size: .72rem; color: var(--text-2); text-decoration: none; white-space: nowrap;
-  max-width: 16ch; overflow: hidden; text-overflow: ellipsis; flex: 0 0 auto;
-  border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; background: var(--ink-3); margin-left: 3px;
+.topbar #undoBtn, .topbar #redoBtn, .topbar #snap, .topbar #styleBtn, .topbar #themeBtn, .topbar #keysBtn { width: 30px; padding: 0; justify-content: center; }
+/* The session and the statistics: flat chips before the icon buttons. */
+.sesschip, .statslink { position: relative; color: var(--t2); text-decoration: none; }
+.sesschip:hover, .statslink:hover { background: var(--c2); color: var(--t1); }
+.sesschip .tbi { color: var(--t3); }
+#sessLink {
+  color: inherit; text-decoration: none; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.sesslink:hover { color: var(--amber); border-color: var(--amber); }
+#sessLink::after { content: ""; position: absolute; inset: 0; }   /* the whole chip is the link */
+.sesschip:focus-within { outline: 2px solid var(--am-lift); outline-offset: 2px; }
+.sesschip #sessLink:focus-visible { outline: 0; }
 
-select, input, button {
-  font-family: var(--sans); font-size: .82rem; color: var(--text);
-  background: var(--ink-3); border: 1px solid var(--line);
+input, button {
+  font-family: var(--ff); font-size: .82rem; color: var(--t1);
+  background: var(--c2); border: 1px solid var(--ln);
   border-radius: 6px; padding: 6px 9px;
 }
-input[type="date"], input[type="number"], input[type="text"] { font-family: var(--mono); }
+input[type="number"], input[type="text"] { font-family: var(--ff); }
 button { cursor: pointer; transition: border-color .13s, background .13s, color .13s; }
-button:hover:not(:disabled) { border-color: var(--text-3); }
+button:hover:not(:disabled) { border-color: var(--t3); }
 button:disabled { opacity: .38; cursor: not-allowed; }
-.btn-amber { background: var(--amber); border-color: var(--amber); color: #14100a; font-weight: 600; }
-.btn-amber:hover:not(:disabled) { background: var(--amber-lift); border-color: var(--amber-lift); }
-.btn-go { background: #16301f; border-color: #2c5f43; color: var(--up); }
-.btn-go:hover:not(:disabled) { border-color: var(--up); }
+.btn-amber { background: var(--am); border-color: var(--am); color: var(--am-ink); font-weight: 600; }
+.btn-amber:hover:not(:disabled) { background: var(--am-lift); border-color: var(--am-lift); }
 .btn-ghost { background: transparent; }
 
 .clock {
-  font-family: var(--mono); font-size: .74rem; color: var(--text-2);
+  font-family: var(--ff); font-size: .74rem; color: var(--t2);
   white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.clock b { color: var(--text); font-weight: 400; }
+.clock b { color: var(--t1); font-weight: 400; }
 .clkbadge { flex: 0 0 auto; white-space: nowrap; }
 .clkbadge:empty { display: none; }
 .tag {
-  font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
-  border-radius: 3px; padding: 2px 5px; border: 1px solid var(--line); color: var(--text-3);
+  font-family: var(--ff); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+  border-radius: 3px; padding: 2px 5px; border: 1px solid var(--ln); color: var(--t3);
 }
-.tag.lo { color: var(--amber); border-color: rgba(217,164,65,.45); }
-.tag.ny { color: #74a9e8; border-color: rgba(116,169,232,.45); }
+.tag.lo { color: var(--am); border-color: var(--am); border-color: color-mix(in srgb, var(--am) 45%, transparent); }
+.tag.ny { color: var(--bl); border-color: var(--bl); border-color: color-mix(in srgb, var(--bl) 45%, transparent); }
 
 /* --- layout --------------------------------------------------------------- */
-/* Chart column and side panel. The chart column is, top to bottom: toolbar, rail and
-   charts, range bar, positions, replay bar. */
+/* Chart column, side panel and the dock of its four views. The chart column is, top to bottom: toolbar,
+   rail and charts (the replay bar and the quick order float on them), range bar, positions. With no
+   view open the panel's column is 0 and the charts take its width. */
 .appmain {
-  display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w) var(--dock-w);
   /* The row must be allowed to shrink below its content, or the rail's height pushes
-     the replay bar and the bottom of the side panel under the window. */
+     the positions and the bottom of the side panel under the window. */
   grid-template-rows: minmax(0, 1fr);
   height: 100vh; height: 100dvh;
 }
+.appmain.panel-closed { grid-template-columns: minmax(0, 1fr) 0 var(--dock-w); }
 .chartwrap {
-  position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0;
-  display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: "top top" "rail chart" "range range" "pos pos" "play play";
+  grid-column: 1; position: relative; border-right: 1px solid var(--ln); min-width: 0; min-height: 0;
+  display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "top top" "rail chart" "range range" "pos pos";
 }
 #panes { grid-area: chart; position: relative; min-width: 0; min-height: 0; }
 /* One pane per chart; a chart fills its pane. */
@@ -144,175 +142,259 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .pane { position: relative; min-width: 0; min-height: 0; }
 .pane > div:first-child { position: absolute; inset: 0; }
 
+/* The tool rail (the mockup's .rail / .rb): 48px, 36x34 buttons, the armed tool amber on its tint. */
 .rail {
   grid-area: rail; position: relative; z-index: 5; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0;
-  border-right: 1px solid var(--line); background: var(--ink-2);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
+  border-right: 1px solid var(--ln); background: var(--c1); scrollbar-width: none;
 }
 .rail button {
-  width: 40px; height: 36px; padding: 0; font-size: 17px; line-height: 1;
-  background: transparent; border: 1px solid transparent; color: var(--text-2);
+  width: 36px; height: 34px; padding: 0; font-size: 17px; line-height: 1; border-radius: 7px;
+  background: transparent; border: 0; color: var(--t2);
 }
-.rail button:hover { color: var(--text); background: var(--ink-3); border-color: transparent; }
-.rail button[aria-pressed="true"] { background: var(--ink-3); border-color: var(--amber); color: var(--amber); }
-.rail hr { width: 30px; border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+.rail button:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.rail button[aria-pressed="true"], .rail button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
+.rail hr { width: 24px; border: 0; border-top: 1px solid var(--ln); margin: 4px 0; flex: none; }
 
-/* --- range bar: visible range, session date, clock, price scale ------------------ */
+/* --- the status bar (the mockup's .stat): range, session date, clock, price scale --- */
+/* One 32px row above 900px; flat 24px controls, the armed one amber on its tint. */
 .rangebar {
-  grid-area: range; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-height: 36px; padding: 3px 10px; min-width: 0;
-  border-top: 1px solid var(--line); background: var(--ink-2); font-size: .78rem; color: var(--text-2);
+  grid-area: range; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: 32px; min-height: 32px; padding: 0 8px; min-width: 0;
+  border-top: 1px solid var(--ln); background: var(--c1); font-size: 12px; color: var(--t2);
 }
-.rangebar label { font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); margin-right: 3px; }
 .rangebar .ranges, .rangebar .scalebtns { display: flex; gap: 1px; flex: 0 0 auto; }
-.rangebar button, .rangebar select, .rangebar input { padding: 4px 7px; font-size: .76rem; }
-.rangebar input[type="date"] { background: var(--ink-3); }
-.rangebar .btn-amber { padding: 4px 11px; }
-.rangebar .clock { margin: 0 6px 0 0; flex: 0 0 auto; }
-.rangebar input[type="date"] { font-size: .72rem; padding: 4px 6px; }
-.rangebar .ranges button { padding: 4px 6px; }
-.rangebar #tz { padding: 4px 2px; }
+.rangebar button, .rangebar .ui-select, .rangebar .ui-date {
+  height: 24px; padding: 0 7px; border: 0; border-radius: 6px; font-size: 12px; line-height: 1;
+  display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
+}
+/* Flat until hovered (zero specificity, so the metrics above and the date's colour below stay in charge);
+   a pressed one (the range, %, log) amber on its tint. */
+.rangebar :where(button:not(.btn-amber)) { background: transparent; border-color: transparent; color: var(--t2); }
+.rangebar :where(button:not(.btn-amber)):hover:not(:disabled) { background: var(--c2); color: var(--t1); }
+.rangebar button[aria-pressed="true"], .rangebar button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
+.rangebar .tsep { margin: 0 6px; }
+.rangebar .btn-amber { padding: 0 10px; margin-left: 2px; }
+.rangebar #random { width: 24px; padding: 0; justify-content: center; }
+.rangebar #random .ic { width: 16px; height: 16px; }
+.rangebar .ui-date .ui-ic .ic { width: 14px; height: 14px; }
+.rangebar .ui-date { color: var(--t1); }
+.rangebar .clock { margin: 0 4px 0 0; flex: 0 0 auto; font-size: 12px; color: var(--t3); }
+.rangebar .clock b { color: var(--t1); }
+.rangebar .clock .tag { margin-left: 2px; }
+.rangebar .clkbadge { margin-right: 2px; }
 
-/* --- side panel ----------------------------------------------------------- */
-.panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
-.panelhead { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; min-height: 28px; }
+/* --- side panel (the mockup's .side, .side-h, .side-b) and its dock (.dock) ----- */
+/* One view at a time: its header stays, its body scrolls. The others carry [hidden] and stay
+   in the document, so the code that fills them never needs to know which one shows. */
+.panel {
+  grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--c1); border-right: 1px solid var(--ln);
+}
+.appmain.panel-closed > .panel { display: none; }
+.panel > .banner { flex: none; margin: 10px 12px 0; }
+.pview { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pview[hidden] { display: none; }
+.phd {
+  flex: none; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--ln);
+}
+.phd h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--t1); }
+.phd .pclose { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--t2); flex: none; display: grid; place-items: center; }
+.phd .pclose .ic { width: 14px; height: 14px; }
+.phd .pclose:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.pbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.pbody > * { margin-top: 0; margin-bottom: 0; flex: none; }
+/* A view is the card: the boxes inside it lose their own frame and keep a caption. */
+.pview .box { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
+.pview .box h2 { font-size: 10px; letter-spacing: .12em; margin: 0 0 8px; }
+.pview .box > :first-child { margin-top: 0; }
+/* An empty list or figure grid, or the custom costs while another preset is chosen, takes no room. */
+.pview .tree:empty, .pview .statgrid:empty { display: none; }
+.dock {
+  grid-column: 3; grid-row: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: var(--c1);
+}
+.dock button { width: 36px; height: 34px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--t2); flex: none; display: grid; place-items: center; }
+.dock button .ic { width: 20px; height: 20px; }
+.dock button:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.dock button[aria-pressed="true"], .dock button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
 .box {
-  background: var(--ink); border: 1px solid var(--line);
+  background: var(--c0); border: 1px solid var(--ln);
   border-radius: 9px; padding: 13px; margin-bottom: 12px;
 }
 .box h2 {
-  font-family: var(--mono); font-size: .64rem; letter-spacing: .15em; text-transform: uppercase;
-  color: var(--text-3); margin: 0 0 10px; font-weight: 400;
+  font-family: var(--ff); font-size: .64rem; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--t3); margin: 0 0 10px; font-weight: 400;
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
 }
 .banner {
-  margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line);
-  font-family: var(--mono); font-size: .76rem; letter-spacing: .04em;
+  margin: 0 0 12px; padding: 9px 12px; border-radius: 9px; border: 1px solid var(--ln);
+  font-family: var(--ff); font-size: .76rem; letter-spacing: .04em;
 }
 .banner[hidden] { display: none; }
-.banner.bad { color: var(--down); border-color: var(--down); }
+.banner.bad { color: var(--dn); border-color: var(--dn); }
 .banner.good { color: var(--up); border-color: var(--up); }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.seg button { flex: 1; border: 0; border-radius: 0; background: transparent; font-weight: 500; }
-.seg button[aria-pressed="true"][data-dir="long"] { background: #16301f; color: var(--up); }
-.seg button[aria-pressed="true"][data-dir="short"] { background: #331c24; color: var(--down); }
-.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.field label { font-size: .7rem; color: var(--text-3); }
-.field input, .field select { width: 100%; }
-.actions { display: flex; gap: 7px; margin-top: 10px; }
-.actions button { flex: 1; }
+.field label { font-size: .7rem; color: var(--t3); }
+.field input, .field .ui-select { width: 100%; }
+/* A console face is wider than the sans it replaced: "initial balance" needs the tighter dropdown to fit its column. */
+.panel .field > .ui-select { gap: 4px; padding: 6px 7px; font-size: .74rem; min-height: 31px; }
 
 .readout {
-  font-family: var(--mono); font-size: .74rem; color: var(--text-2); line-height: 1.75;
+  font-family: var(--ff); font-size: .74rem; color: var(--t2); line-height: 1.75;
   font-variant-numeric: tabular-nums;
 }
-.readout b { color: var(--text); font-weight: 400; }
+.readout b { color: var(--t1); font-weight: 400; }
 .pos { color: var(--up); }
-.neg { color: var(--down); }
-.hint { font-size: .72rem; color: var(--text-3); line-height: 1.55; margin: 9px 0 0; }
+.neg { color: var(--dn); }
+.hint { font-size: .72rem; color: var(--t3); line-height: 1.55; margin: 9px 0 0; }
 kbd {
-  font-family: var(--mono); font-size: .68rem; background: var(--ink-3);
-  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px;
+  font-family: var(--ff); font-size: .68rem; background: var(--c2);
+  border: 1px solid var(--ln); border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px;
 }
 
 /* --- journal -------------------------------------------------------------- */
-.statgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 7px; overflow: hidden; margin-bottom: 10px; }
-.statgrid div { background: var(--ink); padding: 8px 9px; }
-.statgrid dt { font-family: var(--mono); font-size: .56rem; letter-spacing: .11em; text-transform: uppercase; color: var(--text-3); margin: 0 0 3px; }
-.statgrid dd { margin: 0; font-family: var(--mono); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.statgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--ln2); border: 1px solid var(--ln2); border-radius: 7px; overflow: hidden; margin-bottom: 10px; }
+.statgrid div { background: var(--c0); padding: 8px 9px; }
+.statgrid dt { font-family: var(--ff); font-size: .56rem; letter-spacing: .11em; text-transform: uppercase; color: var(--t3); margin: 0 0 3px; }
+.statgrid dd { margin: 0; font-family: var(--ff); font-size: .92rem; font-variant-numeric: tabular-nums; }
 
-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: .72rem; font-variant-numeric: tabular-nums; }
-th, td { text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
-th { color: var(--text-3); font-weight: 400; text-transform: uppercase; font-size: .56rem; letter-spacing: .09em; }
+table { width: 100%; border-collapse: collapse; font-family: var(--ff); font-size: .72rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 5px; border-bottom: 1px solid var(--ln2); white-space: nowrap; }
+th { color: var(--t3); font-weight: 400; text-transform: uppercase; font-size: .56rem; letter-spacing: .09em; }
 td.l, th.l { text-align: left; }
-tbody tr:hover { background: var(--ink-3); }
-.empty { color: var(--text-3); font-size: .74rem; padding: 6px 0; }
+tbody tr:hover { background: var(--c2); }
+.empty { color: var(--t3); font-size: .74rem; padding: 6px 0; }
 
 /* --- toast / status ------------------------------------------------------- */
+/* The kit's toast (the mockup's .toast): a leading icon, a green check for news, an amber warning for a refusal. */
 .toast {
-  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-  background: var(--ink-3); border: 1px solid var(--line); border-left: 2px solid var(--amber);
-  border-radius: 7px; padding: 10px 16px; font-size: .82rem; color: var(--text);
-  box-shadow: 0 16px 40px -18px #000; z-index: 60; max-width: min(92vw, 460px);
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 8px; padding: 10px 14px; font: 12px/1.45 var(--ff); color: var(--t1);
+  box-shadow: var(--sh); z-index: 60; width: max-content; max-width: min(calc(100vw - 32px), 460px);
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
+.toast .ic { width: 16px; height: 16px; color: var(--up); }
+.toast.warn .ic { color: var(--am); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
 
 .veil {
   position: absolute; inset: 0; z-index: 20; display: grid; place-items: center;
-  background: rgba(11, 14, 19, .86); backdrop-filter: blur(2px);
-  font-family: var(--mono); font-size: .8rem; color: var(--text-2); letter-spacing: .06em;
+  background: var(--veil); backdrop-filter: blur(2px);
+  font-family: var(--ff); font-size: .8rem; color: var(--t2); letter-spacing: .06em;
 }
 .veil[hidden] { display: none; }
 
 /* --- responsive ----------------------------------------------------------- */
-@media (max-width: 1500px) {
-  /* Sixteen timeframes (a session on the M1 clock) are three too many for this width. */
-  .tfbar:has(button[data-tf="1m"]) button[data-tf="2m"], .tfbar:has(button[data-tf="1m"]) button[data-tf="3m"],
-  .tfbar:has(button[data-tf="1m"]) button[data-tf="45m"] { display: none; }
-  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
+/* Below 1280px the chart column is too narrow for one row: the toolbar wraps and its grid row grows with it. */
+@media (max-width: 1279px) {
+  .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+  /* The range bar too: one row while it fits, a second when the column is narrower than its controls. */
+  .rangebar { flex-wrap: wrap; height: auto; padding: 4px 8px; row-gap: 4px; }
 }
-@media (max-width: 1700px) {
-  /* With more than one chart the sync switches join the toolbar. */
-  .chartwrap.multi .tfbar button[data-tf="2m"], .chartwrap.multi .tfbar button[data-tf="3m"], .chartwrap.multi .tfbar button[data-tf="10m"],
-  .chartwrap.multi .tfbar button[data-tf="45m"], .chartwrap.multi .tfbar button[data-tf="2h"], .chartwrap.multi .tfbar button[data-tf="3h"],
-  .chartwrap.multi .tfbar button[data-tf="12h"] { display: none; }
-  .tfbar button[aria-pressed="true"] { display: inline-block !important; }
+@media (max-width: 1399px) {
+  /* The toolbar's words give way to their icons; the names stay in the DOM, in aria-labels and titles. */
+  .topbar .tlab { display: none; }
+  .topbar #indBtn, .topbar .statslink { width: 30px; padding: 0; justify-content: center; }
+  #sessLink { max-width: 10ch; }
 }
 @media (max-width: 1400px) {
-  /* A narrower chart column keeps the bars on one row: the less used timeframes and ranges
-     step back into the list (the timeframe in use always keeps its button). */
-  .tfbar button[data-tf="2m"], .tfbar button[data-tf="3m"], .tfbar button[data-tf="10m"], .tfbar button[data-tf="45m"],
-  .tfbar button[data-tf="2h"], .tfbar button[data-tf="3h"], .tfbar button[data-tf="12h"] { display: none; }
+  /* A narrower chart column keeps the bars on one row: the less used ranges step back. */
   .ranges button[data-range="91"], .ranges button[data-range="182"] { display: none; }
   .rangebar .clkbadge { display: none; }
-  .quickbar { gap: 8px; }
-  .quickbar .pgroup { gap: 4px; }
-  .quickbar select, .quickbar button { padding: 5px 6px; }
 }
 @media (max-width: 900px) {
   body { overflow: auto; }
-  .appmain { grid-template-columns: 1fr; height: auto; }
-  .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto; }
+  .appmain, .appmain.panel-closed { grid-template-columns: 1fr; height: auto; }
+  /* No dock: the four views stack under the chart, each under its title. */
+  .chartwrap, .panel { grid-column: 1; grid-row: auto; }
+  .appmain.panel-closed > .panel { display: flex; }
+  .dock, .phd .pclose { display: none; }
+  .panel { border-right: 0; }
+  .pview, .pview[hidden] { display: block; }
+  .pview + .pview { border-top: 1px solid var(--ln); }
+  .pbody { overflow: visible; }
+  /* The replay bar and the quick order leave the chart for rows of their own under it. */
+  .chartwrap { border-right: 0; border-bottom: 1px solid var(--ln); grid-template-rows: auto 58vh auto auto auto auto;
+    grid-template-areas: "top top" "rail chart" "play play" "quick quick" "range range" "pos pos"; }
   .panel { max-height: none; overflow: visible; }
   /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
-  .topbar #tf { width: auto; padding: 5px 8px; text-indent: 0; }
+  .topbar .ui-select.ui-arrow .ui-label { display: inline; }
+  .topbar .ui-select.ui-arrow { width: auto; padding: 0 6px; gap: 4px; }
+  .rangebar { flex-wrap: wrap; height: auto; min-height: 32px; padding: 4px 8px; row-gap: 4px; }
   .rangebar .clock { flex-basis: 100%; order: 9; }
 }
 @media (max-width: 560px) {
-  /* Date pickers and selects have wide intrinsic minimums; let them shrink
-     rather than pushing a bar past the viewport. */
-  .rangebar input[type="date"] { max-width: 150px; }
-  .topbar select { max-width: 108px; }
+  /* The dropdowns' labels can be long; let them shrink rather than pushing a bar past the viewport. */
+  .topbar .ui-select { max-width: 108px; }
   /* The rail lies along the top of the chart and scrolls sideways. */
-  .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto;
-    grid-template-areas: "top" "rail" "chart" "range" "pos" "play"; }
-  .rail { flex-direction: row; height: 44px; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  .chartwrap { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 58vh auto auto auto auto;
+    grid-template-areas: "top" "rail" "chart" "play" "quick" "range" "pos"; }
+  .rail { flex-direction: row; height: 44px; padding: 0 6px; border-right: 0; border-bottom: 1px solid var(--ln); overflow-x: auto; overflow-y: hidden; }
   .rail button { flex: 0 0 auto; }
-  .rail hr { width: 1px; height: 24px; border-top: 0; border-left: 1px solid var(--line); margin: 0 4px; }
-  .fields { grid-template-columns: 1fr; }
+  .rail hr { width: 1px; height: 24px; border-top: 0; border-left: 1px solid var(--ln); margin: 0 4px; }
   .statgrid { grid-template-columns: repeat(2, 1fr); }
+  /* The tabs take the head's first row, the balance and the buttons the second. */
+  .phead { flex-wrap: wrap; position: static; }
+  .phead .ptabs button { padding: 0 9px; }
+  .phead > .grow { display: none; }
+  .phead .acct { margin-left: auto; }
+  .acct .bal { padding-left: 0; border-left: 0; }
 }
 
 /* --- positions panel and account bar (multi-order book) ------------------- */
 /* The veil covers the whole chart column; the favourites strip floats over the chart. */
 .chartwrap > .veil { grid-row: 1 / -1; grid-column: 1 / -1; }
-.positions { grid-area: pos; position: relative; z-index: 6; background: var(--ink-2);
-  border-top: 1px solid var(--line, #232a37); max-height: 34vh; overflow: auto; font-size: .78rem; }
-.ptabs { display: flex; gap: 4px; padding: 4px 8px; position: sticky; top: 0; background: inherit; }
-.ptabs button[aria-selected="true"] { background: #232a37; }
-.ptabs .count { opacity: .7; margin-left: 4px; }
-.ptable table { width: 100%; border-collapse: collapse; }
-.ptable td, .ptable th { padding: 3px 8px; text-align: right; white-space: nowrap; }
+.positions { grid-area: pos; position: relative; z-index: 6; background: var(--c1);
+  border-top: 1px solid var(--ln); max-height: 34vh; overflow: auto; font-size: .78rem; }
+/* The head: the tabs, then the balance, the eye and the collapse button (the mockup's .acc-h). */
+.phead { display: flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 6px 0 4px; position: sticky; top: 0; z-index: 1;
+  background: inherit; border-bottom: 1px solid var(--ln2); }
+.ptabs { display: flex; gap: 0; align-self: stretch; }
+.ptabs button { height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
+  color: var(--t2); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ptabs button:hover:not(:disabled) { color: var(--t1); border-bottom-color: var(--ln); }
+.ptabs button[aria-selected="true"], .ptabs button[aria-selected="true"]:hover:not(:disabled) { color: var(--t1); border-bottom-color: var(--am); }
+.phead .ptoggle, .phead #hideBal { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--t2);
+  display: grid; place-items: center; flex: none; }
+.phead .ptoggle:hover:not(:disabled), .phead #hideBal:hover:not(:disabled) { background: var(--c2); color: var(--t1); }
+.phead .ptoggle .ic { width: 14px; height: 14px; transition: transform .15s; }
+.positions.is-collapsed .ptoggle .ic { transform: rotate(180deg); }
+.positions.is-collapsed .ptable { display: none; }
+.positions.is-collapsed .phead { border-bottom-color: transparent; }
+.ptable .empty { margin: 0; padding: 10px 12px; }
+.ptabs .count { font: 500 10px/14px var(--ff); padding: 0 5px; border-radius: 7px; background: var(--c3); color: var(--t2); }
+/* The table (the mockup's .tbl): 12px figures on the right, small capitals for the heads. */
+.ptable table { width: 100%; border-collapse: collapse; font: 12px var(--ff); font-variant-numeric: tabular-nums; }
+.ptable th { font: 500 10px var(--ff); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); padding: 6px 10px; border-bottom: 1px solid var(--ln2); }
+.ptable td { padding: 4px 10px; height: 32px; color: var(--t1); border-bottom: 1px solid var(--ln2); }
+.ptable td, .ptable th { text-align: right; white-space: nowrap; }
+.ptable tbody tr:hover, .ptable tr:hover { background: var(--c2); }
+.ptable tr:has(th):hover { background: transparent; }
 .ptable .l { text-align: left; }
-.ptable td.long { color: #4cc286; } .ptable td.short { color: #e0687a; }
-.ptable .acts button { font-size: .7rem; padding: 1px 6px; margin-left: 2px; }
-.acct { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: .74rem; }
-.acct .bal { color: var(--text); }
-.acct .eq { color: var(--text-2); }
-.acct button { padding: 1px 6px; }
-@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { padding: 4px 8px; } }
+/* The side is a tag: the cell's word on a tint drawn by ::before (positions.js writes the word straight into the cell). */
+.ptable td.long, .ptable td.short { position: relative; width: 1%; padding-left: 16px; padding-right: 16px; font-size: 10px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.ptable td.long { color: var(--up); } .ptable td.short { color: var(--dn); }
+.ptable td.long::before, .ptable td.short::before { content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 18px; margin-top: -9px;
+  border-radius: 4px; background: var(--up-bg); pointer-events: none; }
+.ptable td.short::before { background: var(--dn-bg); }
+.ptable td.pos { color: var(--up); } .ptable td.neg { color: var(--dn); }
+/* Row actions: small ghost buttons; Close is the one solid. */
+.ptable td.acts { padding-top: 0; padding-bottom: 0; }
+.ptable .acts button { height: 24px; min-width: 24px; padding: 0 8px; margin-left: 4px; border: 1px solid var(--ln); border-radius: 6px; background: transparent;
+  color: var(--t1); font: 500 11px var(--ff); display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.ptable .acts button[data-a="close"] { background: var(--c2); }
+.ptable .acts button[data-a="goto"] { width: 24px; padding: 0; color: var(--t2); }
+.ptable .acts button:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ptable .empty { font-size: 12px; }
+/* The balance as the mockup's .kv: a quiet label, the figure in the text colour. */
+.acct { display: flex; align-items: center; gap: 0; font-variant-numeric: tabular-nums; font-family: var(--ff); font-size: 11px; color: var(--t3); }
+.acct .bal { display: flex; align-items: baseline; gap: 6px; padding: 0 10px 0 12px; border-left: 1px solid var(--ln2); font: 500 12px var(--ff); color: var(--t1); }
+.acct .bal::before { content: "Balance"; font: 400 11px var(--ff); color: var(--t3); }
+.acct .eq { padding-right: 8px; font: 500 12px var(--ff); color: var(--t2); }
+.acct .eq:empty { display: none; }
+@media (max-width: 720px) { .positions { max-height: 40vh; } .ptable .acts button { height: 28px; min-width: 28px; } .acct .bal::before { content: none; } }
 .acct { flex-shrink: 0; white-space: nowrap; }
 @media (min-width: 901px) {
   body { display: flex; flex-direction: column; }
@@ -320,229 +402,636 @@ tbody tr:hover { background: var(--ink-3); }
 }
 
 /* --- order ticket and quick bar --------------------------------------------- */
-.seg + .seg { margin-top: 6px; }
-.seg button[aria-pressed="true"]:not([data-dir]) { background: var(--ink-3); color: var(--amber); }
-.combo { display: flex; gap: 4px; min-width: 0; }
-.combo input { flex: 1 1 auto; min-width: 0; width: 0; }
-.combo select { flex: 0 0 auto; width: auto; max-width: 6.2rem; }
-.legs { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
-.leg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .72rem; color: var(--text-3); }
-.leg > span { width: 2.2rem; }
-.leg input { width: 3.6rem; }
-.leg .chips { flex-basis: 100%; display: flex; gap: 3px; padding-left: 2.2rem; }
-.leg input.lp { width: 2.8rem; }
-.leg select { width: auto; }
-.leg .chip, .leg .rm { font-size: .62rem; padding: 1px 5px; }
-#addLeg { margin-top: 6px; font-size: .72rem; }
-.chk { display: block; margin-top: 8px; font-size: .72rem; color: var(--text-2); }
+/* The ticket, top to bottom as the mockup's Order panel: side buttons with prices, the type, fields
+   whose units sit inside them (.fld, .ui-seg), the targets, breakeven, the risk / reward card, the submit. */
+.ticket { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; }
+.pview[data-panel="order"] .pbody { gap: 10px; }
+.pview .lbl { display: block; margin: 0 0 4px; font-size: 11px; color: var(--t3); }
+.ticket .grow { flex: 1 1 0; min-width: 0; }
+.pview .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* side buttons: SELL over the bid, BUY over the ask, the spread between them */
+.ticket .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; }
+.ticket .sd { height: 50px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ln); background: transparent;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; text-align: left; }
+.ticket .sd small { font: 500 10px var(--ff); letter-spacing: .14em; }
+.ticket .sd b { font: 500 15px var(--ff); font-variant-numeric: tabular-nums; }
+.ticket .sd.sell { color: var(--dn); }
+.ticket .sd.buy { color: var(--up); align-items: flex-end; }
+.ticket .sd.sell[aria-pressed="true"], .ticket .sd.sell[aria-pressed="true"]:hover:not(:disabled) { background: var(--dn-bg); border-color: var(--dn); }
+.ticket .sd.buy[aria-pressed="true"], .ticket .sd.buy[aria-pressed="true"]:hover:not(:disabled) { background: var(--up-bg); border-color: var(--up); }
+.ticket .spr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0 6px; border: 1px solid var(--ln); border-radius: 9px;
+  background: var(--c1); color: var(--t2); font: 500 10px/16px var(--ff); font-variant-numeric: tabular-nums; pointer-events: none; }
+/* a segmented control on its own (the order type) */
+.ticket .seg { display: flex; gap: 2px; padding: 2px; background: var(--c2); border: 1px solid var(--ln); border-radius: 7px; }
+.ticket .seg button { flex: 1; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--t2); font-size: 12px; font-weight: 500; }
+.ticket .seg button:hover:not(:disabled) { color: var(--t1); }
+.ticket .seg button[aria-pressed="true"] { background: var(--c3); color: var(--t1); box-shadow: inset 0 0 0 1px var(--ln); }
+/* a field: the input, then its units or steppers inside the same frame */
+.pview .fld { display: flex; align-items: center; height: 32px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; }
+.pview .fld:focus-within { border-color: var(--am); }
+.pview .fld input { flex: 1 1 0; min-width: 0; width: 0; height: 100%; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; outline: 0; font: 12px var(--ff); color: var(--t1); }
+.pview .fld .u { padding: 0 8px 0 0; color: var(--t3); font: 12px var(--ff); }
+.pview .fld .st { width: 26px; height: 100%; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--ln); border-radius: 0;
+  background: transparent; color: var(--t3); font-size: 14px; }
+.pview .fld .st:last-child { border-radius: 0 5px 5px 0; }
+.pview .fld .st:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.pview .fld .st:disabled { opacity: .35; }
+/* the units: a segmented control inside the field (the mockup's .fld .u) */
+.ui-seg { display: flex; flex: none; gap: 1px; padding: 2px; margin-right: 2px; }
+.ui-seg[hidden] { display: none; }
+.ui-seg button { height: 24px; padding: 0 7px; border: 0; border-radius: 4px; background: transparent; color: var(--t3); font: 11px var(--ff); }
+.ui-seg button:hover:not(:disabled) { color: var(--t1); }
+.ui-seg button[aria-checked="true"] { background: var(--c3); color: var(--t1); }
+.ui-seg button:focus-visible { outline: 2px solid var(--am); outline-offset: -1px; }
+/* quick risk chips, and what the risk is a share of */
+.ticket .riskrow { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.ticket .chips { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.ticket .riskrow > .chips { margin-top: 0; }
+.ticket .chipb { height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--ln); background: transparent; color: var(--t2); font: 500 11px var(--ff); }
+.ticket .chipb:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ticket .chipb[aria-pressed="true"] { border-color: var(--am); color: var(--am); background: var(--am-bg); }
+.ticket .riskof { font-size: 11px; color: var(--t3); }
+.ticket .riskrow > .ui-select { flex: none; height: 24px; padding: 0 6px 0 8px; gap: 4px; font-size: 11px; color: var(--t2); background: transparent; }
+/* take-profit legs */
+.ticket .legs { display: flex; flex-direction: column; gap: 6px; }
+.ticket .leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ticket .leg .tpn { width: 24px; flex: none; font-size: 11px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.ticket .leg .lvf { flex: 1 1 0; }
+.ticket .leg .lvf input { padding: 0 7px; }
+.ticket .leg .lvf .ui-seg button { padding: 0 5px; }
+.ticket .leg .lpf { flex: none; width: 54px; }
+.ticket .leg .lpf input { padding: 0 2px 0 8px; }
+.ticket .leg .rm { width: 24px; height: 24px; padding: 0; flex: none; display: grid; place-items: center; border: 0; background: transparent; color: var(--t3); }
+.ticket .leg .rm:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.ticket .leg .rm .ic { width: 14px; height: 14px; }
+.ticket .leg .chips { flex-basis: 100%; margin: 0 0 2px 30px; gap: 4px; }
+.ticket .leg:only-child[data-pct="100"] .chips { display: none; }   /* one leg at 100% is the whole position: nothing to split */
+.ticket .leg .chip { height: 20px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--ln); background: transparent; color: var(--t3); font: 500 10px var(--ff); }
+.ticket .leg .chip:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ticket .addleg { align-self: flex-start; height: 24px; margin-top: 6px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t2); border-color: var(--ln); }
+.ticket .addleg .bic .ic { width: 14px; height: 14px; }
+/* breakeven: the trigger and the offset on one row, the switch at its end */
+.ticket .berow { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--t2); }
+.ticket .berow label { cursor: pointer; }
+.ticket .berow input:not([type]) { width: 34px; height: 24px; padding: 0 5px; text-align: right; font: 12px var(--ff); background: var(--c2); }
+.ticket .berow input:not([type]):focus { outline: 0; border-color: var(--am); }
+.ticket input.sw { width: 30px; height: 18px; margin: 0; flex: none; border-radius: 9px; border: 1px solid var(--ln); vertical-align: middle;
+  background: radial-gradient(circle, var(--t3) 5.5px, transparent 6px) 2px 50% / 12px 12px no-repeat, var(--c3); transition: background-position .15s, background-color .15s; }
+.ticket input.sw:checked { border-color: var(--am); background: radial-gradient(circle, var(--am-ink) 5.5px, transparent 6px) 14px 50% / 12px 12px no-repeat, var(--am); }
+/* the risk / reward card */
+.ticket .sum { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--ln); border-radius: 8px; background: var(--c0); font-variant-numeric: tabular-nums; }
+.ticket .sum:empty { display: none; }
+.ticket .rrbar { display: flex; gap: 2px; height: 4px; }
+.ticket .rrbar i { flex: 0 1 0; min-width: 2px; border-radius: 2px; }
+.ticket .rrbar .r { background: var(--dn); }
+.ticket .rrbar .w { background: var(--up); }
+.ticket .sum .g2 > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: var(--t3); }
+.ticket .sum .rw { text-align: right; }
+.ticket .sum .g2 b { font: 500 14px var(--ff); white-space: nowrap; }
+.ticket .sum .g2 b.dn { color: var(--dn); }
+.ticket .sum .g2 b.up { color: var(--up); }
+.ticket .sum .g2 b.t3 { color: var(--t3); font-size: 12px; }
+.ticket .sum small { font: 500 11px var(--ff); }
+.ticket .sum .szl { display: flex; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px solid var(--ln2); font-size: 11px; color: var(--t3); }
+.ticket .sum .szl b { font-weight: 500; color: var(--t1); }
+/* model: a dropdown as tall as the fields */
+.pview .tf > .ui-select { width: 100%; height: 32px; padding: 0 9px; font-size: 12px; background: var(--c2); }
+.ticket .checklist { margin: 0; }
+.ticket .error { margin: 0; min-height: 0; font-size: 12px; }
+.ticket .error:empty { display: none; }
+/* the submit: the colour of the chosen side */
+.ticket .cta { width: 100%; height: 40px; margin-top: auto; font-size: 13px; font-weight: 600; background: var(--am); border-color: var(--am); color: var(--am-ink); }
+.ticket:has(#dirseg [data-dir="long"][aria-pressed="true"]) .cta { background: var(--up); border-color: var(--up); color: var(--up-ink); }
+.ticket:has(#dirseg [data-dir="short"][aria-pressed="true"]) .cta { background: var(--dn); border-color: var(--dn); color: var(--dn-ink); }
+.ticket .cta:hover:not(:disabled) { filter: brightness(1.08); }
+/* the watchlist as chips; the charted one amber */
+.watch { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.watch li { height: 28px; padding: 0 3px 0 9px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ln); border-radius: 6px;
+  font-size: 11px; color: var(--t2); cursor: pointer; }
+.watch li:hover { border-color: var(--t3); }
+.watch li.on { border-color: var(--am); background: var(--am-bg); }
+.watch .wsym { padding: 0; border: 0; background: transparent; color: var(--t1); font: 600 11px var(--ff); }
+.watch .wpx { font-variant-numeric: tabular-nums; }
+.watch .wn { color: var(--am); font-size: 10px; max-width: 19ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch button[data-act] { width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--t3); }
+.watch button[data-act]:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.chk { display: block; margin-top: 8px; font-size: .72rem; color: var(--t2); }
 .chk input[type="text"], .chk input:not([type]) { width: 2.6rem; }
-.checklist { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.checklist { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--ln); border-radius: 6px; }
 .checklist[hidden] { display: none; }
-.checklist .clname { margin: 0 0 2px; font-family: var(--mono); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.chk .req, .strat .req { font-family: var(--mono); font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+.checklist .clname { margin: 0 0 2px; font-family: var(--ff); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--t3); }
+.chk .req, .strat .req { font-family: var(--ff); font-size: .58rem; letter-spacing: .08em; text-transform: uppercase; color: var(--am); }
 .checklist .chk { margin-top: 4px; }
-.warn { margin: 6px 0; font-size: .72rem; color: var(--amber); }
-.error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--down); }
-.btn-sell { background: #331c24; border-color: #6a3340; color: var(--down); }
-.btn-sell:hover:not(:disabled) { border-color: var(--down); }
-/* --- replay bar: quick orders, the replay controls, the balance ----------------- */
-.quickbar { grid-area: play; position: relative; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px;
-  min-height: var(--bar-h); padding: 5px 10px; background: var(--ink-2); border-top: 1px solid var(--line); font-size: .76rem; color: var(--text-2); }
-.quickbar .pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.quickbar .pgroup.replay { flex: 0 1 auto; }
-.quickbar .chk { margin: 0 0 0 6px; white-space: nowrap; }
-.quickbar input[inputmode] { width: 3.4rem; }
-.quickbar select, .quickbar button { padding: 5px 8px; }
-.quickbar #stepSel { width: 6.6rem; }
-.quickbar #jumpSel { width: 5.6rem; }
-.quickbar .acct { margin-left: 0; }
+.warn { margin: 6px 0; font-size: .72rem; color: var(--am); }
+.error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--dn); }
+/* --- the Drawings, Journal and Account views ----------------------------------------- */
+/* Shared: a figure grid (the mockup's .stats), a centred empty note, buttons with an icon. */
+.pview .statgrid { gap: 1px; margin: 0; background: var(--ln2); border: 1px solid var(--ln2); border-radius: 8px; }
+.pview .statgrid > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 9px 11px; background: var(--c1); }
+.pview .statgrid dt { margin: 0; font: 500 10px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pview .statgrid dd { margin: 0; font: 500 15px var(--ff); font-variant-numeric: tabular-nums; color: var(--t1); white-space: nowrap; }
+.pview .statgrid dd.pos { color: var(--up); }
+.pview .statgrid dd.neg { color: var(--dn); }
+.pview .statgrid abbr { text-decoration: none; }
+.pview .statgrid dd small { display: block; margin-top: 2px; font: 500 11px var(--ff); }
+.pview .statgrid[hidden] { display: none; }
+.pview .empty { margin: 0; padding: 0; font-size: 12px; line-height: 1.5; color: var(--t3); }
+.pview .empty.center { padding: 28px 12px; text-align: center; }
+.pview .empty[hidden] { display: none; }
+.pview .bic { display: inline-grid; place-items: center; }
+.pview .bic .ic { width: 14px; height: 14px; }
+/* Drawings: a row per drawing — its tool's picture, its name, then hide / lock / remove */
+.pview[data-panel="drawings"] .pbody { gap: 2px; padding: 8px; }
+.tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tree li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 12px; color: var(--t2); }
+.tree li:hover { background: var(--c2); }
+.tree .ticon { display: grid; place-items: center; width: 18px; height: 18px; flex: none; color: var(--t2); }
+.tree .ticon svg { width: 18px; height: 18px; }
+.tree .ticon circle { fill: var(--c1); }
+.tree li:hover .ticon circle { fill: var(--c2); }
+.tree .tname { flex: 1 1 0; min-width: 0; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree li.off .tname, .tree li.off .ticon { color: var(--t3); }
+.tree button { width: 24px; height: 24px; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--t3); }
+.tree button .ic { width: 14px; height: 14px; }
+.tree button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.tree button[aria-pressed="true"] { color: var(--am); }
+/* a drawing made on the dollar-index pane: the index's symbol as a quiet tag after the name */
+.tree .tname:has(.tref) { display: flex; align-items: center; gap: 6px; }
+.tree .tname .tlabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tree .tref { flex: none; padding: 0 5px; border: 1px solid var(--ln); border-radius: 4px; font: 500 10px/16px var(--ff); letter-spacing: .08em; color: var(--t3); }
+/* Journal: the figures three across, a compact table, the actions at the foot */
+#stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jtbl { width: calc(100% + 8px); margin: 0 -4px; border-collapse: collapse; font: 11px var(--ff); font-variant-numeric: tabular-nums; }
+.jtbl th { padding: 6px 4px; font: 500 10px var(--ff); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); border-bottom: 1px solid var(--ln2); }
+.jtbl td { padding: 6px 4px; color: var(--t2); border-bottom: 1px solid var(--ln2); }
+.jtbl th:first-child, .jtbl td:first-child { padding-left: 4px; color: var(--t3); }
+.jtbl th:last-child, .jtbl td:last-child { padding-right: 4px; }
+.jtbl td:nth-child(2) { max-width: 7ch; overflow: hidden; text-overflow: ellipsis; color: var(--t1); }
+.jtbl td:last-child { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
+.jtbl td.pos { color: var(--up); }
+.jtbl td.neg { color: var(--dn); }
+.jtbl .xc { display: none; }   /* MFE and Costs: in the row, not on show (the panel is 292px wide) */
+.jtbl .tag { display: inline-block; padding: 0 5px; border: 0; border-radius: 4px; font: 500 10px/16px var(--ff); letter-spacing: .08em; }
+.jtbl .tag.up { background: var(--up-bg); color: var(--up); }
+.jtbl .tag.dn { background: var(--dn-bg); color: var(--dn); }
+.jtbl tbody tr.jrow { cursor: pointer; }
+.jtbl tbody tr.jrow:hover { background: var(--c2); }
+.jtbl tbody tr.jrow:focus-visible { background: var(--c2); outline: 2px solid var(--am); outline-offset: -2px; }
+.jtbl:has(#tradelog:empty) { display: none; }
+.jacts { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.jacts button { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.jacts .g2 button { background: var(--c2); border-color: var(--ln); color: var(--t1); }
+.jacts .g2 button:hover:not(:disabled) { border-color: var(--t3); }
+.jacts .quiet-danger { background: transparent; border-color: transparent; color: var(--dn); }
+.jacts .quiet-danger:hover:not(:disabled) { background: var(--dn-bg); border-color: transparent; }
+/* Account: balance and preset, the preset's figures or the custom fields, the prop rules with bars */
+.acctbox { display: flex; flex-direction: column; gap: 12px; }
+.pview .fld .pre { padding-left: 9px; color: var(--t3); font: 12px var(--ff); }
+.pview .fld .pre + input { padding-left: 4px; }
+.pview .fld input:disabled { cursor: not-allowed; color: var(--t3); }
+#costFigs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#costFigs > div:nth-child(5) { grid-column: 1 / -1; }
+#customCosts { margin: 0; }
+#customCosts[hidden] { display: none; }
+#customCosts .tf:last-child { grid-column: 1 / -1; }
+.acctbox .note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--t3); }
+#propBox { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--ln2); }
+#propBox[hidden] { display: none; }
+#propBox h2 { margin: 0; color: var(--t3); }
+.prl { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--t2); }
+.prl b { font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; }
+.prog { height: 4px; overflow: hidden; border-radius: 2px; background: var(--c3); }
+.prog > i { display: block; height: 100%; max-width: 100%; border-radius: 2px; transition: width .2s; }
+.prog.dn > i { background: var(--dn); }
+.prog.up > i { background: var(--up); }
+.pview[data-panel="account"] .hint { margin: auto 0 0; font-size: 11px; color: var(--t3); }
+
+/* --- on the chart: the floating replay bar and the quick order ---------------------- */
+/* Both sit in the charts' grid cell like the favourites strip. The replay bar floats 30px above
+   the bottom, centred; a drag offsets it by --rb-dx / --rb-dy (app.js keeps it on the charts). */
+.replaybar {
+  grid-area: chart; align-self: end; justify-self: center; margin-bottom: 30px; max-width: calc(100% - 16px);
+  position: relative; z-index: 6; display: flex; align-items: center; gap: 2px; min-height: 42px; padding: 4px 6px 4px 2px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 12px; box-shadow: var(--sh);
+  transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)); font-size: 12px; color: var(--t2); white-space: nowrap;
+}
+.replaybar button, .replaybar .ui-select {
+  height: 32px; min-width: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; flex: none;
+}
+.replaybar button:hover:not(:disabled), .replaybar .ui-select:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.replaybar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--am); }
+.replaybar .rb-sq { width: 32px; padding: 0; }
+.replaybar .rb-play, .replaybar .rb-play:hover:not(:disabled) { width: 44px; padding: 0; margin: 0 2px; border-radius: 8px; background: var(--am); color: var(--am-ink); }
+.replaybar .rb-play:hover:not(:disabled) { background: var(--am-lift); }
+.replaybar .rb-grip { width: 20px; min-width: 20px; padding: 0; color: var(--t3); cursor: grab; touch-action: none; }
+.replaybar .rb-grip:active { cursor: grabbing; }
+.replaybar .rb-grip:hover:not(:disabled) { background: transparent; color: var(--t1); }
+.replaybar .rbi { display: inline-flex; }
+.replaybar .rbi .ic, .replaybar .rb-grip .ic { width: 16px; height: 16px; }
+.replaybar #prev1 .ic, .replaybar #next1 .ic, .replaybar #play .ic { fill: currentColor; }
+.replaybar #next10 span:last-child { font-variant-numeric: tabular-nums; }
+.replaybar .tsep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--ln); }
+.replaybar .ui-select .ui-chev { color: var(--t3); }
+
+/* The quick order: SELL over the bid, the lots and the bracket switch, BUY over the ask. */
+.quicktrade {
+  grid-area: chart; align-self: start; justify-self: start; margin: 27px 0 0 8px;
+  position: relative; z-index: 6; display: flex; align-items: stretch; overflow: hidden;
+  background: var(--c1); border: 1px solid var(--ln); border-radius: 8px;
+}
+/* Under the pane heads, the favourites strip, or both (the legend moves down with them). With
+   two or four charts the first pane is too narrow for a row: SELL, the lots and BUY stack up. */
+.chartwrap.multi > .quicktrade { margin-top: 55px; flex-direction: column; }
+.chartwrap.multi > .quicktrade > button { align-items: flex-start; text-align: left; }
+.chartwrap.multi > .quicktrade .ql { border-width: 1px 0; padding: 3px 6px; }
+.chartwrap:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 63px; }
+.chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 90px; }
+.quicktrade > button {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 3px; min-width: 0;
+  border: 0; border-radius: 0; background: transparent; text-align: left; line-height: 1.15;
+}
+.quicktrade > button:focus-visible { outline-offset: -2px; }   /* the strip clips what is outside it */
+.quicktrade small { font: 500 9px var(--ff); letter-spacing: .12em; }
+/* A quote cell is eight characters wide whatever the instrument (the longest bundled quote, e.g. XAUUSD
+   "2910.030", is eight): a longer price is clipped, never widening the strip into the chart. */
+.quicktrade b { display: block; width: 8ch; overflow: hidden; white-space: nowrap; text-align: right;
+  font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
+.quicktrade .qs { color: var(--dn); }
+.quicktrade .qs:hover:not(:disabled) { background: var(--dn-bg); }
+.quicktrade .qb { color: var(--up); align-items: flex-end; text-align: right; }
+.quicktrade .qb:hover:not(:disabled) { background: var(--up-bg); }
+.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 2px;
+  border-left: 1px solid var(--ln); border-right: 1px solid var(--ln); }
+.quicktrade #qLots { width: 40px; height: 17px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
+  font: 500 12px var(--ff); color: var(--t1); text-align: center; }
+.quicktrade #qLots:hover, .quicktrade #qLots:focus { background: var(--c3); }
+.quicktrade .qbr { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 9px; letter-spacing: 0; word-spacing: -1px; color: var(--t3); white-space: nowrap; cursor: pointer; }
+.quicktrade .qbr input { width: 10px; height: 10px; margin: 0; border-radius: 2px; }
+
+@media (max-width: 900px) {
+  /* Under the chart instead: the replay bar, then the quick order, each a row of its own (no grip). */
+  .replaybar { grid-area: play; position: static; transform: none; margin: 0; justify-self: stretch; align-self: auto; max-width: none;
+    border-radius: 0; border-width: 1px 0 0; box-shadow: none; background: var(--c1); justify-content: center; flex-wrap: wrap; }
+  .replaybar .rb-grip { display: none; }
+  .quicktrade { grid-area: quick; position: static; margin: 0; justify-self: stretch; align-self: auto; border-radius: 0; border-width: 1px 0 0; }
+  .quicktrade > button { flex: 1 1 0; }
+  /* The same row whatever the layout (a stored 2 or 4 waits for a wider window). */
+  .chartwrap.multi > .quicktrade, .chartwrap:has(> .favbar:not([hidden])) > .quicktrade,
+  .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin: 0; flex-direction: row; }
+  .chartwrap.multi > .quicktrade > .qs { align-items: flex-start; text-align: left; }
+  .chartwrap.multi > .quicktrade > .qb { align-items: flex-end; text-align: right; }
+  .chartwrap.multi > .quicktrade .ql { border-width: 0 1px; padding: 1px 3px; }
+}
 
 /* --- ordering from the chart ---------------------------------------------- */
 .ctxmenu, .posplace { position: absolute; z-index: 20; }
-.ctxmenu { background: #11151c; border: 1px solid #232a37; border-radius: 6px; padding: 4px; display: grid; }
+/* The chart's menu (the mockup's chart menu): kit rows (.mi), the order's side as a tag, then the price. */
+.ctxmenu { background: var(--pop); border: 1px solid var(--ln); box-shadow: var(--sh); border-radius: 10px; padding: 6px; display: grid; min-width: 220px; font-family: var(--ff); }
 .ctxmenu[hidden], .posplace[hidden] { display: none; }
-.ctxmenu button { text-align: left; padding: 6px 10px; }
+.ctxmenu .mi .ic { margin: 0; color: var(--t3); }
+.ctxmenu .mi:hover .ic { color: var(--t1); }
+.ctxmenu .tag { flex: none; min-width: 40px; text-align: center; font: 500 10px/14px var(--ff); letter-spacing: .08em; text-transform: uppercase;
+  padding: 1px 6px; border: 0; border-radius: 4px; }
+.ctxmenu .tag.up { background: var(--up-bg); color: var(--up); }
+.ctxmenu .tag.dn { background: var(--dn-bg); color: var(--dn); }
+.ctxmenu .ctx-l { font-variant-numeric: tabular-nums; }
+.ctxmenu .ctx-l::first-letter { text-transform: uppercase; }   /* "limit at …" reads "Limit at …" after its tag */
 .posplace { font-size: .72rem; padding: 2px 8px; }
-/* --- indicator panel ----------------------------------------------------------- */
-.indmenu { position: absolute; z-index: 20; width: 260px; padding: 8px 12px 10px; background: var(--ink-2);
-  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
-.indmenu[hidden] { display: none; }
-.indmenu .indhead { margin: 8px 0 0; font-family: var(--mono); font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.indmenu .indhead:first-child { margin-top: 0; }
-.indmenu .chk { margin-top: 5px; display: flex; align-items: center; gap: 6px; color: var(--text); }
-.indmenu .chk label { display: inline-flex; align-items: center; gap: 6px; }
-.indmenu .chk.sub { margin-left: 20px; color: var(--text-2); }
-.indmenu input[type="number"] { width: 3.6rem; padding: 1px 4px; font-size: .72rem; }
-.indmenu label:has(input:disabled) { color: var(--text-3); }
-.indmenu .hint { margin: 8px 0 0; font-size: .64rem; }
-/* A TradingView port: its switch, and the gear of its settings at the row's end. */
-.indmenu .tvrow { justify-content: space-between; }
-.indmenu .tvgear { display: inline-flex; padding: 2px; border: 0; background: transparent; color: var(--text-2); cursor: pointer; border-radius: 3px; }
-.indmenu .tvgear:hover, .indmenu .tvgear:focus-visible { color: var(--text); background: var(--ink-3); }
-#riskQuick { grid-column: 1 / -1; }
-#riskQuick button { font-size: .68rem; padding: 2px 4px; }
+/* --- indicator panel: a popover from #indBtn (.ui-ind) holding #indMenu ----------- */
+.ui-ind { width: 340px; padding: 0; }
+.ui-ind .ind-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--ln); }
+.ui-ind .ind-title { flex: none; font-size: 13px; font-weight: 600; color: var(--t1); }
+.ui-ind .ind-fld { flex: 1 1 auto; display: flex; align-items: center; height: 30px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; }
+.ui-ind .ind-fld:focus-within { border-color: var(--am); }
+.ui-ind .ind-fld .tbi { display: inline-flex; margin-left: 8px; color: var(--t3); }
+.ui-ind .ind-fld .ic { width: 14px; height: 14px; }
+.ui-ind .ind-fld input { flex: 1 1 0; width: 0; min-width: 0; height: 100%; padding: 0 8px; border: 0; background: transparent; outline: 0; font: 12px var(--ff); color: var(--t1); }
+.ui-ind .ind-list { padding: 2px 6px 6px; }
+.ui-ind .mh { padding: 10px 8px 4px; }
+.ui-ind .irow { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px; border-radius: 6px; color: var(--t2); font-size: 12px; }
+.ui-ind .irow[hidden], .ui-ind .mh[hidden] { display: none; }
+.ui-ind .irow:hover:not(.is-off) { background: var(--c3); }
+.ui-ind .irow-name { flex: 1 1 auto; align-self: stretch; display: flex; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.ui-ind .irow-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-ind .irow.is-on .irow-name { color: var(--t1); }
+.ui-ind .irow .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--c3); box-shadow: inset 0 0 0 1px var(--ln); }
+.ui-ind .irow.is-on .dot { background: var(--dot); box-shadow: none; }
+.ui-ind .irow.is-off .irow-name, .ui-ind .irow.is-off .irow-param { color: var(--t3); cursor: not-allowed; }
+.ui-ind .irow-param { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--t3); font-size: 11px; }
+.ui-ind .irow:hover:not(.is-off) .irow-param { color: var(--t2); }   /* on the hovered row's --c3, --t3 is under 4.5:1 */
+.ui-ind .irow-param label { cursor: pointer; }
+.ui-ind .irow-param input[type="checkbox"] { width: 13px; height: 13px; margin: 0; }
+.ui-ind .irow-param input[type="number"] { width: 46px; height: 24px; padding: 0 4px 0 6px; font: 12px var(--ff); color: var(--t1); background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.ui-ind .irow-param input[type="number"]:focus { outline: 0; border-color: var(--am); }
+.ui-ind .irow .ui-switch { margin-left: 4px; }
+.ui-ind .ind-none { margin: 0; padding: 14px 14px 18px; color: var(--t3); font-size: 12px; }
+.ui-ind .ind-none[hidden] { display: none; }
+.ui-ind .ind-foot { margin: 0; padding: 10px 14px; border-top: 1px solid var(--ln); color: var(--t3); font-size: 11px; line-height: 1.4; }
+/* the count of indicators on, a badge on the button's corner: it takes no room in the bar */
+.topbar #indBtn { position: relative; }
+.indcount { position: absolute; top: -2px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--am); color: var(--am-ink);
+  font: 600 9px/14px var(--ff); text-align: center; pointer-events: none; box-shadow: 0 0 0 2px var(--c1); }
+.indcount[hidden] { display: none; }
+
+/* --- main 0.8.1-0.8.4 in the indicators panel: a row's parameters, a crowded row on two lines,
+   the anchor's dropdown, the TradingView port's gear ---------------------------------------- */
+.ui-ind .irow-params { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.ui-ind .irow.is-wrap { flex-wrap: wrap; padding-bottom: 8px; }
+.ui-ind .irow.is-wrap .irow-name { min-height: 36px; }
+.ui-ind .irow.is-wrap .irow-params { order: 1; flex: 1 0 100%; flex-wrap: wrap; row-gap: 6px; padding-left: 18px; }
+.ui-ind .irow-param:has(> input:disabled, > select:disabled) > label { opacity: .45; cursor: not-allowed; }   /* not a disabled <option> */
+.ui-ind .irow-param .ui-select { height: 24px; padding: 0 6px 0 8px; font: 12px var(--ff); color: var(--t1); background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.ui-ind .irow-param .ui-select:hover:not(:disabled) { border-color: var(--t3); }
+.ui-ind .irow .tvgear { flex: none; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--t3); }
+.ui-ind .irow .tvgear .ic { width: 16px; height: 16px; }
+.ui-ind .irow .tvgear:hover:not(:disabled), .ui-ind .irow .tvgear:focus-visible { color: var(--t1); background: var(--c2); outline: 0; box-shadow: inset 0 0 0 1px var(--ln); }
 
 /* --- object tree ------------------------------------------------------------ */
-.watch { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
-.watch li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
-.watch .wsym { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-2); }
-.watch .wsym[aria-current="true"] { border-color: var(--amber); color: var(--text); }
-.watch .wpx { font-variant-numeric: tabular-nums; color: var(--text); }
-.watch .wn { flex: 1; color: var(--text-3); font-size: .7rem; }
-.watch button[data-act] { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
-.watch button:hover { border-color: var(--line); color: var(--text); }
-.tree { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
-.tree li { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
-.tree .tname { flex: 1; color: var(--text-2); }
-.tree .tref { margin-left: 4px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font-size: .68rem; color: var(--text-3); }
-.tree button { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
-.tree button:hover { border-color: var(--line); color: var(--text); }
 
-.rail button.fav { box-shadow: inset 2px 0 0 var(--amber); }
-.rail button[data-mode="weak_magnet"] { color: var(--amber); }
-.rail button[data-mode="strong_magnet"] { color: var(--amber-lift); background: var(--ink-3); }
+.rail button.fav { box-shadow: inset 2px 0 0 var(--am); }
+.rail button[data-mode="weak_magnet"] { color: var(--am); }
+.rail button[data-mode="strong_magnet"] { color: var(--am-lift); background: var(--c2); }
 .favbar { grid-area: chart; align-self: start; justify-self: start; margin: 6px 0 0 8px;
-  position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; }
+  position: relative; z-index: 6; display: flex; gap: 2px; padding: 2px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); }
 .favbar[hidden] { display: none; }
-.favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--text-2); }
-.favbar button:hover { border-color: var(--line); color: var(--text); }
+.favbar button { width: 30px; height: 26px; padding: 0; background: transparent; border: 0; border-radius: 7px; color: var(--t2); }
+.favbar button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.favbar button[aria-pressed="true"] { background: var(--am-bg); color: var(--am); }
 
 /* --- light theme ------------------------------------------------------------- */
-:root[data-theme="light"] {
-  --ink: #f7f7f4; --ink-2: #efefea; --ink-3: #e4e4dd; --line: #d4d4cc; --line-soft: #e2e2da;
-  --text: #14171c; --text-2: #4b5361; --text-3: #6b7483; --amber: #a8741a; --amber-lift: #c08a2a;
-  --up: #1f9d61; --down: #c8404f;
-}
-:root[data-theme="light"] .veil { background: rgba(247, 247, 244, .86); }
-:root[data-theme="light"] .ptabs button[aria-selected="true"] { background: var(--ink-3); }
-/* --- shortcuts sheet --------------------------------------------------------- */
-.keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
-  box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
-.keys table { width: 100%; }
-.keys td { text-align: left; }
-.keys td:first-child { white-space: nowrap; }
-.keys td:last-child { white-space: normal; }
-.keys::backdrop { background: rgba(0, 0, 0, .45); }
-.keys h2 { font-family: var(--mono); font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; margin: 0 0 10px; }
-.keys td { padding: 3px 10px 3px 0; font-size: .8rem; vertical-align: top; }
-.keys kbd { font-family: var(--mono); font-size: .72rem; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
-
 /* --- full-page layouts (sessions, analytics): they scroll like a document ----- */
 body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
+/* The header both pages share: the mark home, the wordmark, three tabs, the theme. */
 .pagebar {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  max-width: 980px; margin: 0 auto; padding: 14px 16px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 48px; padding: 0 20px;
+  background: var(--c1); border-bottom: 1px solid var(--ln);
 }
-.pagebar a { color: var(--text-2); text-decoration: none; font-size: .82rem; }
-.pagebar a:hover { color: var(--amber); }
-.pagebar nav { display: flex; gap: 16px; }
-.pagemain { max-width: 980px; margin: 0 auto; padding: 0 16px 48px; }
-.pagemain h1 { font-family: var(--serif); font-weight: 400; font-size: 2rem; margin: 6px 0 4px; }
+.pagebar .mark { margin-right: 0; }
+.pagebar .wordmark { font: 600 14px var(--ff); letter-spacing: -.02em; color: var(--t1); margin: 0 14px 0 6px; white-space: nowrap; }
+.pagetabs { display: flex; align-items: stretch; align-self: stretch; }
+.pagebar .tab {
+  display: inline-flex; align-items: center; height: 48px; padding: 0 12px; border-bottom: 2px solid transparent;
+  color: var(--t2); font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap;
+}
+.pagebar .tab:hover { color: var(--t1); }
+.pagebar .tab[aria-current="page"] { color: var(--t1); border-bottom-color: var(--am); }
+.pagebar #themeBtn {
+  width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  background: transparent; border: 0; border-radius: 6px; color: var(--t2);
+}
+.pagebar #themeBtn:hover { background: var(--c3); color: var(--t1); }
+@media (max-width: 480px) {
+  .pagebar { padding: 0 10px; gap: 2px; }
+  .pagebar .wordmark { display: none; }
+  .pagebar .mark { margin-right: 6px; }
+  .pagebar .tab { padding: 0 9px; }
+}
+
+.pagemain { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+.pagemain h1 { font-family: var(--ff); font-weight: 400; font-size: 2rem; margin: 6px 0 4px; }
 .pagemain .box { margin-top: 18px; }
-.sectionhead {
-  font-family: var(--mono); font-size: .64rem; letter-spacing: .15em; text-transform: uppercase;
-  color: var(--text-3); margin: 26px 0 10px; font-weight: 400;
-}
-.symset { border: 1px solid var(--line); border-radius: 6px; margin: 12px 0 0; padding: 8px 10px; }
-.symset legend { font-size: .7rem; color: var(--text-3); padding: 0 4px; }
-.symlist { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.symopt { font-family: var(--mono); font-size: .78rem; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
-.symopt input, .chk input[type="checkbox"] { padding: 0; }
-.propfields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
-.sesslist { display: grid; gap: 10px; }
-.sess {
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px;
-  display: grid; gap: 6px;
-}
-.sess[aria-current="true"] { border-color: var(--amber); }
-.sesshead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.sname { font-family: var(--serif); font-size: 1.25rem; overflow-wrap: anywhere; }
-.smeta { margin: 0; font-family: var(--mono); font-size: .74rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.smeta .clk { margin-left: 4px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: .66rem; }
-.sessact { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 4px; }
-.sessact button { padding: 4px 10px; font-size: .76rem; }
-.badge {
-  font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
-  border-radius: 3px; padding: 2px 6px; border: 1px solid var(--line); color: var(--text-3);
-}
-.badge.failed { color: var(--down); border-color: var(--down); }
-.badge.passed { color: var(--up); border-color: var(--up); }
-.stratlist { display: grid; gap: 10px; margin: 10px 0 14px; }
-.strat { background: var(--ink-2); border: 1px solid var(--line); border-radius: 9px; padding: 10px 14px; display: grid; gap: 6px; }
-.stname { font-family: var(--serif); font-size: 1.1rem; overflow-wrap: anywhere; }
-.strat ul { margin: 0; padding-left: 18px; font-size: .78rem; color: var(--text-2); }
-.pagemain textarea { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: .78rem; color: var(--text);
-  background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; resize: vertical; }
-.sstrat { font-size: .72rem; color: var(--text-3); display: flex; align-items: center; gap: 8px; }
-.sstrat select { font-size: .76rem; padding: 3px 8px; max-width: 60%; }
-@media (max-width: 560px) { .propfields { grid-template-columns: 1fr; } }
+/* --- sessions page: the list on the left, the new-session card on the right ----------- */
+.sesspage { max-width: 1120px; padding: 28px 20px 48px; }
+.sesspage .pagehead { margin-bottom: 22px; }
+.sesspage h1 { font: 600 28px/1.15 var(--ff); letter-spacing: -.02em; margin: 0; }
+.sesspage .pagehead .hint { margin: 6px 0 0; max-width: 72ch; font-size: 12px; color: var(--t2); }
+.pcols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+.pmain { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 26px; }
+.pside { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+.pcols section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pcols section > .hint { margin: -4px 0 0; }
+.page .cap { font: 500 10px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); margin: 0; }
+.page .card { background: var(--c1); border: 1px solid var(--ln); border-radius: 10px; }
+.page .lbl { display: block; font-size: 11px; color: var(--t3); }
 
-/* --- analytics page --------------------------------------------------------- */
+/* buttons: the kit's look, on the two pages */
+.page .btn {
+  height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--ln); background: var(--c2); color: var(--t1);
+  font: 500 12px var(--ff); display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; text-decoration: none;
+}
+.page .btn:hover:not(:disabled) { border-color: var(--t3); }
+.page .btn .ic { width: 14px; height: 14px; }
+.page .btn.pri { background: var(--am); border-color: var(--am); color: var(--am-ink); font-weight: 600; }
+.page .btn.pri:hover:not(:disabled) { background: var(--am-lift); border-color: var(--am-lift); }
+.page .btn.ghost { background: transparent; }
+.page .btn.quiet-danger { background: transparent; border-color: transparent; color: var(--dn); }
+.page .btn.quiet-danger:hover:not(:disabled) { border-color: var(--dn); background: var(--dn-bg); }
+.page .btn.big { height: 40px; font-size: 13px; }
+.page .btn.sm { height: 24px; padding: 0 8px; font-size: 11px; }
+.page .tag { font: 500 10px/14px var(--ff); letter-spacing: .08em; padding: 1px 6px; border-radius: 4px; white-space: nowrap; color: var(--t2); }
+.page .tag.am { border-color: transparent; background: var(--am-bg); color: var(--am); }
+.page .tag.up { border-color: transparent; background: var(--up-bg); color: var(--up); }
+.page .tag.dn { border-color: transparent; background: var(--dn-bg); color: var(--dn); }
+
+/* the cards */
+.sesslist, .stratlist { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.sess { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.sess[aria-current="true"] { border-color: var(--am); }
+.sesshead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sname, .stname { margin: 0; font: 600 16px/1.3 var(--ff); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sesshead .spark { margin-left: auto; flex: none; overflow: visible; }
+.spark polyline { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.spark.up polyline { stroke: var(--up); }
+.spark.dn polyline { stroke: var(--dn); }
+.page .sess .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }   /* 4 in a row, 2 by 2 below 560px: never an empty cell */
+.smeta { margin: 0; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.smeta .clk { margin-left: 4px; padding: 0 5px; border: 1px solid var(--ln); border-radius: 4px; color: var(--t1); font-size: 10px; letter-spacing: .06em; }
+.page .stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); gap: 1px;
+  background: var(--ln2); border: 1px solid var(--ln2); border-radius: 8px; overflow: hidden;
+}
+.page .stats > div { background: var(--c1); padding: 9px 11px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.page .stats b { font: 500 15px var(--ff); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page .stats b.word { font-size: 12px; line-height: 20px; }
+.page .stats b.none { color: var(--t3); }
+.sstrat { font-size: 11px; color: var(--t3); display: flex; align-items: center; gap: 8px; }
+.sstrat .ui-select { height: 28px; padding: 0 9px; font-size: 12px; max-width: min(60%, 260px); background: var(--c2); }
+.sessact { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sessact .grow { flex: 1 1 0; }
+.sesslist .empty { margin: 0; padding: 18px; font-size: 12px; color: var(--t2); }
+.stratlist .empty { margin: 0; padding: 0; font-size: 12px; }
+.strat { padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; }
+.rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rule { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--t2); }
+.rule .tick { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--t3); display: grid; place-items: center; flex: none; }
+.rule.is-req .tick { background: var(--am); border-color: var(--am); color: var(--am-ink); }
+.rule .tick .ic { width: 12px; height: 12px; stroke-width: 2.4; }
+
+/* the forms: new session, strategy */
+.page .form { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.page .form .field { gap: 4px; }
+.page .form .field > label { font-size: 11px; color: var(--t3); }
+.page .form input[type="text"], .page .form .field > input:not([type]), .page .form textarea,
+.page .form .ui-select, .page .form .ui-date {
+  width: 100%; min-height: 32px; padding: 0 9px; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px;
+  color: var(--t1); font: 12px var(--ff);
+}
+.page .form textarea { padding: 7px 9px; line-height: 1.5; resize: vertical; }
+.page .form .ui-date { justify-content: flex-start; }
+.page .form input:focus, .page .form textarea:focus { outline: 0; border-color: var(--am); }
+.page .form .ui-select:hover, .page .form .ui-date:hover { border-color: var(--t3); }
+.page .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.page .fld {
+  display: flex; align-items: center; height: 32px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px;
+}
+.page .fld:focus-within { border-color: var(--am); }
+.page .fld input { flex: 1 1 0; width: 0; min-width: 0; height: 100%; padding: 0 9px; background: none; border: 0; outline: 0; font: 12px var(--ff); color: var(--t1); }
+.page .fld .pre { padding-left: 9px; color: var(--t3); }
+.page .fld .suf { padding-right: 9px; color: var(--t3); }
+.page .fld:has(input:disabled) { opacity: .5; }
+.page .fld input:disabled { opacity: 1; cursor: not-allowed; }
+.page .formsep { height: 1px; background: var(--ln); }
+.page .form .error { margin: 0; min-height: 0; }
+.page .form .error:empty { display: none; }
+.formacts { display: flex; gap: 8px; }
+
+/* instruments: a chip over each checkbox; the box covers its chip and stays the control */
+.symlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.symlist .chip {
+  position: relative; display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px;
+  border: 1px solid var(--ln); color: var(--t2); font: 500 11px var(--ff); white-space: nowrap; cursor: pointer;
+}
+.symlist .chip:hover { border-color: var(--t3); color: var(--t1); }
+.symlist .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 12px; opacity: 0; cursor: pointer; }
+.symlist .chip:has(input:checked) { border-color: var(--am); color: var(--am); background: var(--am-bg); }
+.symlist .chip:has(input:focus-visible) { outline: 2px solid var(--am); outline-offset: 1px; }
+
+/* prop-firm limits: a switch over the three % inputs */
+.switchrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--t1); cursor: pointer; }
+body.page input[type="checkbox"].switch {
+  width: 30px; height: 18px; margin: 0; border-radius: 9px; border: 1px solid var(--ln); background-color: var(--c3);
+  background-image: radial-gradient(circle at 8px 50%, var(--t3) 5.5px, transparent 6.5px); background-size: auto; transition: background-color .15s;
+}
+body.page input[type="checkbox"].switch:checked {
+  border-color: var(--am); background-color: var(--am);
+  background-image: radial-gradient(circle at calc(100% - 8px) 50%, var(--am-ink) 5.5px, transparent 6.5px);
+}
+.propfields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+
+/* import: a drop zone over the file input, then the storage meter */
+.dropzone {
+  border: 1.5px dashed var(--ln); border-radius: 10px; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  color: var(--t2); text-align: center; font-size: 12px; cursor: pointer; transition: border-color .13s, background .13s;
+}
+.dropzone:hover, .dropzone.is-over { border-color: var(--am); }
+.dropzone.is-over { background: var(--am-bg); color: var(--t1); }
+#importFile:focus-visible + .dropzone { outline: 2px solid var(--am); outline-offset: 2px; }
+.dropzone .dzic { color: var(--t3); }
+.pside .error { margin: -4px 0 0; }
+.pside .error:empty { display: none; }
+.meterline { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--t2); margin-bottom: -6px; }
+#quota { font-variant-numeric: tabular-nums; color: var(--t1); }
+.meter { height: 4px; border-radius: 2px; background: var(--c3); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: var(--am); }
+.meter.over i { background: var(--dn); }
+.pside .warn { margin: 0; }
+.pside .warn[hidden] { display: none; }
+
+/* the rename dialog (a dialog.dlg from ui.css): one field, its error under it; footer buttons: the dialogs' rule below */
+.renamedlg .dlg-body { padding: 0 14px 16px; }
+.renamedlg .error { margin: 8px 0 0; min-height: 0; font-size: 11px; }
+.renamedlg .error:empty { display: none; }
+body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input; out of sight means 1px */
+@media (max-width: 560px) {
+  .page .sess .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sesspage { padding: 20px 16px 40px; }
+  .sesspage h1 { font-size: 24px; }
+  .sess, .strat { padding: 14px; }
+}
+
+/* --- analytics page: filter chips, figure tiles, chart cards ------------------------- */
 .pagemain [hidden] { display: none; }
-.pagemain .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.pagemain .box > h2 { justify-content: space-between; }
-.pagemain .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
-.pagemain .cols .box { margin-top: 14px; min-width: 0; overflow-x: auto; }
-.pagemain .statgrid { grid-template-columns: repeat(4, 1fr); }
-.pagemain figure { margin: 0 0 14px; }
-.pagemain figure:last-child { margin-bottom: 0; }
-.pagemain figcaption { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); margin: 0 0 4px; }
-.pagemain .box table { margin-top: 8px; }
+.anpage [hidden] { display: none !important; }   /* #sections, #filters, the empty state's link: their own display must not show them */
+.anpage { max-width: 1120px; padding: 28px 20px 48px; }
+.anpage .pagehead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 18px; }
+.anpage .pagehead .grow { flex: 1 1 320px; }
+.anpage h1 { font: 600 28px/1.15 var(--ff); letter-spacing: -.02em; margin: 0; }
+.anpage .pagehead .hint { margin: 6px 0 0; max-width: 72ch; font-size: 12px; color: var(--t2); }
+.anpage #count { font-size: 11px; padding: 3px 8px; text-transform: none; letter-spacing: .04em; }
+.anpage .chips { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; }
+.anpage .chips .btn { height: 30px; }
+.anpage #sections { display: flex; flex-direction: column; gap: 16px; }
+.anpage #sections > .hint, .anpage #sections > .readout { margin: -6px 0 0; }
+.anpage .card { padding: 16px 18px; min-width: 0; }
+.anpage .card > h2.cap, .anpage .cardhead { margin: 0 0 10px; }
+.anpage .cardhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.anpage .cardhead .cap { margin: 0; }
+.anpage .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.anpage .grid2 > .card { overflow-x: auto; }
+.anpage .stack { display: flex; flex-direction: column; gap: 16px; }   /* the 900-wide charts keep their axis text legible at full width */
+.anpage figure { margin: 0; }
+.anpage figcaption.cap { margin-bottom: 10px; }
+.anpage .card table { margin-top: 8px; font-size: 11px; }
+.anpage .card th { font-size: 10px; letter-spacing: .1em; }
+.anpage .hint { font-size: 11px; }
+.anpage .readout { font-size: 12px; }
+/* the summary: figure tiles, four a row, the first four the headline */
+.anpage #summary { margin: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.anpage #summary > div { padding: 12px 14px; gap: 4px; }
+.anpage #summary dd { margin: 0; font: 500 15px var(--ff); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anpage #summary > div:nth-child(-n+4) dd { font-size: 22px; }
+.anpage #summary dt.cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* charts: the existing classes on the tokens */
 .svgc { width: 100%; height: auto; display: block; }
-.svgc .ln { fill: none; stroke: var(--amber); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.svgc .band { fill: var(--text-3); fill-opacity: .22; stroke: none; }
-.svgc .bar { fill: var(--text-3); }
+.svgc .ln { fill: none; stroke: var(--am); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.svgc .band { fill: var(--t3); fill-opacity: .22; stroke: none; }
+.svgc .bar { fill: var(--t3); }
 .svgc .bar.pos { fill: var(--up); }
-.svgc .bar.neg { fill: var(--down); }
-.svgc .ax, .svgc .none { font-family: var(--mono); font-size: 10px; fill: var(--text-3); }
-.svgc .zero { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
-.pagemain .inline { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
-.pagemain .inline input { width: 72px; }
-.pagemain .sim { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 10px; align-items: center; margin-top: 10px; }
-.pagemain .sim label { font-family: var(--mono); font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); }
-.pagemain .sim output { font-family: var(--mono); font-size: .8rem; text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 560px) { .pagemain .sim { grid-template-columns: 1fr 56px; } .pagemain .sim label { grid-column: 1 / -1; } }
-.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.svgc .bar.neg { fill: var(--dn); }
+.svgc .ax, .svgc .none { font-family: var(--ff); font-size: 10px; fill: var(--t3); }
+.svgc .zero { stroke: var(--ln); stroke-width: 1; stroke-dasharray: 3 3; }
+.pagemain .inline { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t3); }
+.pagemain .inline input { width: 72px; height: 28px; padding: 0 8px; background: var(--c2); font: 12px var(--ff); }
+.pagemain .inline .ui-select { height: 28px; padding: 0 9px; font-size: 12px; max-width: 260px; background: var(--c2); }
+/* simulators: sliders, a value, the run button */
+.pagemain .sim { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px auto; gap: 12px; align-items: center; margin-top: 12px; }
+.pagemain .sim label { font: 500 10px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); }
+.pagemain .sim output { font: 500 12px var(--ff); text-align: right; font-variant-numeric: tabular-nums; color: var(--t1); }
+.pagemain .sim input[type="range"] { width: 100%; }
+@media (max-width: 560px) { .pagemain .sim { grid-template-columns: minmax(0, 1fr) 56px auto; } .pagemain .sim label { grid-column: 1 / -1; } }
+/* days: a tile per trading day, tinted by its sign */
+.days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(104px, 100%), 1fr)); gap: 8px; }
 .day {
-  display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px;
-  background: var(--ink-2); font-family: var(--mono); font-size: .68rem; color: var(--text-3);
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border: 1px solid var(--ln); border-radius: 8px;
+  background: var(--c1); font: 11px var(--ff); color: var(--t3);
 }
-.day b { font-weight: 400; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.day.pos { border-color: var(--up); }
-.day.neg { border-color: var(--down); }
+.day b { font: 500 14px var(--ff); font-variant-numeric: tabular-nums; color: var(--t1); }
+.day.pos { background: var(--up-bg); border-color: transparent; }
+.day.neg { background: var(--dn-bg); border-color: transparent; }
 .day.pos b { color: var(--up); }
-.day.neg b { color: var(--down); }
-#noTrades { margin-top: 18px; }
+.day.neg b { color: var(--dn); }
+/* honesty notes: a muted list */
+.anpage .notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.55; color: var(--t2); }
+.anpage .notes li { position: relative; padding-left: 14px; }
+.anpage .notes li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 6px; height: 1px; background: var(--t3); }
+.anpage .notes .warn { margin: 0; font-size: 12px; color: var(--am); }
+/* no trades: a centred card with the way back */
+.anpage .emptystate { padding: 40px 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.anpage .emptystate p { margin: 0; max-width: 46ch; font-size: 12px; color: var(--t2); }
+.anpage .emptystate .emic { color: var(--t3); }
+.anpage .emptystate .emic .ic { width: 28px; height: 28px; }
 @media (max-width: 760px) {
-  .pagemain .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pagemain .cols { grid-template-columns: minmax(0, 1fr); }
-  .pagemain .statgrid { grid-template-columns: repeat(2, 1fr); }
+  .anpage .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .anpage #summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* --- trade entry dialog ------------------------------------------------------ */
-.jrow { cursor: pointer; }
-.jrow:hover, .jrow:focus-visible { background: var(--ink-3); outline: none; }
-.trade { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
-  box-sizing: border-box; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
-.trade::backdrop { background: rgba(0, 0, 0, .45); }
-.trade h2 { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; margin: 0 0 6px; }
-.trade img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
-.trade label { display: block; font-size: .7rem; color: var(--text-3); margin: 10px 0 3px; }
-.trade textarea, .trade input { width: 100%; box-sizing: border-box; background: var(--ink); color: var(--text);
-  border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font: inherit; font-size: .8rem; }
-.trade .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.trade .actions form { margin-left: auto; }
-.trade img[hidden] { display: none; }
+@media (max-width: 560px) {
+  .anpage { padding: 20px 16px 40px; }
+  .anpage h1 { font-size: 24px; }
+  .anpage .card { padding: 14px; }
+  .anpage #summary > div:nth-child(-n+4) dd { font-size: 18px; }
+}
 
 /* --- chart legend: the bar under the crosshair ------------------------------ */
 .chartlegend {
   position: absolute; left: 10px; top: 6px; z-index: 3; pointer-events: none; white-space: pre;
   max-width: calc(100% - 84px); overflow: hidden; text-overflow: ellipsis;
-  font: 11px/1.5 var(--mono); color: var(--text-2);
+  font: 11px/1.5 var(--ff); color: var(--t2);
 }
-.chartlegend .ltitle { color: var(--text); font: 600 12.5px/1.5 var(--sans); margin-right: 10px; }
+.chartlegend .ltitle { color: var(--t1); font: 600 12px/1.5 var(--ff); margin-right: 10px; }
 .chartlegend .lbar.up { color: var(--up); }
-.chartlegend .lbar.down { color: var(--down); }
+.chartlegend .lbar.down { color: var(--dn); }
 #chart.hasfav .chartlegend { top: 40px; }
 /* The indicator legend, directly under the chart legend line. Only its rows and its chevron take
    the pointer, each as wide as its content: the chart beside them stays draggable and clickable. */
@@ -580,25 +1069,54 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 /* --- layouts: 1, 2 or 4 charts on one clock --------------------------------- */
 #panes.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #panes.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-#panes:not(.n1) { gap: 1px; background: var(--line); }
-#panes:not(.n1) .pane { background: var(--ink); }
+#panes:not(.n1) { gap: 1px; background: var(--ln); }
+#panes:not(.n1) .pane { background: var(--c0); }
 #panes:not(.n1) .pane > div:first-child { top: 28px; }
 .panehead { position: absolute; left: 0; right: 0; top: 0; height: 28px; display: flex; align-items: center; gap: 4px;
-  padding: 0 6px; background: var(--ink-2); border-bottom: 1px solid var(--line); }
+  padding: 0 6px; background: var(--c1); border-bottom: 1px solid var(--ln); font: 11px var(--ff); color: var(--t2); }
 #panes.n1 .panehead { display: none; }
-.panehead select { font-size: .72rem; padding: 1px 4px; border-radius: 4px; }
-.pane.active .panehead { box-shadow: inset 0 -2px 0 var(--amber); }
+.panehead .ui-select { height: 22px; font: 500 11px var(--ff); padding: 0 6px; border: 0; border-radius: 5px; background: transparent; color: var(--t2); }
+.panehead .ui-select:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.panehead .ui-select:first-of-type { color: var(--t1); font-weight: 600; }
+.pane.active .panehead { box-shadow: inset 0 -2px 0 var(--am); }
 /* The active chart is outlined above its canvases, which never take the outline's clicks. */
-#panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--amber);
+#panes:not(.n1) .pane.active::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--am);
   pointer-events: none; z-index: 4; }
-.syncbox { display: inline-flex; align-items: center; gap: 1px; padding-left: 6px; margin-left: 3px; border-left: 1px solid var(--line); }
-.syncbox[hidden] { display: none; }
-.synclabel { font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); padding: 0 3px; }
+/* The layout picker (a popover holding #layoutPop): pictogram tiles, then the sync switches. */
+.topbar #layoutBtn { padding: 0 6px; gap: 2px; }
+.topbar .lchev { color: var(--t3); }
+.topbar .lchev .ic { width: 14px; height: 14px; }
+.layoutpop[hidden] { display: none; }
+.ui-layout { width: 272px; padding: 10px; }
+.ui-layout .lp-h { font: 500 10px var(--ff); letter-spacing: .12em; text-transform: uppercase; color: var(--t3); padding: 2px 2px 8px; }
+.ui-layout .lp-note { margin: 0; padding: 0 2px 2px; font-size: 11px; line-height: 1.4; color: var(--t3); }
+.ui-layout .lp-note[hidden] { display: none; }
+.ui-layout .lp-hr { height: 1px; background: var(--ln); margin: 10px 0 8px; }
+.ui-layout .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ui-layout .tiles button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 8px; border-radius: 8px;
+  border: 1px solid var(--ln); background: transparent; color: var(--t2); font: inherit; font-size: 11px; }
+.ui-layout .tiles button:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); background: transparent; }
+.ui-layout .tiles button[aria-pressed="true"], .ui-layout .tiles button[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--am); background: var(--am-bg); color: var(--am); }
+.ui-layout .pic { display: grid; gap: 2px; width: 44px; height: 30px; }
+.ui-layout .pic i { border: 1.5px solid currentColor; border-radius: 2px; }
+.ui-layout .pic.p1 i:nth-child(n+2), .ui-layout .pic.p2 i:nth-child(n+3) { display: none; }
+.ui-layout .pic.p2, .ui-layout .pic.p4 { grid-template-columns: 1fr 1fr; }
+.ui-layout .syncbox { display: flex; flex-direction: column; }
+.ui-layout .syncbox[hidden] { display: none; }
+.ui-layout .syncbox button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 4px 0 2px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--t2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; }
+.ui-layout .syncbox button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.ui-layout .sw { flex: none; margin-left: auto; position: relative; width: 30px; height: 18px; border-radius: 9px; background: var(--c3);
+  border: 1px solid var(--ln); transition: background .15s, border-color .15s; }
+.ui-layout .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--t3);
+  transition: transform .15s, background .15s; }
+.ui-layout button[aria-pressed="true"] .sw { background: var(--am); border-color: var(--am); }
+.ui-layout button[aria-pressed="true"] .sw::after { transform: translateX(12px); background: var(--am-ink); }
 /* With more than one chart each pane has a head: the favourites strip sits under the first one. */
 .chartwrap.multi > .favbar { margin-top: 34px; }
 @media (max-width: 900px) {
   /* One chart on a small screen; the stored layout waits for a wider window. */
-  #layoutSel, .syncbox { display: none; }
+  #layoutSel, #layoutBtn { display: none; }
 }
 
 /* --- tool rail: groups, flyout, favourites as words ---------------------------- */
@@ -606,84 +1124,167 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .rgroup { position: relative; flex: 0 0 auto; }
 .rail button svg { display: block; margin: auto; }
 .rail button svg { width: 24px; height: 24px; }
+/* A group's "more" control: a strip at the button's right edge, marked by a small corner drawn in CSS (the mockup's .rb.more). */
 .rail .rgroup .rmore {
-  position: absolute; right: -6px; top: 0; width: 11px; height: 36px; padding: 0; font-size: 8px;
-  border: 0; background: transparent; color: var(--text-3);
+  position: absolute; right: 0; top: 0; width: 12px; height: 34px; padding: 0; border: 0; border-radius: 0 7px 7px 0; background: transparent; color: var(--t3);
 }
-.rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--amber); border: 0; }
+.rail .rgroup .rmore::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; }
+.rail .rgroup .rmore:hover:not(:disabled), .rail .rgroup .rmore[aria-expanded="true"] { color: var(--am); border: 0; background: transparent; }
+/* The tool flyout (the mockup's tool flyout): kit captions (.mh) and rows; the star an icon, filled amber on a favourite. */
 .flyout {
-  position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 4px 0 6px;
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 6px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); font-family: var(--ff);
 }
 .flyout[hidden] { display: none; }
-.flyout h4 { margin: 8px 12px 3px; font: 500 .62rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.flyout .frow { display: flex; align-items: stretch; }
-.flyout button { background: transparent; border: 0; color: var(--text-2); font-size: .78rem; padding: 5px 12px; text-align: left; cursor: pointer; }
-.flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 8px; }
-.flyout button:hover { background: var(--ink-3); color: var(--text); }
-.flyout button[aria-current="true"] { color: var(--amber); }
-.flyout button[data-star] { flex: 0 0 auto; padding: 5px 10px; color: var(--text-3); }
-.flyout button[data-star][aria-pressed="true"] { color: var(--amber); }
-.flyout .fface { width: 18px; text-align: center; color: var(--text-3); flex: 0 0 auto; }
-.flyout .fface svg { width: 16px; height: 16px; display: block; margin: auto; }
-.favbar button.word { width: auto; padding: 0 7px; font-size: .68rem; white-space: nowrap; }
+.flyout h4.mh { margin: 0; }
+.flyout .frow { display: flex; align-items: stretch; border-radius: 6px; }
+.flyout .frow:hover { background: var(--c3); }
+.flyout button { background: transparent; border: 0; border-radius: 6px; color: var(--t2); font: 12px var(--ff); text-align: left; cursor: pointer; }
+.flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px 0 10px; white-space: nowrap; }
+.flyout .frow:hover button[data-pick] { color: var(--t1); }
+.flyout button[data-pick]:focus-visible, .flyout button[data-star]:focus-visible { outline: 0; box-shadow: inset 2px 0 0 var(--am); }
+.flyout button[aria-current="true"] { color: var(--am); }   /* hovered, its name goes --t1 like the rest (amber is under 4.5:1 on --c3 in the light theme); the face stays amber */
+.flyout button[data-star] { flex: 0 0 auto; display: grid; place-items: center; width: 30px; padding: 0; color: var(--t3); }
+.flyout button[data-star]:hover { color: var(--t1); }
+.flyout button[data-star] .ic { width: 14px; height: 14px; }
+.flyout button[data-star][aria-pressed="true"] { color: var(--am); }
+.flyout button[data-star][aria-pressed="true"] .ic { fill: currentColor; }
+.flyout .fface { width: 18px; text-align: center; color: var(--t3); flex: 0 0 auto; }
+.flyout button[aria-current="true"] .fface { color: var(--am); }
+.flyout .fface svg { width: 18px; height: 18px; display: block; margin: auto; }
+.favbar button.word { width: auto; padding: 0 8px; font: 500 11px var(--ff); white-space: nowrap; }
+.favbar button svg { display: block; width: 22px; height: 22px; margin: auto; }
 
 /* --- toolbar of the selected drawing --------------------------------------------- */
+/* The selected drawing's bar (the mockup's drawing bar, grip-less): name | colours, width, style | lock, remove. */
 .drawbar {
-  position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
-  padding: 3px 4px; background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; white-space: nowrap;
-  font-size: .72rem; box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
+  max-width: calc(100% - 16px); padding: 4px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; white-space: nowrap;
+  font: 12px var(--ff); box-shadow: var(--sh);
 }
 .drawbar[hidden] { display: none; }
-.drawbar .dname { padding: 0 8px 0 4px; color: var(--text-3); }
-.drawbar button, .drawbar select {
-  height: 26px; min-width: 26px; padding: 0 5px; background: transparent; border: 1px solid transparent; color: var(--text-2); font-size: .72rem;
+.drawbar .dname { padding: 0 6px 0 6px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.drawbar .dsep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--ln); }
+.drawbar button {
+  flex: none; height: 30px; min-width: 30px; padding: 0 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--t2); font: 12px var(--ff);
 }
-.drawbar button:hover:not(:disabled), .drawbar select:hover:not(:disabled) { border-color: var(--line); color: var(--text); }
-.drawbar button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.drawbar button[data-act] { width: 30px; padding: 0; }
+.drawbar button:hover:not(:disabled) { background: var(--c3); border-color: transparent; color: var(--t1); }
+.drawbar button[aria-pressed="true"] { background: var(--am-bg); border-color: transparent; color: var(--am); }
 .drawbar :disabled { opacity: .4; }
-.drawbar .sw { display: block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .6); }
+/* a colour: the kit's swatch button (.ui-color) — a well with the colour inside */
+.drawbar button[data-pal] { width: 34px; height: 24px; min-width: 0; margin: 0 2px; padding: 3px; border-color: var(--ln); background: var(--c2); }
+.drawbar button[data-pal]:hover:not(:disabled) { border-color: var(--t3); background: var(--c2); }
+.drawbar button[data-pal][aria-expanded="true"] { border-color: var(--am); }
+.drawbar .sw { display: block; width: 100%; height: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--sw-edge); }
 .drawbar .sw.fill { opacity: .7; }
+/* its palette: the kit's (.ui-pal) — 22px swatches, the colour in use ringed in amber */
 .dpal {
-  position: absolute; top: 34px; z-index: 7; display: grid; grid-template-columns: repeat(8, 20px); gap: 5px; padding: 8px;
-  background: var(--ink-2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 10px 28px rgba(0, 0, 0, .45);
+  position: absolute; top: calc(100% + 6px); z-index: 7; display: grid; grid-template-columns: repeat(8, 22px); gap: 6px; padding: 10px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh);
 }
-.drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
+.drawbar .dpal button.ui-sw { width: 22px; height: 22px; min-width: 0; padding: 0; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--sw-edge); }
+.drawbar .dpal button.ui-sw:hover { border: 0; filter: brightness(1.08); }
+.drawbar .dpal button.ui-sw.is-on, .drawbar .dpal button.ui-sw:focus-visible { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--am); outline: 0; }
+/* a journal row with notes: the pencil after its number */
+.jnote { display: inline-flex; vertical-align: -2px; margin-left: 3px; color: var(--t3); }
+.jnote .ic { width: 12px; height: 12px; }
 
-/* --- chart settings: candle colours ------------------------------------------------ */
-/* The chart stays in view and undimmed while its colours are changed. */
-.styledlg { width: min(360px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + 16px) auto auto; }
-.styledlg::backdrop { background: transparent; }
-@media (max-width: 900px) { .styledlg { margin: auto; } }
-.styledlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.styledlg .srow { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 8px; margin: 6px 0; }
-.styledlg .srow .chk { margin: 0; font-size: .82rem; color: var(--text); }
-.styledlg > .chk { font-size: .82rem; color: var(--text); margin-top: 12px; }
-.styledlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
-.styledlg input[type="color"]:disabled { opacity: .35; cursor: not-allowed; }
-.styledlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.styledlg .actions button { flex: 0 0 auto; }
-/* --- TradingView indicator settings (tvsettings.js) -------------------------- */
-.tvdlg { width: min(420px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + 16px) auto auto; max-height: calc(100dvh - 76px); overflow: hidden; }
-.tvdlg[open] { display: flex; flex-direction: column; }
-.tvdlg::backdrop { background: transparent; }
-@media (max-width: 900px) { .tvdlg { margin: auto; } }
-.tvdlg h2 { margin-bottom: 4px; }
-.tvdlg .tvcredit { margin: 0 0 6px; }
-.tvdlg .tvcredit a { color: var(--text-2); }
-.tvdlg .tvcredit a:hover { color: var(--amber); }
-.tvdlg .tvbody { max-height: calc(100vh - 160px); min-height: 0; flex: 1 1 auto; overflow: auto; }
-.tvdlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.tvdlg .srow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: .78rem; }
-.tvdlg .srow .chk { margin: 0; font-size: .78rem; color: var(--text); }
+.ctxmenu hr { width: 100%; height: 1px; border: 0; background: var(--ln); margin: 6px 0; }
+/* --- TradingView indicator settings (tvsettings.js): a dialog.dlg (ui.css) that dims nothing and
+   docks at the chart's top right like the chart settings, following the side panel ------------ */
+#tvDlg { inset: 60px calc(var(--panel-w) + var(--dock-w) + 16px) auto auto; margin: 0; width: min(460px, calc(100vw - 24px));
+  max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); }
+:root:has(.appmain.panel-closed) #tvDlg { right: calc(var(--dock-w) + 16px); }
+@media (max-width: 900px) { #tvDlg, :root:has(.appmain.panel-closed) #tvDlg { inset: 84px 0 auto; margin: 0 auto; } }
+#tvDlg::backdrop { background: transparent; }
+.tvdlg .tvcredit { flex: none; margin: 0; padding: 8px 14px; border-bottom: 1px solid var(--ln2); color: var(--t3); font-size: 11px; line-height: 1.45; }
+.tvdlg .tvcredit a { color: var(--t2); }
+.tvdlg .tvcredit a:hover { color: var(--am); }
+.tvdlg .dlg-body { padding: 0 14px 12px; }
+.tvdlg h3 { margin: 0; padding: 14px 0 4px; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
+.tvdlg .srow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 32px; padding: 3px 0; color: var(--t2); }
 .tvdlg .tvset { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .tvdlg .tvset:has(> input[type="text"]) { flex: 1 1 10rem; min-width: 0; }
-.tvdlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
-.tvdlg select, .tvdlg input[type="number"], .tvdlg input[type="text"] { padding: 4px 6px; }
-.tvdlg input.tvalpha { width: 3.2rem; }
-.tvdlg input[type="number"]:not(.tvalpha) { width: 4.2rem; }
+.tvdlg .srow .chk { display: inline-flex; align-items: center; margin: 0; font-size: 12px; color: var(--t1); cursor: pointer; }
+.tvdlg input[type="number"], .tvdlg input[type="text"] { height: 26px; padding: 0 6px; font: 12px var(--ff); color: var(--t1); background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.tvdlg input[type="number"]:focus, .tvdlg input[type="text"]:focus { outline: 0; border-color: var(--am); }
+.tvdlg input[type="number"] { width: 58px; }
 .tvdlg input[type="text"] { flex: 1 1 10rem; min-width: 0; }
-.tvdlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.tvdlg .actions div { display: flex; gap: 8px; }
-.tvdlg .actions button { white-space: nowrap; padding: 6px 8px; }
-.ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.tvdlg .ui-select { height: 26px; padding: 0 6px 0 8px; font: 12px var(--ff); color: var(--t1); background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.tvdlg .ui-select:hover:not(:disabled) { border-color: var(--t3); }
+.tvdlg .ui-color { width: 34px; height: 26px; background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.tvdlg .ui-color:hover:not(:disabled) { border-color: var(--t3); }
+/* the opacity: a small field with its unit, tight beside its swatch */
+.tvdlg .tvpct { display: inline-flex; align-items: center; height: 26px; margin-left: -2px; background: var(--c2); border: 1px solid var(--ln); border-radius: 5px; }
+.tvdlg .tvpct:focus-within { border-color: var(--am); }
+.tvdlg .tvpct input.tvalpha { width: 34px; height: 100%; padding: 0 0 0 6px; border: 0; background: transparent; -moz-appearance: textfield; appearance: textfield; }
+.tvdlg .tvpct input.tvalpha::-webkit-inner-spin-button, .tvdlg .tvpct input.tvalpha::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }   /* three digits in view */
+.tvdlg .tvpct .u { padding: 0 6px 0 1px; color: var(--t3); font-size: 11px; }
+.tvdlg > footer .tvleft { display: flex; gap: 8px; }
+
+/* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */
+.symdlg > header:has(> .bare:focus) { border-bottom-color: var(--am); }   /* the field's outline is off: the edge shows where typing goes */
+.symdlg .mi { min-height: 40px; }
+.symdlg .sym-id { flex: none; width: 72px; color: var(--t1); font-weight: 600; }
+.symdlg .sym-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--t3); }
+.symdlg .sym-px { flex: none; margin-left: auto; color: var(--t1); font-variant-numeric: tabular-nums; }
+.symdlg .sym-tag { flex: none; width: 74px; text-align: center; font: 500 10px/14px var(--ff); letter-spacing: .08em; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--ln); color: var(--t2); white-space: nowrap; }
+.symdlg .sym-tag.is-open { border-color: transparent; background: var(--am-bg); color: var(--am); }
+.symdlg .sym-tag.is-watch { color: var(--t1); }
+@media (max-width: 560px) { .symdlg .sym-name { display: none; } }
+
+/* --- chart settings, the shortcuts sheet, the trade entry (dialog.dlg from ui.css) ------- */
+/* every dialog's footer buttons: chart settings, the trade entry, the TradingView settings, the rename dialog */
+.dlg > footer button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; font: 500 12px var(--ff); white-space: nowrap; }
+.dlg > footer button[hidden] { display: none; }
+.tradedlg > footer .tbi .ic { width: 14px; height: 14px; }
+.tradedlg > footer form { display: flex; }
+
+/* Chart settings: docked at the chart's top right, the chart in view and undimmed while its colours change. */
+#styleDlg.dlg { inset: 60px calc(var(--panel-w) + var(--dock-w) + 16px) auto auto; margin: 0; width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); }
+:root:has(.appmain.panel-closed) #styleDlg.dlg { right: calc(var(--dock-w) + 16px); }   /* the chart's right edge moved */
+@media (max-width: 900px) { #styleDlg.dlg, :root:has(.appmain.panel-closed) #styleDlg.dlg { inset: 84px 0 auto; margin: 0 auto; } }
+#styleDlg::backdrop { background: transparent; }
+.styledlg .dlg-body { padding: 12px 14px 14px; }
+.styledlg .cap { margin: 0 0 4px; }
+.styledlg .srow { display: grid; grid-template-columns: 1fr 34px 34px; align-items: center; gap: 8px; padding: 5px 0; }
+.styledlg .srow .chk { display: flex; align-items: center; margin: 0; font-size: 12px; color: var(--t1); cursor: pointer; }
+.styledlg .srow .chk input { margin-right: 10px; }
+.styledlg .swrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ln2);
+  font-size: 12px; color: var(--t1); cursor: pointer; }
+.styledlg .hint { margin: 12px 0 0; font-size: 11px; line-height: 1.55; color: var(--t3); }
+
+/* The shortcuts: two columns of groups, key chips at the left of each row. */
+.keysdlg .dlg-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; padding: 6px 16px 14px; }
+@media (max-width: 620px) { .keysdlg .dlg-body { grid-template-columns: minmax(0, 1fr); } }
+.keygrp .cap { margin: 12px 0 4px; }
+.keygrp table { width: 100%; border-collapse: collapse; }
+.keygrp td { padding: 5px 0; vertical-align: top; font: 12px/1.45 var(--ff); color: var(--t2); text-align: left; white-space: normal; border-bottom: 1px solid var(--ln2); }
+.keygrp tr:last-child td { border-bottom: 0; }
+.keygrp td:first-child { width: 1%; padding-right: 14px; white-space: nowrap; color: var(--t3); }
+.keygrp .kc { white-space: nowrap; }
+.keygrp .kc + .kc::before { content: "/"; margin: 0 5px; color: var(--t3); }
+.keygrp .kbd + .kbd { margin-left: 3px; }
+.keysdlg > footer { line-height: 1.5; }
+
+/* The trade entry: the figures under the title, then the snapshot, notes and tags (the part that scrolls). */
+.tradedlg.dlg { inset: 40px 0 auto; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); }
+.td-facts { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--ln); }
+.td-facts .fig { min-width: 0; }
+.td-facts dt { font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
+.td-facts dd { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--t1); font-variant-numeric: tabular-nums; }
+.td-facts dd.pos { color: var(--up); }
+.td-facts dd.neg { color: var(--dn); }
+.tradedlg .dlg-body { padding: 12px 14px 14px; }
+#tdShot { display: block; width: 100%; height: auto; border: 1px solid var(--ln); border-radius: 6px; }
+#tdShot[hidden] { display: none; }
+/* The snapshot takes the room the notes and tags leave: on a short window it shrinks (its whole picture kept,
+   letterboxed) rather than push them below the fold. */
+.tradedlg .dlg-body { display: flex; flex-direction: column; }
+.tradedlg .dlg-body > * { flex: none; }
+.tradedlg .dlg-body > #tdShot { flex: 0 1 auto; min-height: 140px; object-fit: contain; background: var(--c1); }
+.tradedlg .empty { margin: 0; padding: 18px 10px; text-align: center; font-size: 12px; color: var(--t3); border: 1px dashed var(--ln); border-radius: 6px; }
+.tradedlg .empty[hidden] { display: none; }

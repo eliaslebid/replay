@@ -27,8 +27,8 @@
       "</td><td>" + lots(r.remainingLots) + "</td><td>" + ctx.fmt(r.fillPrice, o) + "</td><td>" + ctx.fmt(r.sl, o) +
       "</td><td>" + (r.targets[0] ? ctx.fmt(r.targets[0].price, o) : "—") + "</td>" + rcell(run) +
       "<td>" + money(r.realizedCash) + "</td><td class='acts'>" +
-      (run > 0 ? "<button data-a='be'>BE</button>" : "") + "<button data-a='half'>½</button><button data-a='close'>Close</button>" +
-      "<button data-a='goto'>⇥</button></td></tr>";
+      (run > 0 ? "<button data-a='be'>BE</button>" : "") + "<button data-a='half' title='Close half'>Half</button><button data-a='close'>Close</button>" +
+      "<button data-a='goto' title='Go to where this position closes' aria-label='Go to where this position closes'>" + (root.Icons ? root.Icons.svg("goto") : "") + "</button></td></tr>";
   }
   function rowPending(x, ctx) {
     var o = x.order;

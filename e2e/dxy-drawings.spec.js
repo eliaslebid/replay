@@ -3,6 +3,8 @@
 const { test, expect } = require("@playwright/test");
 const { chartsReady } = require("./ready");
 const { arm } = require("./arm");
+const { panel } = require("./panel");
+const { sync } = require("./layout");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 let errors;
 test.beforeEach(({ page }) => {
@@ -128,6 +130,7 @@ test("dragging a DXY level records a modify that undo reverts; hide and lock wor
   await page.keyboard.press("Meta+z");
   expect((await onRef(page))[0].points[0].value).toBe(d0.points[0].value);
 
+  await panel(page, "drawings");
   await page.click('#tree li button[data-act="visible"]');
   expect(await R(page, (i) => window.__replay.chart.getOverlayById(i).visible, d0.id)).toBe(false);
   await page.click('#tree li button[data-act="visible"]');
@@ -226,9 +229,9 @@ test("in a two-chart layout a DXY drawing is on both index panes, locked on the 
   expect(await R(page, (i) => [0, 1].map((k) => window.__replay.paneChart(k).getOverlayById(i).lock), id)).toEqual([false, true]);
 
   // With drawing sync off it is on the chart it was made on only.
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   expect([await mountedRef(page, 0), await mountedRef(page, 1)]).toEqual([1, 0]);
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   expect([await mountedRef(page, 0), await mountedRef(page, 1)]).toEqual([1, 1]);
 });
 
@@ -321,7 +324,7 @@ test("a right-click on the DXY pane offers the chart settings but no order; on t
   await page.keyboard.press("Escape");
   await page.mouse.click(c.x + c.width * 0.5, c.y + c.height * 0.5, { button: "right" });
   await expect(page.locator("#ctxmenu button")).toHaveCount(3);
-  await expect(page.locator("#ctxmenu button").first()).toHaveText(/^(Buy|Sell) limit @ 1\.\d{5}$/);
+  await expect(page.locator("#ctxmenu button").first()).toHaveText(/^(Buy|Sell) limit at 1\.\d{5}$/);   // the redesign's menu: a side tag, then "limit at <price>"
 });
 
 test("a range on the DXY pane is labelled in index points, on the candles in pips", async ({ page }) => {

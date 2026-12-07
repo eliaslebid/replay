@@ -8,83 +8,119 @@
 <meta name="robots" content="noindex" />
 <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="../../assets/css/fonts.css" />
+<link rel="stylesheet" href="../../assets/css/ui.css" />
 <link rel="stylesheet" href="../../assets/css/app.css" />
 </head>
 <body class="page">
 <header class="pagebar">
-  <a id="toApp" class="brand" href="../">&larr; Back to the replay</a>
-  <nav aria-label="Pages"><a href="../analytics/">Analytics</a></nav>
+  <a id="toApp" class="mark" href="../" data-icon="candles" title="SMC Replay" aria-label="SMC Replay: back to the workspace"></a>
+  <span class="wordmark">SMC Replay</span>
+  <nav class="pagetabs" aria-label="Pages">
+    <a class="tab" href="../">Workspace</a>
+    <a class="tab" href="../sessions/" aria-current="page">Sessions</a>
+    <a class="tab" href="../analytics/">Analytics</a>
+  </nav>
+  <span class="grow"></span>
+  <button id="themeBtn" type="button" data-icon="sun" aria-pressed="false" title="Light theme" aria-label="Theme"></button>
 </header>
 
-<main class="pagemain">
-  <h1>Sessions</h1>
-  <p class="hint">Each session keeps its own balance, orders, journal and drawings. Everything stays in this browser; export a session to keep a copy or move it to another machine. An exported file holds orders, journal, notes and drawings. Chart snapshots stay in this browser.</p>
+<main class="pagemain sesspage">
+  <div class="pagehead">
+    <h1>Sessions</h1>
+    <p class="hint">Each session keeps its own balance, orders, journal and drawings. Everything stays in this browser; export a session to keep a copy or move it to another machine. An exported file holds orders, journal, notes and drawings. Chart snapshots stay in this browser.</p>
+  </div>
 
-  <section class="box" aria-labelledby="newHead">
-    <h2 id="newHead">New session</h2>
-    <div class="fields">
-      <div class="field"><label for="newName">Name</label><input id="newName" type="text" maxlength="60" autocomplete="off" placeholder="London only" /></div>
-      <div class="field"><label for="newBalance">Starting balance $</label><input id="newBalance" inputmode="decimal" value="100000" /></div>
-      <div class="field"><label for="newStart">Start date</label><input id="newStart" type="date" /></div>
-      <div class="field"><label for="newCosts">Costs</label><select id="newCosts"></select></div>
-      <div class="field"><label for="newStrategy">Checklist</label><select id="newStrategy"><option value="">No checklist</option></select></div>
-    </div>
-    <fieldset class="symset">
-      <legend>Instruments</legend>
-      <div id="newSymbols" class="symlist"></div>
-    </fieldset>
-    <label class="chk"><input type="checkbox" id="newProp" /> Prop-firm limits</label>
-    <div class="fields propfields">
-      <div class="field"><label for="propDaily">Daily loss %</label><input id="propDaily" inputmode="decimal" value="5" /></div>
-      <div class="field"><label for="propMax">Max loss %</label><input id="propMax" inputmode="decimal" value="10" /></div>
-      <div class="field"><label for="propTarget">Profit target %</label><input id="propTarget" inputmode="decimal" value="10" /></div>
-    </div>
-    <p class="error" id="newError" role="alert"></p>
-    <div class="actions"><button id="createBtn" class="btn-amber">Create session</button></div>
-  </section>
+  <div class="pcols">
+    <div class="pmain">
+      <section aria-labelledby="listHead">
+        <h2 id="listHead" class="cap">Your sessions</h2>
+        <div id="sessList" class="sesslist"></div>
+      </section>
 
-  <section aria-labelledby="listHead">
-    <h2 id="listHead" class="sectionhead">Your sessions</h2>
-    <div id="sessList" class="sesslist"></div>
-  </section>
-
-  <section class="box" aria-labelledby="stratHead">
-    <h2 id="stratHead">Strategies</h2>
-    <p class="hint">A strategy is a checklist the order ticket shows while a session uses it. Required rules must be ticked before an order is placed, or the placement is confirmed with Place anyway. What was ticked is saved on each trade and reviewed in Analytics.</p>
-    <div id="stratList" class="stratlist"></div>
-    <div class="fields">
-      <div class="field"><label for="stratName">Strategy name</label><input id="stratName" type="text" maxlength="60" autocomplete="off" placeholder="London sweep" /></div>
+      <section aria-labelledby="stratHead">
+        <h2 id="stratHead" class="cap">Strategies</h2>
+        <p class="hint">A strategy is a checklist the order ticket shows while a session uses it. Required rules must be ticked before an order is placed, or the placement is confirmed with Place anyway. What was ticked is saved on each trade and reviewed in Analytics.</p>
+        <div id="stratList" class="stratlist"></div>
+        <div class="card form stratform">
+          <div class="field"><label for="stratName">Strategy name</label><input id="stratName" type="text" maxlength="60" autocomplete="off" placeholder="London sweep" /></div>
+          <div class="field"><label for="stratRules">Rules</label>
+            <textarea id="stratRules" rows="5" placeholder="One rule per line. Start a line with * to make it required."></textarea></div>
+          <p class="error" id="stratError" role="alert"></p>
+          <div class="formacts">
+            <button id="stratSave" class="btn pri" type="button">Save strategy</button>
+            <button id="stratCancel" class="btn ghost" type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
     </div>
-    <div class="field"><label for="stratRules">Rules</label>
-      <textarea id="stratRules" rows="5" placeholder="One rule per line. Start a line with * to make it required."></textarea></div>
-    <p class="error" id="stratError" role="alert"></p>
-    <div class="actions">
-      <button id="stratSave" class="btn-amber" type="button">Save strategy</button>
-      <button id="stratCancel" class="btn-ghost" type="button">Cancel</button>
-    </div>
-  </section>
 
-  <section class="box" aria-labelledby="ioHead">
-    <h2 id="ioHead">Import and storage</h2>
-    <div class="field"><label for="importFile">Import a session file</label>
-      <input id="importFile" type="file" accept=".json,application/json" /></div>
-    <p class="error" id="importError" role="alert"></p>
-    <p class="readout" id="quota"></p>
-    <p class="warn" id="quotaWarn" hidden>Browser storage is nearly full. Export the sessions you want to keep, then delete the ones you no longer need.</p>
-  </section>
+    <aside class="pside">
+      <section aria-labelledby="newHead">
+        <h2 id="newHead" class="cap">New session</h2>
+        <div id="newCard" class="card form">
+          <div class="field"><label for="newName">Name</label><input id="newName" type="text" maxlength="60" autocomplete="off" placeholder="London only" /></div>
+          <div class="g2">
+            <div class="field"><label for="newBalance">Starting balance</label><div class="fld"><span class="pre" aria-hidden="true">$</span><input id="newBalance" inputmode="decimal" value="100000" /></div></div>
+            <div class="field"><label for="newStart">Start date</label><input id="newStart" type="date" /></div>
+          </div>
+          <div class="g2">
+            <div class="field"><label for="newCosts">Costs</label><select id="newCosts"></select></div>
+            <div class="field"><label for="newStrategy">Checklist</label><select id="newStrategy"><option value="">No checklist</option></select></div>
+          </div>
+          <div class="field" role="group" aria-labelledby="symHead">
+            <span id="symHead" class="lbl">Instruments</span>
+            <div id="newSymbols" class="symlist"></div>
+          </div>
+          <div class="formsep"></div>
+          <label class="switchrow" for="newProp"><span>Prop-firm limits</span><input type="checkbox" id="newProp" class="switch" role="switch" /></label>
+          <div class="propfields">
+            <div class="field"><label for="propDaily">Daily loss</label><div class="fld"><input id="propDaily" inputmode="decimal" value="5" /><span class="suf" aria-hidden="true">%</span></div></div>
+            <div class="field"><label for="propMax">Max loss</label><div class="fld"><input id="propMax" inputmode="decimal" value="10" /><span class="suf" aria-hidden="true">%</span></div></div>
+            <div class="field"><label for="propTarget">Profit target</label><div class="fld"><input id="propTarget" inputmode="decimal" value="10" /><span class="suf" aria-hidden="true">%</span></div></div>
+          </div>
+          <p class="error" id="newError" role="alert"></p>
+          <button id="createBtn" class="btn pri big" type="button">Create session</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="ioHead">
+        <h2 id="ioHead" class="cap">Import and storage</h2>
+        <input id="importFile" class="visually-hidden" type="file" accept=".json,application/json" />
+        <label class="dropzone" for="importFile">
+          <span class="dzic" data-icon="upload" aria-hidden="true"></span>
+          <span>Drop a session file here</span>
+          <span class="btn sm">Browse files</span>
+        </label>
+        <p class="error" id="importError" role="alert"></p>
+        <div class="meterline"><span>Browser storage</span><span id="quota"></span></div>
+        <div id="quotaMeter" class="meter" role="meter" aria-label="Browser storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        <p class="warn" id="quotaWarn" hidden>Browser storage is nearly full. Export the sessions you want to keep, then delete the ones you no longer need.</p>
+      </section>
+    </aside>
+  </div>
 </main>
 
-<dialog id="renameDlg" class="keys" aria-label="Rename session">
-  <h2>Rename session</h2>
-  <div class="field"><label for="renameInput">Name</label><input id="renameInput" type="text" maxlength="60" autocomplete="off" /></div>
-  <p class="error" id="renameError" role="alert"></p>
-  <div class="actions">
-    <button id="renameOk" class="btn-amber">Rename</button>
-    <button id="renameCancel" class="btn-ghost">Cancel</button>
+<dialog id="renameDlg" class="dlg renamedlg" aria-labelledby="renameTitle">
+  <header>
+    <h2 id="renameTitle">Rename session</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <label class="lbl" for="renameInput">Name</label>
+    <div class="fld"><input id="renameInput" type="text" maxlength="60" autocomplete="off" /></div>
+    <p class="error" id="renameError" role="alert"></p>
   </div>
+  <footer>
+    <div class="dlg-acts">
+      <button type="button" id="renameCancel" class="btn-ghost">Cancel</button>
+      <button type="button" id="renameOk" class="btn-amber">Rename</button>
+    </div>
+  </footer>
 </dialog>
 
 <script>window.REPLAY_ROOT = "../../";</script>
+<script src="../../assets/js/icons.js"></script>
+<script src="../../assets/js/ui.js"></script>
 <script src="../../assets/js/calendar.js"></script>
 <script src="../../assets/js/transform.js"></script>
 <script src="../../assets/js/data.js"></script>
@@ -93,6 +129,7 @@
 <script src="../../assets/js/store.js"></script>
 <script src="../../assets/js/sessions.js"></script>
 <script src="../../assets/js/shots.js"></script>
+<script src="../../assets/js/pagebar.js"></script>
 <script src="../../assets/js/sessions-page.js"></script>
 </body>
 </html>

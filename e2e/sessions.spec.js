@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { answerNext } = require("./ask");
 const fs = require("fs");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
@@ -47,7 +48,7 @@ test("two sessions keep separate journals; export, delete and import restore one
   const [download] = await Promise.all([page.waitForEvent("download"), card(page, "Alpha").locator("[data-act=export]").click()]);
   const file = await download.path();
   expect(JSON.parse(fs.readFileSync(file, "utf8")).session.journal.length).toBe(1);
-  page.once("dialog", (d) => d.accept());
+  await answerNext(page, true);
   await card(page, "Alpha").locator("[data-act=delete]").click();
   await expect(card(page, "Alpha")).toHaveCount(0);
   await page.setInputFiles("#importFile", file);
@@ -120,7 +121,7 @@ test("a rename in the sessions page is not undone by the workspace, which asks f
 
 test("a session deleted in the sessions page is not resurrected by the workspace's next step", async ({ context }) => {
   const { app, list, id } = await openAlpha(context);
-  list.once("dialog", (d) => d.accept());
+  await answerNext(list, true);
   await card(list, "Alpha").locator("[data-act=delete]").click();
   await expect(card(list, "Alpha")).toHaveCount(0);
   await app.bringToFront();

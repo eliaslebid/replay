@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { arm } = require("./arm");
 const { chartsReady } = require("./ready");
+const { sync } = require("./layout");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 let errors;
 test.beforeEach(({ page }) => {
@@ -67,10 +68,10 @@ test("a drawing shows on the other pane only while drawing sync is on", async ({
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.4);
   await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
   expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 1]);
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   await expect(page.locator("#syncDraw")).toHaveAttribute("aria-pressed", "false");
   expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 0]);
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   expect((await panes(page)).map((p) => p.drawings)).toEqual([1, 1]);
 });
 
@@ -89,12 +90,12 @@ test("clicking a pane makes it active and the top bar follows it", async ({ page
 test("timeframe sync and symbol sync drive every pane", async ({ page }) => {
   await open(page);
   await layout(page, "2");
-  await page.click("#syncTf");
+  await sync(page, "syncTf");
   expect((await panes(page)).map((p) => p.tf)).toEqual(["5m", "5m"]);
   await page.selectOption("#tf", "1h");
   expect((await panes(page)).map((p) => p.tf)).toEqual(["1h", "1h"]);
-  await page.click("#syncTf");
-  await page.click("#syncSym");
+  await sync(page, "syncTf");
+  await sync(page, "syncSym");
   await page.selectOption("#symbol", "GBPUSD");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
   expect((await panes(page)).map((p) => p.symbol)).toEqual(["GBPUSD", "GBPUSD"]);
@@ -139,10 +140,11 @@ test("indicators are drawn in each pane from its own candles", async ({ page }) 
   expect(list[0].ind).not.toBe(list[1].ind);
 });
 
-test("on a narrow screen there is one chart and no layout selector", async ({ page }) => {
+test("on a narrow screen there is one chart and no layout picker", async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 900 });
   await open(page);
   await expect(page.locator("#layoutSel")).toBeHidden();
+  await expect(page.locator("#layoutBtn")).toBeHidden();
   expect((await panes(page)).length).toBe(1);
 });
 
@@ -157,7 +159,7 @@ test("the crosshair is mirrored on the other pane while crosshair sync is on", a
     await page.mouse.move(box.x + box.width * 0.6 + nudge, box.y + box.height * 0.5);
     return R(page, () => window.__replay.panes()[1].crosshairTs);
   }).not.toBeNull();
-  await page.click("#syncCross");
+  await sync(page, "syncCross");
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5);
   await page.mouse.move(5, 5);
   await expect.poll(() => R(page, () => window.__replay.panes()[1].crosshairTs)).toBeNull();
@@ -221,7 +223,7 @@ test("on a narrow screen standing in for pane 1, a new drawing stays shown with 
   await layout(page, "2");
   await page.locator("#chart1").click({ position: { x: 80, y: 80 } });
   await expect(page.locator('.pane[data-k="1"]')).toHaveClass(/active/);
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   await expect(page.locator("#syncDraw")).toHaveAttribute("aria-pressed", "false");
   await page.setViewportSize({ width: 800, height: 900 });
   await expect(page.locator("#panes.n1 .pane")).toHaveCount(1);
@@ -243,7 +245,7 @@ test("on a narrow screen standing in for pane 1, a new drawing stays shown with 
 test("a drawing made on pane 1 with drawing sync off is shown after going back to one chart", async ({ page }) => {
   await open(page);
   await layout(page, "2");
-  await page.click("#syncDraw");
+  await sync(page, "syncDraw");
   await R(page, () => window.__replay.activate(1));
   await arm(page, "horizontalStraightLine");
   const box = await page.locator("#chart1").boundingBox();
@@ -277,7 +279,7 @@ test("the timeframe sync toggle can be pressed while a stored layout is still lo
 test("with symbol sync on, every chart charts the loaded symbol after Load", async ({ page }) => {
   await open(page);
   await layout(page, "2");
-  await page.click("#syncSym");
+  await sync(page, "syncSym");
   await page.selectOption("#symbol", "GBPUSD");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
   expect((await panes(page)).map((p) => p.symbol)).toEqual(["GBPUSD", "GBPUSD"]);
@@ -293,8 +295,8 @@ test("with symbol and timeframe sync on, a link to another symbol and date chart
   await layout(page, "2");
   await page.selectOption("#paneSym1", "GBPUSD");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
-  await page.click("#syncSym");
-  await page.click("#syncTf");
+  await sync(page, "syncSym");
+  await sync(page, "syncTf");
   expect((await panes(page)).map((p) => [p.symbol, p.tf])).toEqual([["EURUSD", "5m"], ["EURUSD", "5m"]]);
   await page.goto("/app/?sym=GBPUSD&tf=15m&from=2025-03-11");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });

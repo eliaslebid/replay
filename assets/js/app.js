@@ -47,6 +47,7 @@
   var session = (wanted && St.load(storage, wanted)) || St.load(storage);
   if (wanted && session.id === wanted) Se.setCurrent(storage, wanted);
   $("sessLink").textContent = session.name;
+  $("sessLink").title = "Sessions: " + session.name;
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -82,7 +83,7 @@
     }
     if (saveFailed) return;
     saveFailed = true;
-    toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
+    toast("Browser storage is full — export old sessions and delete them on the Sessions page.", "warn");
   }
   /* Every session symbol's bars: { inst, context, bars, base }. `context` is always M5;
      `bars` runs from the session start at `base` seconds (60 on the M1 clock, 300 on M5)
@@ -112,10 +113,19 @@
   function curBar() { return S.bars[S.cursor]; }
   function iso(ts) { return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 16); }
 
+  /* A journal row's first cell: its number, and the pencil when the trade has notes (fixed markup only). */
+  function noteCell(i, t) {
+    return (i + 1) + (t.notes ? " <span class='jnote' role='img' aria-label='Has notes' title='Has notes'>" + Icons.svg("pencil") + "</span>" : "");
+  }
+
   var toastTimer = null;
-  function toast(msg) {
-    var el = $("toast");
-    el.textContent = msg;
+  /* kind "warn": a refusal or a failure (an amber warning sign); otherwise news (a green check). */
+  function toast(msg, kind) {
+    var el = $("toast"), text = document.createElement("span");
+    el.innerHTML = Icons.svg(kind === "warn" ? "warn" : "check");   // a fixed icon; the message only ever as text
+    text.textContent = msg;
+    el.appendChild(text);
+    el.classList.toggle("warn", kind === "warn");
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
@@ -173,6 +183,7 @@
     var lv = { dir: dir, entry: p[0].value, sl: p[1].value, tp: p[2].value };
     btn.onclick = function () {
       btn.hidden = true;
+      showOrder();
       ticket.setDraftFromLevels(lv);
     };
   }
@@ -208,7 +219,7 @@
         onZoneFallback: function (zone) {
           if (zoneWarned) return;
           zoneWarned = true;
-          toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
+          toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.", "warn");
         },
       },
       // The drawings are keyed by the same unit and zone as the bars.
@@ -354,7 +365,7 @@
   function place(o) {
     var b = curBar();
     if (!b || checkStale()) return null;
-    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off."); return null; }
+    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off.", "warn"); return null; }
     o.placedTs = b.time;
     o.symbol = S.inst.symbol;
     o.pip = pip();
@@ -393,13 +404,13 @@
     var sym = row.order.symbol, last = row.bars[row.bars.length - 1];
     if (!O.lagging(row.bars, row.cursor, session.clockTs)) return false;
     if (!D.nextMonth(sym, iso(last.time).slice(0, 7), D.tfOf(session.clock))) return false;
-    toast("Still loading " + sym + " bars — try again in a moment.");
+    toast("Still loading " + sym + " bars — try again in a moment.", "warn");
     if (SER[sym]) safeExtend(SER[sym], session.clockTs).then(function () { refresh(); });
     return true;
   }
   /* A refused edit: say why and snap any dragged line back to its level. */
   function reject(msg) {
-    toast(msg);
+    toast(msg, "warn");
     S.linesSig = null;
     refresh();
   }
@@ -466,6 +477,14 @@
     $("propDailyFloor").textContent = money(ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0);
     $("propMaxFloor").textContent = money(c0 * (1 - session.prop.maxLossPct));
     $("propTargetAt").textContent = session.prop.targetPct > 0 ? money(c0 * (1 + session.prop.targetPct)) : "none";
+    var bal = balanceOf(lastState), eq = bal + (lastState ? lastState.floating : 0);
+    var bars = UI.propBars({ start: c0, dayRef: ps ? ps.dayStartRef : c0, dailyFloor: ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0,
+      maxFloor: c0 * (1 - session.prop.maxLossPct), target: session.prop.targetPct > 0 ? c0 * (1 + session.prop.targetPct) : null, equity: eq, balance: bal });
+    $("propTargetBar").hidden = bars.target == null;   // no target: the row reads "none" with no bar under it
+    [["propDailyBar", bars.daily], ["propMaxBar", bars.max], ["propTargetBar", bars.target || 0]].forEach(function (b) {
+      $(b[0]).setAttribute("aria-valuenow", String(b[1]));
+      $(b[0]).firstElementChild.style.width = b[1] + "%";
+    });
   }
 
   /* The single redraw entry point: recompute the book at the cursor, book any
@@ -507,7 +526,48 @@
     $("acct").querySelector(".eq").textContent = hide || !st.open.length ? "" :
       " · open " + (st.floating >= 0 ? "+" : "−") + "$" + Math.abs(st.floating).toFixed(2);
     $("acct").title = hide ? "" : "equity $" + eq.toFixed(2);
+    var eye = hide ? "eyeoff" : "eye";
+    if ($("hideBal").getAttribute("data-icon") !== eye) { $("hideBal").setAttribute("data-icon", eye); $("hideBal").innerHTML = Icons.svg(eye); }
+    renderQuotes();
   }
+  /* The quick order's quotes are what its market orders fill at: a market order opens on the bar it
+     is placed on, at that bar's close, through the cost model with the market flag (fill.js, open()
+     for type "market"), so half the spread and the market slippage, against the trader either way. */
+  function renderQuotes() {
+    var b = curBar();
+    if (!b || !S.inst) { $("qBid").textContent = $("qAsk").textContent = $("tBid").textContent = $("tAsk").textContent = $("tSpread").textContent = "—"; return; }
+    var m = Co.model(costsSnap(), pip()), kz = !!b.session;
+    var bid = m.entryPrice(-1, b.close, kz, true).toFixed(digits()), ask = m.entryPrice(1, b.close, kz, true).toFixed(digits());
+    $("qBid").textContent = $("tBid").textContent = bid;   // a quick sell; the ticket's SELL shows the same
+    $("qAsk").textContent = $("tAsk").textContent = ask;   // a quick buy
+    $("tSpread").textContent = ((parseFloat(ask) - parseFloat(bid)) / pip()).toFixed(1);
+  }
+
+  /* The ticket's entry steppers: one pip a press, then an input event so the ticket recomputes.
+     Off while the type is Market (the entry is the close then). */
+  function syncSteps() {
+    var on = document.querySelector('#typeseg button[aria-pressed="true"]'), market = !on || on.dataset.type === "market";
+    document.querySelectorAll(".ticket button[data-step]").forEach(function (b) { b.disabled = market; });
+  }
+  document.querySelectorAll(".ticket button[data-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var e = $("entry"), v = parseFloat(e.value), c = curBar();
+      if (!isFinite(v)) { if (!c) return; v = c.close; }
+      e.value = Math.max(pip(), v + +b.dataset.step * pip()).toFixed(digits());   // never below one pip
+      e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+  new MutationObserver(syncSteps).observe($("typeseg"), { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  syncSteps();
+  /* A quick-risk chip is pressed while the size is that % risk. */
+  function syncRisk() {
+    var pct = $("sizeMode").value === "pct", v = parseFloat($("sizeValue").value);
+    document.querySelectorAll("#riskQuick button[data-risk]").forEach(function (b) { b.setAttribute("aria-pressed", String(pct && +b.dataset.risk === v)); });
+  }
+  $("riskQuick").addEventListener("click", syncRisk);
+  $("sizeValue").addEventListener("input", syncRisk);
+  $("sizeMode").addEventListener("change", syncRisk);
+  syncRisk();
 
   /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
   /* The lines are only rebuilt when a level actually changed: recreating them on
@@ -648,7 +708,7 @@
   function safeExtend(ser, ts) {
     return extendSeries(ser, ts).catch(function (err) {
       if (S.inst) $("veil").hidden = true;
-      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err));
+      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err), "warn");
       return false;
     });
   }
@@ -682,20 +742,20 @@
   async function openSession(dateStr, chartSym, at, restart, clk) {
     if (checkStale()) { restoreInputs(); return false; }
     if (restart && propStarted()) {
-      toast(NO_PROP_RESTART);
+      toast(NO_PROP_RESTART, "warn");
       restoreInputs();
       return false;
     }
     if (restart) {
       var live = state();
       if (live.open.length || live.pending.length) {
-        toast("Close or cancel open orders before loading another date.");
+        toast("Close or cancel open orders before loading another date.", "warn");
         restoreInputs();
         return false;
       }
     }
     var bad = validSymbol(chartSym, dateStr);
-    if (bad) { toast(bad); restoreInputs(); return false; }
+    if (bad) { toast(bad, "warn"); restoreInputs(); return false; }
 
     stopAuto();
     // Drop the shown drawings, their history and any armed tool before waiting, so
@@ -743,12 +803,12 @@
     if (fatal) {
       if (S.inst) $("veil").hidden = true;
       else $("veil").textContent = "could not load bars";
-      toast(fatal.message);
+      toast(fatal.message, "warn");
       restoreInputs();
       if (S.inst) panes.forEach(mountAll);
       return false;
     }
-    if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message);
+    if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message, "warn");
 
     // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the series
     // of the symbol it was saved on (session.symbol, not necessarily the one charted now).
@@ -770,7 +830,7 @@
       if (need > legacy.bars.length - 1) {
         if (S.inst) $("veil").hidden = true;
         else $("veil").textContent = "could not load bars";
-        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.");
+        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.", "warn");
         restoreInputs();
         if (S.inst) panes.forEach(mountAll);
         return false;
@@ -856,7 +916,7 @@
     tick();
     applyVol();
     renderWatch();
-    if (otherClock) toast("That link was made on the other clock — open it in a new session.");
+    if (otherClock) toast("That link was made on the other clock — open it in a new session.", "warn");
     syncRef();   // not awaited: the session is usable while the dollar index loads
     return true;
   }
@@ -891,6 +951,7 @@
     btn.title = why || "Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis";
     $("indSmt").disabled = !!why;
     if (why) $("indSmt").title = why; else $("indSmt").removeAttribute("title");
+    paintIndRows();
   }
   /* Bring the reference in line with the settings: load it, show or hide its pane, or drop it. */
   async function syncRef() {
@@ -907,7 +968,7 @@
       var clock = session.clock === "m1" && D.hasM1(inst.symbol, loadedStart) ? "m1" : "m5";
       try { ser = await loadSeries(inst.symbol, loadedStart, session.clockTs, clock); }
       catch (err) {
-        if (job === refJob && my === epoch) toast("Could not load " + inst.symbol + ": " + (err && err.message ? err.message : err));
+        if (job === refJob && my === epoch) toast("Could not load " + inst.symbol + ": " + (err && err.message ? err.message : err), "warn");
         return;
       }
       // Superseded: another session was opened, or the settings changed again while it loaded.
@@ -925,9 +986,9 @@
     if (SER[sym]) return true;
     if (loading()) return false;   // a session or another symbol is still loading
     var bad = validSymbol(sym, loadedStart);
-    if (bad) { toast(bad); return false; }
+    if (bad) { toast(bad, "warn"); return false; }
     if (session.clock === "m1" && !D.hasM1(sym, loadedStart)) {
-      toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
+      toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.", "warn");
       return false;
     }
     var my = epoch;
@@ -936,7 +997,7 @@
     $("veil").textContent = "loading " + sym + "…";
     var ser;
     try { ser = await loadSeries(sym, loadedStart, session.clockTs, session.clock); }
-    catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); return false; } return null; }
+    catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message, "warn"); return false; } return null; }
     if (my !== epoch) return null;
     if (!SER[sym]) SER[sym] = ser;
     if (session.symbols.indexOf(sym) === -1) session.symbols.push(sym);
@@ -987,8 +1048,8 @@
     if (newSym) { ticket.resetDefaults(); applyVol(); renderWatch(); }
   }
   function removeSymbol(sym) {
-    if (panes.some(function (p) { return p.view.inst && p.view.inst.symbol === sym; })) return toast("Chart another symbol first.");
-    if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.");
+    if (panes.some(function (p) { return p.view.inst && p.view.inst.symbol === sym; })) return toast("Chart another symbol first.", "warn");
+    if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.", "warn");
     delete SER[sym];
     session.symbols = session.symbols.filter(function (s) { return s !== sym; });
     save(); renderWatch();
@@ -1071,13 +1132,19 @@
     tick();
     refresh();
   }
-  /* The page around the panes: the grid class, the selector, the sync buttons. */
+  /* The page around the panes: the grid class, the layout picker's button and tiles, the sync switches. */
   function layoutChrome() {
-    var n = panes.length, sync = session.layout.sync;
+    var n = panes.length, sync = session.layout.sync, ln = session.layout.n;
     $("panes").className = "n" + n;
     $("panes").closest(".chartwrap").classList.toggle("multi", n > 1);
-    $("layoutSel").value = String(session.layout.n);
+    $("layoutSel").value = String(ln);
+    $("layoutIc").innerHTML = Icons.svg("l" + ln);
+    $("layoutBtn").setAttribute("aria-label", "Chart layout: " + ln + (ln === 1 ? " chart" : " charts"));
+    Array.prototype.forEach.call($("layoutPop").querySelectorAll("[data-layout]"), function (t) {
+      t.setAttribute("aria-pressed", String(parseInt(t.getAttribute("data-layout"), 10) === ln));
+    });
     $("syncBox").hidden = n < 2;
+    $("syncNote").hidden = n >= 2;
     [["syncSym", "symbol"], ["syncTf", "tf"], ["syncCross", "crosshair"], ["syncDraw", "drawings"]].forEach(function (b) {
       $(b[0]).setAttribute("aria-pressed", String(!!sync[b[1]]));
     });
@@ -1125,8 +1192,39 @@
     }
     mountAll(activePane());
     layoutChrome();
+    if (bar) bar.place();   // the panes changed size: the drawing bar finds its place again
   }
   $("layoutSel").onchange = function () { setLayout(parseInt(this.value, 10)); };
+  /* The layout picker: the tiles and the sync switches in a popover that keeps its content (and
+     so #syncSym… stay in the document, closed). The select above is its value holder. */
+  function layoutPopOpen() { return $("layoutBtn").getAttribute("aria-expanded") === "true"; }
+  function layoutPopKeys() {
+    return Array.prototype.slice.call($("layoutPop").querySelectorAll("[data-layout], #syncBox:not([hidden]) button"));
+  }
+  $("layoutBtn").onclick = function () {
+    if (layoutPopOpen()) { UI.closePopover(true); return; }
+    UI.popover($("layoutBtn"), $("layoutPop"), { keep: true, cls: "ui-layout" });
+    var on = $("layoutPop").querySelector('[data-layout][aria-pressed="true"]');
+    if (on) on.focus();
+  };
+  $("layoutBtn").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  $("layoutPop").addEventListener("click", function (e) {
+    var t = e.target.closest("[data-layout]");
+    if (!t) return;
+    $("layoutSel").value = t.getAttribute("data-layout");
+    $("layoutSel").onchange();
+  });
+  $("layoutPop").addEventListener("keydown", function (e) {
+    e.stopPropagation();   // the replay's shortcuts (N, Space, arrows…) stay out while the picker has the focus
+    var keys = layoutPopKeys(), i = keys.indexOf(document.activeElement), tiles = keys.filter(function (b) { return b.hasAttribute("data-layout"); });
+    if (e.key === "Tab" && ((!e.shiftKey && i === keys.length - 1) || (e.shiftKey && i === 0))) { e.preventDefault(); UI.closePopover(true); }
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && tiles.indexOf(document.activeElement) >= 0) {
+      e.preventDefault();
+      tiles[(tiles.indexOf(document.activeElement) + (e.key === "ArrowRight" ? 1 : tiles.length - 1)) % tiles.length].focus();
+    }
+  });
   narrowMq.addEventListener("change", function () { if (S && S.inst && !loading()) { relayout(); refresh(); } });
 
   /* --- sync between panes -------------------------------------------------------- */
@@ -1197,9 +1295,9 @@
       if (c && c.o) n.push(c.o + " open");
       if (c && c.p) n.push(c.p + " pending");
       var cur = S.inst && S.inst.symbol === sym;
-      return "<li data-sym='" + esc(sym) + "'><button class='wsym'" + (cur ? " aria-current='true'" : "") + ">" + esc(sym) +
-        "</button><span class='wpx'></span><span class='wn'>" + n.join(" · ") + "</span>" +
-        "<button data-act='rm' aria-label='Remove " + esc(sym) + "' title='Remove " + esc(sym) + "'>×</button></li>";
+      return "<li class='wchip" + (cur ? " on" : "") + "' data-sym='" + esc(sym) + "'><button type='button' class='wsym'" + (cur ? " aria-current='true'" : "") + ">" + esc(sym) +
+        "</button><span class='wpx'></span>" + (n.length ? "<span class='wn' title='" + esc(n.join(" · ")) + "'>" + n.join(" · ") + "</span>" : "") +
+        "<button type='button' data-act='rm' aria-label='Remove " + esc(sym) + "' title='Remove " + esc(sym) + "'>" + Icons.svg("x") + "</button></li>";
     }).join("");
     var el = $("watch");
     if (el._html !== html) { el._html = html; el.innerHTML = html; }
@@ -1212,7 +1310,7 @@
     var li = e.target.closest("li[data-sym]");
     if (!li || loading()) return;
     if (e.target.closest("[data-act=rm]")) removeSymbol(li.dataset.sym);
-    else if (e.target.closest(".wsym")) chartSymbol(li.dataset.sym);
+    else chartSymbol(li.dataset.sym);   // the whole chip charts its symbol
   });
 
   /* --- sizing --------------------------------------------------------------- */
@@ -1252,7 +1350,7 @@
     });
     if (!lag) return false;
     stopAuto();
-    toast("Still loading " + lag + " bars — try again in a moment.");
+    toast("Still loading " + lag + " bars — try again in a moment.", "warn");
     if (SER[lag]) safeExtend(SER[lag], ts).then(function () { refresh(); });
     return true;
   }
@@ -1329,7 +1427,7 @@
       toast(session.prop ? "Step back is off in a session with prop rules." : lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
         : backBars() > 0 ? "You can't rewind past your last order \u2014 those bars are already traded."
-        : "There is no earlier candle in this session.");
+        : "There is no earlier candle in this session.", "warn");
       return;
     }
     S.cursor -= backBars();
@@ -1352,7 +1450,7 @@
     var more;
     try { more = await D.loadChunk(sym, nm, D.tfOf(session.clock)); }
     catch (err) {   // a month that would not load: said once, and the clock stops at the bars it has
-      if (my === epoch) toast("Could not load more " + sym + " bars: " + err.message);
+      if (my === epoch) toast("Could not load more " + sym + " bars: " + err.message, "warn");
       return false;
     }
     if (S.bars !== bars || my !== epoch) return false;
@@ -1372,7 +1470,7 @@
     var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, toTs, excludeId);
     var stopAt = ev > 0 && ev < toTs ? O.idxAt(S.bars, ev - 1) + 1 : to;
     next(stopAt - S.cursor);
-    if (stopAt < to) toast("Stopped: an order changed on the way.");
+    if (stopAt < to) toast("Stopped: an order changed on the way.", "warn");
   }
   async function jump(kind) {
     var bars = S.bars;
@@ -1382,7 +1480,7 @@
       if (S.bars !== bars) return;
       if (more) at = K.nextJump(bars, S.cursor, kind);
     }
-    if (at < 0) { toast("No more data ahead."); return; }
+    if (at < 0) { toast("No more data ahead.", "warn"); return; }
     await advanceTo(at, null);
   }
   /* Run the clock to the bar a position closes on (on its own symbol), stopping
@@ -1401,7 +1499,7 @@
         var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, exitTs, id);
         if (ev > 0 && ev < exitTs) {
           await advanceTo(O.idxAt(S.bars, ev - 1) + 1, id);
-          if (S.bars === bars && my === epoch) toast("Stopped early: another order changed first.");
+          if (S.bars === bars && my === epoch) toast("Stopped early: another order changed first.", "warn");
           return;
         }
         return advanceTo(O.idxAt(S.bars, exitTs - 1) + 1, id);
@@ -1410,17 +1508,26 @@
       if (S.bars !== bars || my !== epoch) return;
       if (!more) break;
     }
-    toast("That position is still open at the end of the data.");
+    toast("That position is still open at the end of the data.", "warn");
   }
 
   function stopAuto() {
-    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("play").textContent = "Auto"; }
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; playFace("Auto", "play"); }
+  }
+  /* The play button shows an icon; its word stays in the DOM for the name (and the tests). */
+  function playFace(word, icon) {
+    $("play").querySelector(".visually-hidden").textContent = word;
+    $("play").querySelector(".rbi").innerHTML = Icons.svg(icon);
   }
   function toggleAuto() {
     if (autoTimer) return stopAuto();
     if ($("next1").disabled || staleLocked) return;
-    $("play").textContent = "Pause";
-    autoTimer = setInterval(function () { stepFwd(); }, parseInt($("speed").value, 10));
+    playFace("Pause", "pause");
+    autoTimer = setInterval(function () {
+      // The browser's confirm() froze the page; the app's own question holds the replay the same way.
+      if (document.querySelector("dialog.ui-ask[open]")) return;
+      stepFwd();
+    }, parseInt($("speed").value, 10));
   }
 
   /* --- journal ---------------------------------------------------------------- */
@@ -1433,11 +1540,13 @@
     tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
-      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + (i + 1) + (t.notes ? " ✎" : "") + "</td><td class='l'>" + esc(t.symbol) +
-        "</td><td class='l'>" + esc(t.dir) + "</td><td class='" + cls + "'>" +
-        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cls + "'>" + cash +
-        "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
-        "</td><td>" + esc(t.reason) + "</td></tr>";
+      var cashCls = t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg";
+      // MFE and Costs stay in the row (the dialog and the specs read the row); the panel hides them.
+      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + noteCell(i, t) + "</td><td class='l' title='" + esc(t.symbol) + "'>" + esc(t.symbol) +
+        "</td><td class='l'><span class='tag " + (t.dir === "short" ? "dn" : "up") + "'>" + esc(t.dir) + "</span></td><td class='" + cls + "'>" +
+        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cashCls + "'>" + cash +
+        "</td><td class='xc'>" + (t.mfeR || 0).toFixed(1) + "</td><td class='xc'>" + esc(t.costs || "research") +
+        "</td><td title='" + esc(t.reason) + "'>" + esc(t.reason) + "</td></tr>";
     }).join("");
     var s = window.ReplayStats.summary(session.journal, { beThreshold: 0 });
     $("mixedWarn").hidden = !(s && s.mixedPresets);
@@ -1448,11 +1557,12 @@
     $("stats").innerHTML =
       statCell("Trades", s.n) +
       statCell("Win rate", s.winRate.toFixed(0) + "%") +
-      statCell("Total R", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1), s.totalR >= 0 ? "pos" : "neg") +
-      statCell("Expectancy", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
-      statCell("Profit factor", pf) +
-      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R") +
-      statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
+      // Net: the R total, with the money under it (six cells: the grid is three by two)
+      statCell("Net", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1) + "R" +
+        "<small class='" + (net >= 0 ? "pos" : "neg") + "'>" + (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2) + "</small>", s.totalR >= 0 ? "pos" : "neg") +
+      statCell("Avg R", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
+      statCell("<abbr title='Profit factor'>PF</abbr>", pf) +
+      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R");
   }
 
   /* --- trade entry: notes, tags and the chart as it stood at the close ---------- */
@@ -1494,7 +1604,8 @@
     var b = $("tdNotion"), busy = !!t && sending.indexOf(t) !== -1;
     b.hidden = !(relay && t && !t.legacy);
     b.disabled = !!(t && t.notion) || busy;
-    b.textContent = t && t.notion ? "Sent to Notion ✓" : busy ? "Sending…" : "Send to Notion";
+    if (t && t.notion) b.innerHTML = Icons.svg("check") + "Sent to Notion";   // the check is drawn, not a glyph
+    else b.textContent = busy ? "Sending…" : "Send to Notion";
   }
   function notionWhy(r, j) {
     if (j && j.reason) return j.reason;
@@ -1520,24 +1631,52 @@
           save();
           toast("Sent to Notion.");
         } else {
-          toast("Notion: " + notionWhy(x.r, x.j));
+          toast("Notion: " + notionWhy(x.r, x.j), "warn");
         }
         done();
       }, function (err) {
-        toast("Notion: " + String((err && err.message) || err));
+        toast("Notion: " + String((err && err.message) || err), "warn");
         done();
       });
   };
+  /* The trade's figures under the title: what the Journal table has no room for (MFE / MAE, the
+     cost preset) with the rest. Every value goes in as text. */
+  function paintFacts(t, dollars) {
+    var dl = $("tdFacts"), legs = t.legs || [], d = t.digits || 5;
+    var px = function (v) { return typeof v === "number" && isFinite(v) ? v.toFixed(d) : "—"; };
+    var exitPx = legs.length ? legs[legs.length - 1].price : null;
+    var figs = [
+      ["Trade", t.symbol + " " + t.dir, ""],
+      ["Entry → exit", px(t.entry) + " → " + px(exitPx) + (legs.length > 1 ? " (last of " + legs.length + ")" : ""), ""],
+      ["R", (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R", t.r > 0 ? "pos" : t.r < 0 ? "neg" : ""],
+      ["$", dollars, t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg"],
+      ["MFE / MAE", t.mfeR == null && t.maeR == null ? "—" : (t.mfeR || 0).toFixed(1) + "R / " + (t.maeR || 0).toFixed(1) + "R", ""],   // "—": stored before the fields
+      ["Costs", t.costs || "research", ""],
+      ["Exit", t.reason, ""],
+      ["Lots", t.lots != null ? String(t.lots) : "—", ""],
+      ["Placed", clockText(t.placedTime != null ? t.placedTime : t.entryTime), ""],
+      ["Closed", clockText(t.exitTime), ""]
+    ];
+    dl.textContent = "";
+    figs.forEach(function (f) {
+      var box = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      box.className = "fig";
+      dt.textContent = f[0];
+      dd.textContent = f[1];
+      dd.title = f[1];   // the whole value, where the cell cuts it
+      if (f[2] === "pos" || f[2] === "neg") dd.className = f[2];
+      box.appendChild(dt);
+      box.appendChild(dd);
+      dl.appendChild(box);
+    });
+  }
   function openTrade(i) {
     var t = session.journal[i];
     if (!t) return;
     shotFor = i;
     var dollars = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+$" : "−$") + Math.abs(t.cash).toFixed(2);
     $("tdTitle").textContent = "#" + (i + 1) + " " + t.symbol + " " + t.dir + " · " + (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R";
-    $("tdFacts").textContent = "Placed " + clockText(t.placedTime != null ? t.placedTime : t.entryTime) +
-      " · exit " + clockText(t.exitTime) + " (" + t.reason + ") · " +
-      (t.lots != null ? t.lots + " lots · " : "") + (t.costs || "research") + " costs · MFE " + (t.mfeR || 0).toFixed(1) +
-      "R · MAE " + (t.maeR || 0).toFixed(1) + "R · " + dollars;
+    paintFacts(t, dollars);
     $("tdNotes").value = t.notes || "";
     $("tdTags").value = (t.tags || []).join(", ");
     $("tdPrev").disabled = i <= 0;
@@ -1545,7 +1684,7 @@
     syncNotionBtn(t);
     showShot(null);
     $("tdNoShot").hidden = true;   // not known yet; the lookup below decides
-    if (!$("tradeDlg").open) $("tradeDlg").showModal();
+    if (!$("tradeDlg").open) { $("tradeDlg").showModal(); $("tdNotes").focus(); }   // the notes, not the close button in the header
     var ask = function () { return Sh ? Sh.get(Sh.key(session.id, t)) : Promise.reject(new Error("no snapshots")); };
     var show = function (blob) { if (shotFor === i && $("tradeDlg").open) showShot(blob || null); };
     ask().then(show, function () { show(null); });
@@ -1564,7 +1703,7 @@
     t.notes = this.value.slice(0, 4000);
     save();
     var cell = $("tradelog").querySelector("tr[data-i='" + shotFor + "'] td");
-    if (cell) cell.textContent = (shotFor + 1) + (t.notes ? " ✎" : "");
+    if (cell) cell.innerHTML = noteCell(shotFor, t);
   });
   /* Commit the tags field to the row on screen. Runs on change and again on close, so Esc
      in the field keeps what was typed. */
@@ -1593,7 +1732,7 @@
 
   function exportCsv() {
     var rows = session.journal;
-    if (!rows.length) { toast("Nothing to export yet."); return; }
+    if (!rows.length) { toast("Nothing to export yet.", "warn"); return; }
     var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
       "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs", "tags", "notes"];
@@ -1631,9 +1770,9 @@
       "?sym=" + S.inst.symbol + "&tf=" + S.tf + "&from=" + loadedStart + "&at=" + S.cursor + "&clk=" + session.clock;
     function done() { toast("Link copied — it reopens this exact bar."); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this link:", url); });
+      navigator.clipboard.writeText(url).then(done, function () { UI.prompt({ title: "Copy this link", value: url, ok: "Done", maxLength: 2000 }); });
     } else {
-      prompt("Copy this link:", url);
+      UI.prompt({ title: "Copy this link", value: url, ok: "Done", maxLength: 2000 });
     }
   }
 
@@ -1696,7 +1835,7 @@
       // A preset chosen with a symbol on the chart is that symbol's; before any, the session default.
       if (S.inst) session.prefs.costsBySymbol[S.inst.symbol] = this.value;
       else session.prefs.costs = this.value;
-      $("customCosts").hidden = this.value !== "custom";
+      syncCostFigs();
       save();
       ticket.refresh();
     };
@@ -1714,7 +1853,16 @@
   function syncCostSel() {
     var name = costsName();
     $("costPreset").value = Co.PRESETS[name] ? name : "research";
-    $("customCosts").hidden = $("costPreset").value !== "custom";
+    syncCostFigs();
+  }
+  /* Not custom: the preset's numbers as a figure grid; custom: the five fields instead. */
+  function syncCostFigs() {
+    var name = $("costPreset").value, p = Co.PRESETS[name] || Co.PRESETS.research, custom = name === "custom";
+    $("customCosts").hidden = !custom;
+    $("costFigs").hidden = custom;
+    var cell = function (label, v) { return "<div><dt>" + label + "</dt><dd>" + Number(v).toFixed(1) + "</dd></div>"; };   // fixed labels, numbers
+    $("costFigs").innerHTML = cell("Killzone spread", p.spreadKz) + cell("Spread outside", p.spreadOff) +
+      cell("Market slip", p.marketSlip) + cell("Stop slip", p.stopSlip) + (p.commission > 0 ? cell("Commission $/lot/side", p.commission) : "");
   }
 
   async function boot() {
@@ -1736,6 +1884,7 @@
     symSel.innerHTML = manifest.instruments.map(function (i) {
       return '<option value="' + i.symbol + '">' + i.symbol + "</option>";
     }).join("");
+    paintSymbolBtn();
 
     var tfSel = $("tf");
 
@@ -1777,7 +1926,7 @@
       show(keep, session.start);
       await openSession(session.start, keep, null, false);
       ticket.drawChecklist();
-      toast(NO_PROP_RESTART);
+      toast(NO_PROP_RESTART, "warn");
       return;
     }
     /* A link or default that points at another date must not discard live orders
@@ -1789,7 +1938,7 @@
       var live = state();
       if (live.open.length || live.pending.length) {
         toast("You have open orders in " + session.symbol + " " + session.start +
-          " — close or cancel them before opening another session.");
+          " — close or cancel them before opening another session.", "warn");
         return;
       }
     }
@@ -1800,6 +1949,9 @@
 
   /* The row of timeframe buttons mirrors the list behind it: same timeframes, same choice. */
   var TF_SHORT = { "1d": "D", "1w": "W", "1M": "M" };
+  /* The toolbar pins these (those the session's clock offers); the rest wait behind the arrow
+     until picked. */
+  var TF_PINNED = ["1m", "5m", "15m", "1h", "4h", "1d"];
   var tfSig = null;
   function paintTf() {
     var sel = $("tf"), bar = $("tfbar"), ids = [], k;
@@ -1807,7 +1959,7 @@
     if (ids.join("|") !== tfSig) {
       tfSig = ids.join("|");
       bar.innerHTML = ids.map(function (id, n) {
-        return '<button data-tf="' + esc(id) + '" title="' + esc(sel.options[n].textContent) + '" aria-pressed="false">' + esc(TF_SHORT[id] || id) + "</button>";
+        return '<button data-tf="' + esc(id) + '"' + (TF_PINNED.indexOf(id) >= 0 ? ' data-pin="1"' : "") + ' title="' + esc(sel.options[n].textContent) + '" aria-pressed="false">' + esc(TF_SHORT[id] || id) + "</button>";
       }).join("");
     }
     for (k = 0; k < bar.children.length; k++) {
@@ -1903,9 +2055,102 @@
      levels read its revealed base bars (M5 context, then the clock's bars to the cursor) of
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
-  var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", terms: "indTerms", ema: "indEma", vwap: "indVwap", smt: "indSmt", smtFollow: "indSmtFollow" };
-  var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
+  /* The indicators panel, one row per indicator, in this order and under these group captions.
+     A row: `key` (its switch's field in session.prefs.ind), `id` (the switch's checkbox), `name`,
+     `dot` (a colour token, shown while it is on: the colour the chart draws it in, an --ind-* token
+     of ui.css, or --t3 for an indicator drawn in several colours) and `params`, the row's own inputs, each with
+     `key` and `id` likewise, `type` "checkbox", "number" (with `min`, `max`, `step`) or "select"
+     (with `options`, [value, text] pairs, and `ui`, the kit's look: "seg" draws every option),
+     `label` (the word on show), `name` (the full one, for the screen reader) and an optional
+     `title`. A TradingView port's row says `tv` (its id in ReplayTvSchema) in place of `key`: its
+     switch is session.prefs.tv[tv].on and a gear before the switch opens its settings. A new
+     indicator is a new entry here: the panel, IND_BOXES, IND_NUMS and IND_SELS follow. */
+  var TVS = window.ReplayTvSchema;
+  var IND_ROWS = [
+    { group: "Sessions", key: "asia", id: "indAsia", name: "Asia range", dot: "--ind-asia" },
+    { group: "Sessions", key: "pdhl", id: "indPdhl", name: "Prior day high / low", dot: "--ind-pdhl" },
+    { group: "Sessions", key: "midnight", id: "indMidnight", name: "Midnight open", dot: "--ind-midnight" },
+    { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--t3",
+      params: [{ key: "fvgFilled", id: "indFvgFilled", type: "checkbox", label: "filled", name: "Include filled gaps" }] },
+    { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t3",
+      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength",
+        title: "Also the swings the term levels are made of" }] },
+    // the anchor's options are syncAnchorMenu's: Auto, then every timeframe from M5 up
+    { group: "Price action", key: "terms", id: "indTerms", name: "Term levels (ITH / LTH)", dot: "--t3",
+      params: [{ key: "termsAnchor", id: "indTermsAnchor", type: "select", label: "LTH", name: "LTH anchor",
+        title: "The timeframe whose gaps make a long-term high or low", options: [["auto", "Auto"]] }] },
+    { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--ind-ema",
+      params: [{ key: "emaLen", id: "indEmaLen", type: "number", min: 2, max: 400, step: 1, label: "length", name: "EMA length" }] },
+    { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--ind-vwap" },
+    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--t3",
+      params: [{ key: "smtFollow", id: "indSmtFollow", type: "checkbox", label: "follow", name: "Follow held levels until taken" }] }
+  ].concat(TVS.LIST.map(function (x) {   // each draws in colours of its own settings: a neutral dot
+    return { group: "TradingView", tv: x.id, id: "tvOn-" + x.id, name: x.name, dot: "--t3" };
+  }));
+  var IND_BOXES = {}, IND_NUMS = {}, IND_SELS = {};   // pref field -> input id: switches and sub-options, numbers, choices
+  IND_ROWS.forEach(function (r) {
+    if (r.key) IND_BOXES[r.key] = r.id;
+    (r.params || []).forEach(function (q) { (q.type === "number" ? IND_NUMS : q.type === "select" ? IND_SELS : IND_BOXES)[q.key] = q.id; });
+  });
+  /* The rows into #indList, once at boot: the inputs are in the document from the start, open or not. */
+  (function renderIndRows() {
+    var list = $("indList"), group = null;
+    function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    IND_ROWS.forEach(function (r) {
+      if (r.group !== group) { group = r.group; list.appendChild(node("div", "mh", group)); }
+      var row = node("div", "irow"), name = node("label", "irow-name"), sw = node("input", "ui-switch"), dot = node("span", "dot");
+      row.setAttribute("data-key", r.key || r.tv);
+      row.setAttribute("data-group", r.group);
+      row.style.setProperty("--dot", "var(" + r.dot + ")");
+      dot.setAttribute("aria-hidden", "true");
+      name.htmlFor = r.id;
+      name.appendChild(dot);
+      name.appendChild(node("span", "irow-text", r.name));
+      row.appendChild(name);
+      if (r.params) {
+        var params = node("span", "irow-params");
+        r.params.forEach(function (q) {
+          var box = node("span", "irow-param"), inp = node(q.type === "select" ? "select" : "input"), lab = node("label", null, q.label);
+          if (q.type === "select") {
+            q.options.forEach(function (o) { var op = node("option", null, o[1]); op.value = o[0]; inp.appendChild(op); });
+            if (q.ui) inp.setAttribute("data-ui", q.ui);
+          } else inp.type = q.type;
+          inp.id = q.id;
+          inp.setAttribute("aria-label", q.name);
+          if (q.title) inp.title = q.title;
+          if (q.type === "number") { inp.min = q.min; inp.max = q.max; inp.step = q.step; }
+          lab.htmlFor = q.id;
+          lab.title = q.name;
+          if (q.type === "checkbox") { box.appendChild(inp); box.appendChild(lab); } else { box.appendChild(lab); box.appendChild(inp); }
+          params.appendChild(box);
+        });
+        row.appendChild(params);
+      }
+      if (r.tv) {   // the port's settings, before its switch
+        var gear = node("button", "tvgear");
+        gear.type = "button";
+        gear.id = "tvSet-" + r.tv;
+        gear.title = "Settings";
+        gear.setAttribute("aria-label", "Settings of " + r.name);
+        gear.innerHTML = Icons.svg("settings");
+        row.appendChild(gear);
+      }
+      sw.type = "checkbox";
+      sw.id = r.id;
+      row.appendChild(sw);
+      list.appendChild(row);
+    });
+  })();
+  /* A row whose parameters leave its name too little room takes them onto a second line under the
+     name (its switch stays on the name's line). Measured on open, when the panel is laid out. */
+  function wrapIndRows() {
+    IND_ROWS.forEach(function (r) {
+      var row = $(r.id).parentNode, text = row.querySelector(".irow-text");
+      if (!r.params || row.hidden) return;
+      row.classList.remove("is-wrap");
+      if (text.scrollWidth > text.clientWidth || row.scrollWidth > row.clientWidth) row.classList.add("is-wrap");
+    });
+  }
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
   function recentBase(v) {
@@ -1983,7 +2228,7 @@
       { follow: session.prefs.ind.smtFollow !== false, now: candles[candles.length - 1].time, digits: v.ref.inst.digits });
   }
   /* --- the TradingView ports (ReplayTvInd): the same candles, plus every revealed base bar --- */
-  var TVI = window.ReplayTvInd, TVS = window.ReplayTvSchema;
+  var TVI = window.ReplayTvInd;
   /* The pane's revealed base bars (context, then the clock's bars up to the cursor), kept per
      pane: extended as the cursor moves on, rebuilt when the series changes or the cursor goes back. */
   function tvBase(p) {
@@ -2039,6 +2284,21 @@
     $("indTermsAnchor").disabled = !on.terms;
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
+    paintIndRows();
+  }
+  /* Each row shows its state (the dot takes its colour while on; a disabled switch greys the row),
+     and the button's chip counts the indicators that are on and not disabled. */
+  function paintIndRows() {
+    var n = 0;
+    IND_ROWS.forEach(function (r) {
+      var sw = $(r.id), row = sw.parentNode;
+      row.classList.toggle("is-on", sw.checked && !sw.disabled);
+      row.classList.toggle("is-off", sw.disabled);
+      if (sw.title) row.firstChild.title = sw.title; else row.firstChild.removeAttribute("title");   // the reason, on the name too
+      if (sw.checked && !sw.disabled) n++;   // only what draws: VWAP without volume, SMT without the index do not
+    });
+    $("indCount").hidden = !n;
+    $("indCount").textContent = n ? String(n) : "";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
   /* The anchor list: Auto, then every timeframe from M5 up; those not longer than the active
@@ -2057,9 +2317,14 @@
       ? pick.label + " is not longer than this chart, so Auto is used here."
       : "The timeframe whose gaps make a long-term high or low";
   }
-  $("indTermsAnchor").addEventListener("change", function () {
-    session.prefs.ind = St.indPrefs(Object.assign({}, session.prefs.ind, { termsAnchor: this.value }));
-    indChanged();
+  Object.keys(IND_SELS).forEach(function (k) {
+    $(IND_SELS[k]).addEventListener("change", function () {
+      var next = {}, v = this.value;
+      Object.keys(session.prefs.ind).forEach(function (x) { next[x] = session.prefs.ind[x]; });
+      next[k] = v;
+      session.prefs.ind = St.indPrefs(next);
+      indChanged();
+    });
   });
   /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
      pane can be switched off again); either way the index is loaded or dropped to match. */
@@ -2074,6 +2339,7 @@
     $(IND_BOXES[k]).addEventListener("change", function () {
       session.prefs.ind[k] = this.checked;
       if (!this.checked) delete session.prefs.ind.hidden[k];   // switched off is off the legend: on again, it is shown
+      paintIndRows();
       indChanged();
     });
   });
@@ -2090,21 +2356,14 @@
     });
     el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
   });
-  /* One row per TradingView port: its switch and the gear that opens its settings. While the
+  /* One row per TradingView port (in IND_ROWS): its switch and the gear that opens its settings. While the
      dialog is open the port is drawn with its values (tvDraft), on or not; Ok stores and saves
      them and switches the port on, Cancel drops them and leaves the stored settings as they were. */
   TVS.LIST.forEach(function (x) {
-    var row = document.createElement("div");
-    row.className = "chk tvrow";
-    row.innerHTML = '<label><input type="checkbox" id="tvOn-' + x.id + '" /> </label>' +
-      '<button type="button" class="tvgear" id="tvSet-' + x.id + '" title="Settings"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">' +
-      '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>';
-    row.querySelector("label").appendChild(document.createTextNode(x.name));
-    row.querySelector("button").setAttribute("aria-label", "Settings of " + x.name);
-    $("tvRows").appendChild(row);
     $("tvOn-" + x.id).addEventListener("change", function () {
       session.prefs.tv[x.id].on = this.checked;
       if (!this.checked) session.prefs.tv[x.id].hidden = false;
+      paintIndRows();
       indChanged();
     });
     $("tvSet-" + x.id).addEventListener("click", function () {
@@ -2121,26 +2380,43 @@
         } });
     });
   });
-  function tvDlgOpen() { var d = $("tvDlg"); return !!(d && d.open); }
-  function indMenuOpen() { return !$("indMenu").hidden; }
-  function closeIndMenu() {
-    if (!indMenuOpen()) return;
-    var inside = $("indMenu").contains(document.activeElement);
-    $("indMenu").hidden = true;
-    $("indBtn").setAttribute("aria-expanded", "false");
-    if (inside) $("indBtn").focus();
+  /* The panel: a popover from #indBtn that keeps its content, so the inputs stay in the document
+     closed (the layout picker's pattern). The search narrows the rows by name; a caption goes with
+     its last row. */
+  function indMenuOpen() { return $("indBtn").getAttribute("aria-expanded") === "true"; }
+  function closeIndMenu() { if (indMenuOpen()) UI.closePopover(true); }
+  function filterInd(q) {
+    var any = false, seen = {};
+    q = q.trim().toLowerCase();
+    IND_ROWS.forEach(function (r) {
+      var hit = !q || r.name.toLowerCase().indexOf(q) >= 0;
+      $(r.id).parentNode.hidden = !hit;
+      if (hit) { any = true; seen[r.group] = true; }
+    });
+    Array.prototype.forEach.call($("indList").querySelectorAll(".mh"), function (h) { h.hidden = !seen[h.textContent]; });
+    $("indNone").hidden = any;
+  }
+  function indKeys() {
+    return Array.prototype.filter.call($("indMenu").querySelectorAll("input"), function (n) { return n.offsetWidth > 0 && !n.disabled; });
   }
   $("indBtn").onclick = function () {
-    if (indMenuOpen()) { closeIndMenu(); return; }
+    if (indMenuOpen()) { UI.closePopover(true); return; }
     syncIndMenu();
-    var m = $("indMenu"), wrap = this.closest(".chartwrap").getBoundingClientRect(), b = this.getBoundingClientRect();
-    m.hidden = false;
-    m.style.top = (b.bottom - wrap.top + 4) + "px";
-    m.style.left = Math.max(4, b.right - wrap.left - m.offsetWidth) + "px";
-    this.setAttribute("aria-expanded", "true");
+    $("indSearch").value = "";
+    filterInd("");
+    UI.popover($("indBtn"), $("indMenu"), { keep: true, cls: "ui-ind" });
+    wrapIndRows();
+    $("indSearch").focus();
   };
-  document.addEventListener("click", function (e) {
-    if (indMenuOpen() && !$("indMenu").contains(e.target) && !$("indBtn").contains(e.target)) closeIndMenu();
+  $("indBtn").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  $("indSearch").addEventListener("input", function () { filterInd(this.value); });
+  $("indMenu").addEventListener("keydown", function (e) {
+    e.stopPropagation();   // the replay's shortcuts (N, Space, arrows…) stay out while the panel has the focus
+    var keys = indKeys(), i = keys.indexOf(document.activeElement);
+    if (e.key === "Tab" && ((!e.shiftKey && i === keys.length - 1) || (e.shiftKey && i === 0))) { e.preventDefault(); UI.closePopover(true); }
+    else if (e.key === "Enter" && document.activeElement && document.activeElement.type === "checkbox") { e.preventDefault(); document.activeElement.click(); }
   });
 
   /* --- the indicator legend (ReplayIndLegend): a row per indicator on the chart, on every pane ---
@@ -2313,6 +2589,7 @@
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
     $("themeBtn").setAttribute("aria-pressed", String(light));
     $("themeBtn").title = light ? "Dark theme" : "Light theme";
+    $("themeBtn").innerHTML = Icons.svg(light ? "moon" : "sun");
     panes.forEach(function (p) { p.applyTheme(PALETTES[light ? "light" : "dark"]); drawIndicators(p); });
   }
   $("themeBtn").onclick = function () { session.prefs.theme = session.prefs.theme === "light" ? "dark" : "light"; save(); applyTheme(); };
@@ -2346,14 +2623,163 @@
   }
   function openStyle() {
     paintCandleForm(candleStyle());
-    if (!$("styleDlg").open) $("styleDlg").showModal();
+    if (!$("styleDlg").open) { $("styleDlg").showModal(); $("csBodyOn").focus(); }   // the first setting, not the close button in the header
   }
   $("styleBtn").onclick = openStyle;
   /* Every change shows on the chart at once: a colour while it is being picked, a switch when flipped. */
   $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
+  /* A primary press outside chart settings, the shortcuts, the trade entry or the symbol search (on the backdrop) closes it.
+     Not the TradingView settings (#tvDlg): there Cancel reverts every edit and Ok stores them, so a
+     stray press must do neither. */
+  ["styleDlg", "keysDlg", "tradeDlg", "symbolDlg"].forEach(function (id) {
+    $(id).addEventListener("pointerdown", function (e) {
+      var r = this.getBoundingClientRect();
+      if (e.button === 0 && e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
+    });
+  });
   $("play").onclick = toggleAuto;
+
+  /* --- the workspace's arrangement in this browser: where the replay bar was dragged and
+     whether the positions are folded. Read once here; written only by a drag, a double-click
+     on the grip or the fold button. */
+  var UI_KEY = "smcreplay.ui";
+  function readUi() {
+    try { var v = JSON.parse(storage.getItem(UI_KEY)); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch (e) { return {}; }
+  }
+  function writeUi(key, value) {
+    var v = readUi();
+    if (value === undefined) delete v[key]; else v[key] = value;
+    try { storage.setItem(UI_KEY, JSON.stringify(v)); } catch (e) { /* storage full or blocked: the arrangement is not kept */ }
+  }
+  var ui0 = readUi();
+  /* The replay bar floats over the charts and is offset from its home by a drag; the offset
+     shown is the wanted one kept on the charts (a smaller window or a taller table moves it in). */
+  var rbWant = { dx: 0, dy: 0 }, rbAt = { dx: 0, dy: 0 };
+  function placeReplayBar(dx, dy) {
+    var bar = $("replaybar");
+    if (!narrowMq.matches) {
+      var p = $("panes").getBoundingClientRect(), r = bar.getBoundingClientRect();
+      var left = r.left - rbAt.dx, top = r.top - rbAt.dy;   // where it sits with no offset
+      if (p.width && r.width) {
+        dx = Math.max(p.left - left, Math.min(p.right - left - r.width, dx));
+        dy = Math.max(p.top - top, Math.min(p.bottom - top - r.height, dy));
+      }
+    }
+    rbAt = { dx: Math.round(dx) || 0, dy: Math.round(dy) || 0 };
+    bar.style.setProperty("--rb-dx", rbAt.dx + "px");
+    bar.style.setProperty("--rb-dy", rbAt.dy + "px");
+  }
+  if (ui0.replay && isFinite(ui0.replay.dx) && isFinite(ui0.replay.dy)) {
+    rbWant = { dx: Number(ui0.replay.dx), dy: Number(ui0.replay.dy) };
+    placeReplayBar(rbWant.dx, rbWant.dy);
+  }
+  /* The charts change size with the window and the table; the bar with its contents (the step list follows the clock). */
+  if (window.ResizeObserver) {
+    var rbObs = new ResizeObserver(function () { placeReplayBar(rbWant.dx, rbWant.dy); });
+    rbObs.observe($("panes"));
+    rbObs.observe($("replaybar"));
+  }
+  (function () {
+    var grip = document.querySelector("#replaybar .rb-grip"), drag = null;
+    grip.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || narrowMq.matches || drag) return;
+      e.preventDefault();
+      if (grip.setPointerCapture) { try { grip.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer has nothing to capture */ } }
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: rbAt.dx, dy: rbAt.dy, moved: false };
+    });
+    grip.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;   // only the pointer that took hold of the grip moves it
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (dx || dy) drag.moved = true;
+      placeReplayBar(drag.dx + dx, drag.dy + dy);
+    });
+    function drop(e) {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      var moved = drag.moved;
+      drag = null;
+      if (!moved) return;
+      rbWant = { dx: rbAt.dx, dy: rbAt.dy };
+      writeUi("replay", rbWant);
+    }
+    grip.addEventListener("pointerup", drop);
+    grip.addEventListener("pointercancel", drop);
+    grip.addEventListener("lostpointercapture", drop);
+    function goHome() {
+      rbWant = { dx: 0, dy: 0 };
+      placeReplayBar(0, 0);
+      writeUi("replay", undefined);
+    }
+    grip.addEventListener("dblclick", goHome);
+    /* On the keyboard: the arrows move it 16px a press, kept on the charts and stored like a drag;
+       Home puts it back. The keys stop here, so → does not also step the replay. */
+    var STEPS = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
+    grip.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;   // ⇧← and the like are the page's own (step back)
+      if (e.key === "Home") { e.preventDefault(); e.stopPropagation(); goHome(); return; }
+      var d = STEPS[e.key];
+      if (!d || narrowMq.matches) return;
+      e.preventDefault();
+      e.stopPropagation();
+      placeReplayBar(rbAt.dx + d[0], rbAt.dy + d[1]);
+      rbWant = { dx: rbAt.dx, dy: rbAt.dy };
+      writeUi("replay", rbWant);
+    });
+  })();
+  /* The positions fold to their head (tabs, balance); the charts take the room. */
+  function foldPositions(shut) {
+    $("positions").classList.toggle("is-collapsed", shut);
+    $("posToggle").setAttribute("aria-expanded", String(!shut));
+    $("posToggle").title = shut ? "Expand the panel" : "Collapse the panel";
+  }
+  if (ui0.pos === false) foldPositions(true);
+  $("posToggle").onclick = function () {
+    var shut = !$("positions").classList.contains("is-collapsed");
+    foldPositions(shut);
+    writeUi("pos", !shut);
+  };
+  /* The side panel shows one of its four views, or none (the charts take its width). The
+     choice is kept per browser once the user has made one; Order is the first view. */
+  var PANELS = ["order", "drawings", "journal", "account"], openPanel = "order";
+  function showPanel(name, user) {
+    if (PANELS.indexOf(name) < 0) name = null;
+    openPanel = name;
+    document.querySelectorAll(".panel .pview").forEach(function (v) { v.hidden = v.getAttribute("data-panel") !== name; });
+    document.querySelectorAll("#dock button[data-panel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-panel") === name)); });
+    document.querySelector(".appmain").classList.toggle("panel-closed", !name);
+    if (user) writeUi("panel", name);
+  }
+  /* An order the user starts from somewhere else (a key, the chart's menu, a position tool, Enter,
+     the quick order's refusal) shows the ticket it went to. An error the replay brings to the ticket
+     on its own changes nothing: the user is looking at another view on purpose. */
+  function showOrder() { if (openPanel !== "order") showPanel("order", true); }
+  if (ui0.panel === null || PANELS.indexOf(ui0.panel) >= 0) showPanel(ui0.panel, false);   // anything else: the first view
+  $("dock").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-panel]");
+    if (b) showPanel(openPanel === b.getAttribute("data-panel") ? null : b.getAttribute("data-panel"), true);
+  });
+  $("dock").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  document.querySelectorAll(".panel .pclose").forEach(function (b) {
+    b.onclick = function () {
+      var name = b.closest(".pview").getAttribute("data-panel");
+      showPanel(null, true);
+      var d = document.querySelector('#dock button[data-panel="' + name + '"]');
+      if (d && d.offsetParent) d.focus();   // the button that opens it again, not the hidden one
+    };
+  });
+  // After ticket.js's own handler (registered earlier): a refused quick order shows its reason, every time.
+  ["qBuy", "qSell"].forEach(function (id) {
+    $(id).addEventListener("click", function () { if ($("ticketError").textContent && !loading()) showOrder(); });
+  });
+  /* A tab of the folded table means "show me this": it unfolds (positions.js switches the tab). */
+  document.querySelector("#positions .ptabs").addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("[role=tab]") || !$("positions").classList.contains("is-collapsed")) return;
+    foldPositions(false);
+    writeUi("pos", true);
+  });
   $("hideBal").onclick = function () { session.prefs.hideBal = !session.prefs.hideBal; refresh(); };
   $("export").onclick = exportCsv;
   $("share").onclick = shareLink;
@@ -2362,16 +2788,110 @@
     if (checkStale()) return;
     // The balance is the start plus the journal: clearing it would hand a started prop
     // session its losses back while the rules keep running.
-    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started."); return; }
-    if (!session.journal.length) { toast("The journal is already empty."); return; }
-    if (!confirm("Clear all " + session.journal.length + " logged trades? This cannot be undone.")) return;
-    session.journal = [];
-    if (Sh) Sh.removeSession(session.id).catch(function () {});
-    refresh();
-    toast("Journal cleared.");
+    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started.", "warn"); return; }
+    if (!session.journal.length) { toast("The journal is already empty.", "warn"); return; }
+    var n = session.journal.length;
+    UI.confirm({ title: "Clear all " + n + " logged " + (n === 1 ? "trade" : "trades") + "?", text: "The journal, its notes and its snapshots go with them. This cannot be undone.", ok: "Clear journal", cancel: "Keep the journal", danger: true }).then(function (yes) {
+      if (!yes || checkStale() || propStarted()) return;   // another tab can change the session while the question is open
+      session.journal = [];
+      if (Sh) Sh.removeSession(session.id).catch(function () {});
+      refresh();
+      toast("Journal cleared.");
+    });
   };
 
   $("symbol").onchange = function () { chartSymbol(this.value); };
+
+  /* --- symbol search: a dialog over the hidden #symbol, which keeps the value ------------ */
+  var SYM_NAMES = { EURUSD: "Euro / US Dollar", GBPUSD: "British Pound / US Dollar", AUDUSD: "Australian Dollar / US Dollar",
+    USDCAD: "US Dollar / Canadian Dollar", USDJPY: "US Dollar / Japanese Yen", XAUUSD: "Gold / US Dollar" };
+  /* The button shows #symbol's value whoever sets it: a pick, the test API, or code (restoreInputs). */
+  function paintSymbolBtn() {
+    var v = $("symbol").value;
+    $("symbolLab").textContent = v;
+    $("symbolBtn").setAttribute("aria-label", v ? "Symbol: " + v : "Symbol");
+  }
+  (function () {
+    var sel = $("symbol"), proto = HTMLSelectElement.prototype;
+    ["value", "selectedIndex"].forEach(function (prop) {
+      var d = Object.getOwnPropertyDescriptor(proto, prop);
+      Object.defineProperty(sel, prop, { configurable: true, enumerable: true,
+        get: function () { return d.get.call(sel); },
+        set: function (v) { d.set.call(sel, v); paintSymbolBtn(); } });
+    });
+    sel.addEventListener("input", paintSymbolBtn);
+    sel.addEventListener("change", paintSymbolBtn);
+  })();
+  /* One row per instrument of the manifest: the symbol, its name, the last price at the replay
+     clock when the session has its bars (else a dash: nothing is loaded for the list), and what a
+     pick does: Open (on the active chart), Watchlist (in the session), Add. */
+  function symbolRows() {
+    var cur = S.inst ? S.inst.symbol : $("symbol").value, mine = session.symbols || [];
+    $("symbolList").innerHTML = instruments.map(function (sym) {
+      var ser = SER[sym], i = ser && session.clockTs != null ? O.idxAt(ser.bars, session.clockTs) : -1;
+      var px = i >= 0 ? Number(ser.bars[i].close).toFixed(ser.inst.digits) : "—";
+      var tag = sym === cur ? ["Open", "is-open"] : mine.indexOf(sym) >= 0 ? ["Watchlist", "is-watch"] : ["Add", ""];
+      return "<button type='button' class='mi' role='option' tabindex='-1' aria-selected='" + (sym === cur) + "' data-sym='" + esc(sym) + "'>" +
+        "<span class='sym-id'>" + esc(sym) + "</span><span class='sym-name'>" + esc(SYM_NAMES[sym] || "") + "</span>" +
+        "<span class='sym-px'>" + px + "</span><span class='sym-tag " + tag[1] + "'>" + tag[0] + "</span></button>";
+    }).join("");
+    filterSymbols();
+  }
+  function shownSymbols() {
+    return Array.prototype.filter.call($("symbolList").querySelectorAll("[role=option]"), function (b) { return !b.hidden; });
+  }
+  function filterSymbols() {
+    var q = $("symbolSearch").value.trim().toLowerCase(), n = 0;
+    $("symbolList").querySelectorAll("[role=option]").forEach(function (b) {
+      var sym = b.dataset.sym, hit = !q || sym.toLowerCase().indexOf(q) >= 0 || (SYM_NAMES[sym] || "").toLowerCase().indexOf(q) >= 0;
+      b.hidden = !hit;
+      if (hit) n += 1;
+    });
+    $("symbolNone").hidden = n > 0;
+  }
+  function openSymbols() {
+    var d = $("symbolDlg");
+    if (d.open || !instruments.length) return;
+    hideChartPopups();
+    $("symbolSearch").value = "";
+    symbolRows();
+    d.showModal();
+    $("symbolBtn").setAttribute("aria-expanded", "true");
+    $("symbolSearch").focus();
+  }
+  function pickSymbol(sym) {
+    var sel = $("symbol");
+    $("symbolDlg").close();
+    if (!sym || sym === sel.value) return;
+    sel.value = sym;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));   // #symbol's onchange: chartSymbol
+  }
+  $("symbolBtn").onclick = openSymbols;
+  $("symbolDlg").addEventListener("close", function () {
+    $("symbolBtn").setAttribute("aria-expanded", "false");
+    if (!document.activeElement || document.activeElement === document.body) $("symbolBtn").focus();
+  });
+  $("symbolSearch").addEventListener("input", filterSymbols);
+  $("symbolList").addEventListener("click", function (e) {
+    var b = e.target.closest("[role=option]");
+    if (b) pickSymbol(b.dataset.sym);
+  });
+  $("symbolDlg").querySelector("[data-close]").onclick = function () { $("symbolDlg").close(); };
+  /* The field keeps the focus while typing; the arrows walk the rows (the list's own keys:
+     arrows, Home / End); a letter typed on a row goes back into the field. Every key stops here,
+     so the page's shortcuts stay out; Escape still closes the dialog (its default action). */
+  $("symbolDlg").addEventListener("keydown", function (e) {
+    var rows = shownSymbols(), at = rows.indexOf(document.activeElement), field = $("symbolSearch"), to = null;
+    e.stopPropagation();
+    if (e.key === "ArrowDown") to = at < 0 ? 0 : Math.min(at + 1, rows.length - 1);
+    else if (e.key === "ArrowUp") { if (at <= 0) { if (at === 0) { e.preventDefault(); field.focus(); } return; } to = at - 1; }
+    else if ((e.key === "Home" || e.key === "End") && at >= 0) to = e.key === "Home" ? 0 : rows.length - 1;
+    else if (e.key === "Enter" && e.target === field) { e.preventDefault(); if (rows.length) pickSymbol(rows[0].dataset.sym); return; }
+    else if (at >= 0 && e.key && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) { field.focus(); return; }
+    else return;
+    e.preventDefault();
+    if (rows[to]) rows[to].focus();
+  });
 
   $("tf").onchange = function () { paneTimeframe(activePane(), this.value); paintTf(); };
 
@@ -2472,11 +2992,13 @@
         var d = findDrawing(ov.id);
         if (!d || d.lock) return;
         var was = typeof d.extendData === "string" ? d.extendData : "";
-        var txt = window.prompt("Label text", was);
-        if (txt == null || !String(txt).trim() || String(txt).trim() === was) return;
-        var after = JSON.parse(JSON.stringify(d));
-        after.extendData = String(txt).trim().slice(0, 80);
-        doCmd({ op: "modify", before: d, after: after });
+        UI.prompt({ title: "Label text", value: was, ok: "Save", maxLength: 80 }).then(function (txt) {
+          var now = findDrawing(ov.id);   // it may have been removed while the dialog was open
+          if (!now || txt == null || !String(txt).trim() || String(txt).trim() === was) return;
+          var after = JSON.parse(JSON.stringify(now));
+          after.extendData = String(txt).trim().slice(0, 80);
+          doCmd({ op: "modify", before: now, after: after });
+        });
       },
     };
     var out = {};
@@ -2548,12 +3070,15 @@
 
   /* A drawing the user just finished on the chart. */
   function onDrawn(ov) {
-    if (Tools.isText(ov.name)) {
-      var txt = window.prompt("Label text", "Note");
-      if (txt == null || !String(txt).trim()) { chart.removeOverlay(ov.id); disarmTool(); return; }
-      chart.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
-      ov = chart.getOverlayById(ov.id);
-    }
+    if (!Tools.isText(ov.name)) { finishDrawn(ov); return; }
+    var pane = chart;   // the answer comes later: the drawing stays with the chart it was made on
+    UI.prompt({ title: "Label text", value: "Note", ok: "Save", maxLength: 80 }).then(function (txt) {
+      if (txt == null || !String(txt).trim()) { pane.removeOverlay(ov.id); disarmTool(); return; }
+      pane.overrideOverlay({ id: ov.id, extendData: String(txt).trim().slice(0, 80) });
+      finishDrawn(pane.getOverlayById(ov.id));
+    });
+  }
+  function finishDrawn(ov) {
     var d = Dr.serialize(ov);
     d.madeAt = curBar() ? curBar().time : null;
     // The layout slot it was made on, also when one chart stands in for the stored layout.
@@ -2575,7 +3100,10 @@
       rail.setArmed(name);
       chart.startTool(name);
     },
-    onFavs: function (count) { $("chart").classList.toggle("hasfav", count > 0); },   // the chart legend moves under the strip
+    onFavs: function (count) {
+      $("chart").classList.toggle("hasfav", count > 0);   // the chart legend moves under the strip
+      if (bar) bar.place();                               // and the drawing bar with it
+    },
   });
 
   /* The toolbar of the one selected drawing, on the active chart. Every change is a command. */
@@ -2652,11 +3180,15 @@
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
-      var where = d.ref ? " <span class='tref'>" + esc(refSym()) + "</span>" : "";   // made on the dollar-index pane
-      return "<li data-id='" + esc(d.id) + "'" + (d.ref ? " data-ref='1'" : "") + "><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + where + "</span>" +
-        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
-        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
-        "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
+      var label = esc(Tools.label(d.name)) + " " + (i + 1);
+      // made on the dollar-index pane: the name, then the index's symbol as a tag
+      var name = d.ref ? "<span class='tlabel'>" + label + "</span><span class='tref'>" + esc(refSym()) + "</span>" : label;
+      var face = window.ReplayRail && Tools.known(d.name) ? ReplayRail.face(d.name) : "";   // fixed pictures, keyed by a known name
+      return "<li data-id='" + esc(d.id) + "'" + (d.ref ? " data-ref='1'" : "") + (visible ? "" : " class='off'") + "><span class='ticon'>" + (face || Icons.svg("pencil")) + "</span>" +
+        "<span class='tname'>" + name + "</span>" +
+        "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + Icons.svg(visible ? "eye" : "eyeoff") + "</button>" +
+        "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + Icons.svg(lock ? "lock" : "unlock") + "</button>" +
+        "<button data-act='remove' aria-label='Remove' title='Remove'>" + Icons.svg("trash") + "</button></li>";
     }).join("");
     $("treeEmpty").hidden = list.length > 0;
   }
@@ -2674,7 +3206,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || legendMenuOpen()) return;
+    if (document.querySelector("dialog[open]") || legendMenuOpen()) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -2696,9 +3228,11 @@
                                    : [["short", "Sell limit", false], ["long", "Buy stop", true]];
     var m = $("ctxmenu");
     delete m.dataset.legend;
-    m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only
-      return "<button role='menuitem' data-k='" + k + "'>" + it[1] + " @ " + fmt(price) + "</button>";
-    }).join("") + (over ? "<hr />" : "") + "<button role='menuitem' data-settings='1'>Chart settings…</button>";
+    m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only: "Buy limit at 1.06120", the side as a tag
+      var w = it[1].split(" ");
+      return "<button class='mi' role='menuitem' data-k='" + k + "'><span class='tag " + (it[0] === "long" ? "up" : "dn") + "'>" + w[0] + "</span> " +
+        "<span class='ctx-l'>" + w[1] + " at " + fmt(price) + "</span></button>";
+    }).join("") + (over ? "<hr />" : "") + "<button class='mi' role='menuitem' data-settings='1'>" + Icons.svg("sliders") + "Chart settings…</button>";
     var off = chartOffset();
     m.style.left = (off.x + e.clientX - rect.left) + "px";
     m.style.top = (off.y + e.clientY - rect.top) + "px";
@@ -2710,13 +3244,15 @@
         var it = items[+b.dataset.k], sign = it[0] === "long" ? 1 : -1;
         // A stop order's entry is beyond the close, so its stop must clear the close too.
         var stop = defaultStopPips() * pip() + (it[2] ? Math.abs(price - curBar().close) : 0);
+        showOrder();
         ticket.setDraftFromLevels({ dir: it[0], entry: price, sl: price - sign * stop, tp: price + sign * 2 * stop });
       };
     });
   }
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
   document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape" || tvDlgOpen()) return;   // in the TradingView settings Escape only cancels them
+    if (e.key !== "Escape") return;
+    if (document.querySelector("dialog[open]")) return;   // Escape closes the top overlay only: the dialog, not the tool or the selection
     if (legendMenuOpen()) { hideLegendMenu(); return; }   // the legend's ⋯ menu alone
     $("ctxmenu").hidden = true;
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
@@ -2725,24 +3261,41 @@
     else { chart.clearSelection(); $("posPlace").hidden = true; syncBar(); }
   });
 
+  /* Which control, if any, holds focus only because the mouse pressed it. Space there is still the
+     page's shortcut; Space on a control reached by Tab (or focused by code) is the control's own. */
+  var OWN_SPACE = "button, summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem], [role=option]";
+  var mouseFocus = null;
+  document.addEventListener("pointerdown", function (e) {
+    mouseFocus = e.target && e.target.closest ? e.target.closest(OWN_SPACE) : null;
+  }, true);
+  document.addEventListener("focusin", function (e) { if (e.target !== mouseFocus) mouseFocus = null; }, true);
+  function keyFocused(el) { return el !== mouseFocus; }
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen() || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
-    // On a legend button Space and Enter press it, and Delete / Backspace must not take a drawing;
-    // the other replay keys act as on any focused button.
-    if (e.target.closest && e.target.closest(".indlegend") &&
-      (e.key === " " || e.key === "Spacebar" || e.key === "Enter" || e.key === "Delete" || e.key === "Backspace")) return;
+    if (document.querySelector("dialog[open]") || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    // A legend button takes Space and Enter as any button does (above and below); Delete and
+    // Backspace on it must never take a drawing.
+    if ((e.key === "Delete" || e.key === "Backspace") && e.target.closest && e.target.closest(".indlegend")) return;
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
     if (e.key === "?") { e.preventDefault(); openKeys(); }
+    else if (e.key === "/") { e.preventDefault(); openSymbols(); }
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
-    else if (k === " " || e.key === "Spacebar") { e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1); }
+    else if (k === " " || e.key === "Spacebar") {
+      // Space presses a button, tab or switch the keyboard is on (as Enter does below): there the
+      // shortcut gives way to the control's own Space. A button that merely kept focus after a
+      // mouse click is not pressed again (a second Space must never place a second order); the
+      // shortcut runs, as it always did.
+      var own = e.target.closest && e.target.closest(OWN_SPACE);
+      if (own && keyFocused(own)) return;
+      e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1);
+    }
     else if (k === "p") { e.preventDefault(); toggleAuto(); }
-    else if (k === "b") { ticket.setDir("long"); }
-    else if (k === "s") { ticket.setDir("short"); }
+    else if (k === "b") { showOrder(); ticket.setDir("long"); }
+    else if (k === "s") { showOrder(); ticket.setDir("short"); }
     else if (k === "r") { randomDate(); }
     else if (k === "j") { jump("session"); }
     else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
@@ -2751,7 +3304,7 @@
       // On a focused button or link Enter already activates it natively (the Place button included);
       // acting here as well would fire its handler twice, or press a second button's action.
       if (tag === "button" || tag === "a" || (e.target.closest && e.target.closest("tr.jrow"))) return;
-      if (!$("enter").disabled) { e.preventDefault(); $("enter").onclick(); }
+      if (!$("enter").disabled) { e.preventDefault(); showOrder(); $("enter").onclick(); }
     }
   });
 
@@ -2774,6 +3327,7 @@
     get chart() { return activePane().chart; }, get S() { return activePane().view; },
     get start() { return loadedStart; }, get keepId() { return keepId; },
     panes: function () { return panes.map(paneInfo); },
+    panel: function (name) { showPanel(name, true); }, panelOpen: function () { return openPanel; },
     activate: function (k) { activate(k); },
     paneChart: function (k) { return panes[k] ? panes[k].chart : null; },
     ind: function () { return activePane().view.ind; },

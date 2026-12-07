@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { tipOf } = require("./tip");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 let errors;
 test.beforeEach(({ page }) => {
@@ -105,7 +106,7 @@ test("VWAP is off for bars without volume", async ({ page }) => {
   await open(page);
   await page.click("#indBtn");
   await expect(page.locator("#indVwap")).toBeDisabled();
-  await expect(page.locator("#indVwap")).toHaveAttribute("title", "This instrument has no volume.");
+  expect(await tipOf(page.locator("#indVwap"))).toBe("This instrument has no volume.");
 });
 
 test("indicators follow a timeframe change, a symbol change and the M1 clock", async ({ page }) => {

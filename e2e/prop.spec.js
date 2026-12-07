@@ -1,4 +1,6 @@
 const { test, expect } = require("@playwright/test");
+const { tipOf } = require("./tip");
+const { panel } = require("./panel");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function propSession(page, daily, symbols) {
@@ -22,6 +24,7 @@ test("a daily-loss breach fails the session and locks ordering", async ({ page }
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await propSession(page, 0.5);
+  await panel(page, "account");
   await expect(page.locator("#propBox")).toBeVisible();
   await expect(page.locator("#propDailyFloor")).toHaveText("$99,500");
   await expect(page.locator("#propBanner")).toBeHidden();
@@ -125,7 +128,7 @@ test("step back is off in a prop session even when flat after a closed trade", a
   expect(await R(page, () => window.__replay.state().open.length)).toBe(0);
   // Flat and past the last close: without prop rules this would step back.
   await expect(page.locator("#prev1")).toBeDisabled();
-  await expect(page.locator("#prev1")).toHaveAttribute("title", "Step back is off in a session with prop rules");
+  expect(await tipOf(page.locator("#prev1"))).toBe("Step back is off in a session with prop rules");
   const clock = await R(page, () => window.__replay.session.clockTs);
   await page.keyboard.press("Shift+ArrowLeft");
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
@@ -242,11 +245,10 @@ test("Reset is refused once a prop session has started: the journal, and so the 
   await page.click("#next1");
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
   const bal = await page.locator("#acct .bal").textContent();
-  let asked = false;
-  page.on("dialog", (d) => { asked = true; d.accept(); });
+  await panel(page, "journal");
   await page.click("#reset");
   await expect(page.locator("#toast")).toContainText("prop");
-  expect(asked).toBe(false);
+  await expect(page.locator("dialog.ui-ask")).toHaveCount(0);
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(1);
   await expect(page.locator("#acct .bal")).toHaveText(bal);
 });

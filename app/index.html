@@ -8,6 +8,7 @@
 <meta name="robots" content="index, follow" />
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
 <link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/ui.css" />
 <link rel="stylesheet" href="../assets/css/app.css" />
 </head>
 <body>
@@ -18,40 +19,39 @@
 <main class="appmain">
   <div class="chartwrap">
     <header class="topbar" aria-label="Chart toolbar">
-      <label for="symbol" class="visually-hidden">Symbol</label>
-      <select id="symbol" aria-label="Instrument"></select>
+      <a class="mark" href="../" data-icon="candles" title="SMC Replay" aria-label="SMC Replay home"></a>
+      <button id="symbolBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="symbolDlg" aria-label="Symbol" title="Symbol search (/)"><span class="tbi" data-icon="search" aria-hidden="true"></span><span class="symlab" id="symbolLab"></span></button>
+      <select id="symbol" class="ui-native" data-ui-native tabindex="-1" aria-hidden="true" aria-label="Instrument"></select>
       <i class="tsep" aria-hidden="true"></i>
       <div id="tfbar" class="tfbar" role="group" aria-label="Chart timeframe"></div>
       <label for="tf" class="visually-hidden">TF</label>
-      <select id="tf" aria-label="Chart timeframe" title="Every timeframe"></select>
+      <select id="tf" aria-label="Chart timeframe" title="Every timeframe" data-ui="arrow"></select>
       <i class="tsep" aria-hidden="true"></i>
       <div class="chartbar" id="chartbar" role="toolbar" aria-label="Chart settings">
       <label for="ctype" class="visually-hidden">Chart type</label>
-      <select id="ctype" aria-label="Chart type">
-        <option value="candles">Candles</option><option value="hollow">Hollow</option><option value="bars">Bars</option>
-        <option value="line">Line</option><option value="area">Area</option><option value="ha">Heikin Ashi</option>
+      <select id="ctype" aria-label="Chart type" data-ui="icon">
+        <option value="candles" data-icon="candles">Candles</option><option value="hollow" data-icon="hollow">Hollow</option><option value="bars" data-icon="bars">Bars</option>
+        <option value="line" data-icon="line">Line</option><option value="area" data-icon="area">Area</option><option value="ha" data-icon="candles">Heikin Ashi</option>
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
       <button id="dxyBtn" aria-pressed="false" disabled title="Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis">DXY</button>
-      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" title="Indicators drawn from the bars revealed so far">Indicators</button>
-      <select id="layoutSel" aria-label="Chart layout" title="Charts on one clock">
+      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" aria-label="Indicators" title="Indicators drawn from the bars revealed so far"><span class="tbi" data-icon="fx" aria-hidden="true"></span><span class="tlab">Indicators</span><span id="indCount" class="indcount" aria-hidden="true" hidden></span></button>
+      <button id="layoutBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Chart layout: 1 chart" title="Charts on one clock"><span class="tbi" id="layoutIc" data-icon="l1" aria-hidden="true"></span><span class="tbi lchev" data-icon="chev" aria-hidden="true"></span></button>
+      <select id="layoutSel" class="ui-native" data-ui-native tabindex="-1" aria-hidden="true">
         <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
       </select>
-      <span class="syncbox" id="syncBox" role="group" aria-label="Sync between charts" hidden>
-        <span class="synclabel" aria-hidden="true">sync</span>
-        <button id="syncSym" aria-pressed="false" title="Sync symbol: a new symbol on the active chart goes to every chart">Sym</button>
-        <button id="syncTf" aria-pressed="false" title="Sync timeframe: a new timeframe on the active chart goes to every chart">TF</button>
-        <button id="syncCross" aria-pressed="true" title="Sync crosshair: show the crosshair at the same time on every chart">Cross</button>
-        <button id="syncDraw" aria-pressed="true" title="Sync drawings: show a symbol's drawings on every chart of that symbol">Draw</button>
-      </span>
       </div>
       <span class="grow"></span>
-      <button id="undoBtn" title="Undo the last drawing change (⌘Z)" aria-label="Undo">↶</button>
-      <button id="redoBtn" title="Redo (⇧⌘Z)" aria-label="Redo">↷</button>
-      <button id="snap" title="Download a PNG of the chart" aria-label="Download a PNG of the chart">⤓</button>
-      <button id="styleBtn" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog">⚙</button>
-      <button id="themeBtn" aria-pressed="false" title="Light theme">☼</button>
-      <button id="keysBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+      <span class="sesschip"><span class="tbi" data-icon="folder" aria-hidden="true"></span><a id="sessLink" href="sessions/" title="Sessions">Default</a></span>
+      <a class="statslink" href="analytics/" aria-label="Stats" title="Journal statistics"><span class="tbi" data-icon="stats" aria-hidden="true"></span><span class="tlab">Stats</span></a>
+      <i class="tsep" aria-hidden="true"></i>
+      <button id="undoBtn" data-icon="undo" title="Undo the last drawing change (⌘Z)" aria-label="Undo"></button>
+      <button id="redoBtn" data-icon="redo" title="Redo (⇧⌘Z)" aria-label="Redo"></button>
+      <i class="tsep" aria-hidden="true"></i>
+      <button id="snap" data-icon="camera" title="Download a PNG of the chart" aria-label="Download a PNG of the chart"></button>
+      <button id="styleBtn" data-icon="sliders" title="Chart settings: candle colours" aria-label="Chart settings" aria-haspopup="dialog"></button>
+      <button id="themeBtn" data-icon="sun" aria-pressed="false" title="Light theme" aria-label="Theme"></button>
+      <button id="keysBtn" data-icon="keys" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"></button>
     </header>
     <div class="rail" role="toolbar" aria-label="Drawing tools">
       <button data-tool="cursor" aria-pressed="true" title="Cursor" aria-label="Cursor"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v8M14 16v8M4 14h8M16 14h8"/></svg></button>
@@ -59,39 +59,67 @@
       <div id="railGroups" class="rgroups"></div>
       <hr />
       <button id="magnet" aria-pressed="false" title="Magnet: off (click to cycle)" aria-label="Magnet"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v9a6 6 0 0012 0V5h-4.5v9a1.5 1.5 0 01-3 0V5z"/><path d="M8 9.5h4.5M15.5 9.5H20"/></svg></button>
-      <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22l1.2-5L17 6.2l3.8 3.8L10 20.8z"/><rect x="15.5" y="18" width="8" height="6" rx="1.2" fill="var(--ink-2)"/><path d="M17.3 18v-1.6a2.2 2.2 0 014.4 0V18"/></svg></button>
+      <button id="keepDraw" aria-pressed="false" title="Keep drawing: re-arm the tool after each drawing (Esc stops)" aria-label="Keep drawing"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22l1.2-5L17 6.2l3.8 3.8L10 20.8z"/><rect x="15.5" y="18" width="8" height="6" rx="1.2" fill="var(--c1)"/><path d="M17.3 18v-1.6a2.2 2.2 0 014.4 0V18"/></svg></button>
       <hr />
       <button id="clearDrawings" title="Remove all drawings" aria-label="Remove all drawings"><svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9h16M11 9V6h6v3M8 9l1 14h10l1-14M12 13v6M16 13v6"/></svg></button>
     </div>
     <div id="panes" class="n1"><div class="pane active" data-k="0"><div id="chart" tabindex="-1"></div></div></div>
     <div class="favbar" id="favbar" hidden aria-label="Favourite tools"></div>
     <div class="flyout" id="flyout" hidden role="menu" aria-label="Drawing tools"></div>
+    <div class="layoutpop" id="layoutPop" hidden role="dialog" aria-label="Chart layout">
+      <div class="lp-h">Charts on one clock</div>
+      <div class="tiles">
+        <button type="button" data-layout="1" aria-pressed="true" aria-label="Single: 1 chart"><span class="pic p1" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Single</span></button>
+        <button type="button" data-layout="2" aria-pressed="false" aria-label="Split: 2 charts"><span class="pic p2" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Split</span></button>
+        <button type="button" data-layout="4" aria-pressed="false" aria-label="Grid: 4 charts"><span class="pic p4" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Grid</span></button>
+      </div>
+      <div class="lp-hr" role="presentation"></div>
+      <div class="lp-h" id="syncHead">Sync between charts</div>
+      <p class="lp-note" id="syncNote">Sync applies to 2 or 4 charts.</p>
+      <div class="syncbox" id="syncBox" role="group" aria-labelledby="syncHead" hidden>
+        <button type="button" id="syncSym" aria-pressed="false" title="Sync symbol: a new symbol on the active chart goes to every chart"><span>Symbol</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncTf" aria-pressed="false" title="Sync timeframe: a new timeframe on the active chart goes to every chart"><span>Timeframe</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncCross" aria-pressed="true" title="Sync crosshair: show the crosshair at the same time on every chart"><span>Crosshair</span><i class="sw" aria-hidden="true"></i></button>
+        <button type="button" id="syncDraw" aria-pressed="true" title="Sync drawings: show a symbol's drawings on every chart of that symbol"><span>Drawings</span><i class="sw" aria-hidden="true"></i></button>
+      </div>
+    </div>
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
     <div id="indMenu" class="indmenu" hidden role="dialog" aria-label="Indicators">
-      <p class="indhead">Sessions</p>
-      <label class="chk"><input type="checkbox" id="indAsia" /> Asia range</label>
-      <label class="chk"><input type="checkbox" id="indPdhl" /> Prior day high / low</label>
-      <label class="chk"><input type="checkbox" id="indMidnight" /> Midnight open</label>
-      <p class="indhead">Price action</p>
-      <label class="chk"><input type="checkbox" id="indFvg" /> Fair value gaps</label>
-      <label class="chk sub"><input type="checkbox" id="indFvgFilled" /> include filled gaps</label>
-      <label class="chk"><input type="checkbox" id="indStructure" /> Swings, BOS and MSS</label>
-      <div class="chk sub"><label for="indSwing">Swing strength</label> <input type="number" id="indSwing" min="1" max="5" step="1" title="Also the swings the term levels are made of" /></div>
-      <label class="chk"><input type="checkbox" id="indTerms" /> Term levels (ITH / LTH)</label>
-      <div class="chk sub"><label for="indTermsAnchor">LTH anchor</label>
-        <select id="indTermsAnchor" title="The timeframe whose gaps make a long-term high or low"><option value="auto">Auto</option></select></div>
-      <p class="indhead">Lines</p>
-      <div class="chk"><label><input type="checkbox" id="indEma" /> EMA</label> <label for="indEmaLen" class="visually-hidden">EMA length</label><input type="number" id="indEmaLen" min="2" max="400" step="1" /></div>
-      <label class="chk"><input type="checkbox" id="indVwap" /> VWAP</label>
-      <p class="indhead">Intermarket</p>
-      <label class="chk"><input type="checkbox" id="indSmt" /> SMT divergence (DXY)</label>
-      <label class="chk sub"><input type="checkbox" id="indSmtFollow" /> follow held levels until taken</label>
-      <p class="indhead">TradingView</p>
-      <div id="tvRows"></div>
-      <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN. The TradingView ports follow each script's own rules; sessions draw up to H4 and ranges up to H1.</p>
+      <div class="ind-head">
+        <span class="ind-title">Indicators</span>
+        <div class="ind-fld"><span class="tbi" data-icon="search" aria-hidden="true"></span><input id="indSearch" type="text" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search indicators" aria-controls="indList" /></div>
+      </div>
+      <div id="indList" class="ind-list"></div>
+      <p class="ind-none" id="indNone" hidden>No indicator matches.</p>
+      <p class="ind-foot hint">Drawn from revealed bars only. Session levels and VWAP are left off D1, W1 and MN. The TradingView ports follow each script's own rules; sessions draw up to H4 and ranges up to H1.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
+    <div class="quicktrade" id="quicktrade" role="group" aria-label="Quick order">
+      <button id="qSell" class="qs" disabled><small>SELL</small><b id="qBid">—</b></button>
+      <div class="ql">
+        <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" title="Lots" size="4" />
+        <label class="qbr" title="With the default stop and a 2R target"><input type="checkbox" id="qBrackets" checked /> stop / 2R</label>
+      </div>
+      <button id="qBuy" class="qb" disabled><small>BUY</small><b id="qAsk">—</b></button>
+    </div>
+    <div class="replaybar" id="replaybar" role="group" aria-label="Replay">
+      <button type="button" class="rb-grip" data-icon="grip" aria-label="Move the replay bar" title="Drag, or use the arrow keys; double-click or Home to put it back"></button>
+      <button id="prev1" class="rb-sq" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules" aria-label="Step back"><span class="rbi" data-icon="stepb" aria-hidden="true"></span></button>
+      <button id="play" class="rb-play" disabled title="Play/pause (P)"><span class="rbi" data-icon="play" aria-hidden="true"></span><span class="visually-hidden">Auto</span></button>
+      <button id="next1" class="rb-sq" disabled title="Reveal the next bar (N or →)" aria-label="Next bar"><span class="rbi" data-icon="stepf" aria-hidden="true"></span></button>
+      <button id="next10" disabled title="Reveal ten bars" aria-label="Ten bars"><span class="rbi" data-icon="skip" aria-hidden="true"></span><span>10</span></button>
+      <i class="tsep" aria-hidden="true"></i>
+      <label for="speed" class="visually-hidden">Playback speed</label>
+      <select id="speed" aria-label="Playback speed">
+        <option value="700">0.5×</option>
+        <option value="350" selected>1×</option>
+        <option value="150">2×</option>
+        <option value="60">5×</option>
+      </select>
+      <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
+      <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
+    </div>
     <div class="rangebar" id="rangebar" role="toolbar" aria-label="Visible range, session date and price scale">
       <div id="ranges" class="ranges" role="group" aria-label="Visible range">
         <button data-range="1" title="Show the last day">1D</button><button data-range="5" title="Show the last 5 days">5D</button><button data-range="30" title="Show the last month">1M</button><button data-range="91" title="Show the last 3 months">3M</button><button data-range="182" title="Show the last 6 months">6M</button><button data-range="365" title="Show the last year">1Y</button><button data-range="0" title="Show every bar">All</button>
@@ -100,7 +128,7 @@
       <label for="start" class="visually-hidden">From</label>
       <input type="date" id="start" aria-label="Session start date" title="Session start date" />
       <button id="load" class="btn-amber">Load</button>
-      <button id="random" class="btn-ghost" title="Jump to a random date (R)">Random</button>
+      <button id="random" class="btn-ghost" data-icon="dice" title="Jump to a random date (R)" aria-label="Random date"></button>
       <span class="grow"></span>
       <p class="clock" id="clock" role="status" aria-live="polite">Loading instruments…</p>
       <span class="tag clkbadge" id="clockBadge"></span>
@@ -114,217 +142,254 @@
       </div>
     </div>
     <section id="positions" class="positions" aria-label="Positions and orders">
-      <nav class="ptabs" role="tablist">
-        <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
-        <button role="tab" data-tab="pending" aria-selected="false">Orders <span class="count">0</span></button>
-        <button role="tab" data-tab="closed" aria-selected="false">History <span class="count">0</span></button>
-      </nav>
+      <div class="phead">
+        <nav class="ptabs" role="tablist">
+          <button role="tab" data-tab="open" aria-selected="true">Positions <span class="count">0</span></button>
+          <button role="tab" data-tab="pending" aria-selected="false">Orders <span class="count">0</span></button>
+          <button role="tab" data-tab="closed" aria-selected="false">History <span class="count">0</span></button>
+        </nav>
+        <span class="grow"></span>
+        <div class="acct" id="acct" aria-live="polite">
+          <span class="bal">—</span><span class="eq"></span>
+          <button id="hideBal" class="btn-ghost" data-icon="eye" title="Hide balances" aria-label="Hide balances"></button>
+        </div>
+        <button id="posToggle" type="button" class="ptoggle" data-icon="chev" aria-expanded="true" aria-controls="ptable" aria-label="Positions panel" title="Collapse the panel"></button>
+      </div>
       <div class="ptable" id="ptable"></div>
     </section>
-    <footer class="quickbar" id="quickbar">
-      <div class="pgroup">
-        <button id="qBuy" class="btn-go" disabled>Buy</button><button id="qSell" class="btn-sell" disabled>Sell</button>
-        <input id="qLots" inputmode="decimal" value="1" aria-label="Quick lots" size="4" /> lots
-        <label class="chk"><input type="checkbox" id="qBrackets" checked /> default stop/2R</label>
-      </div>
-      <div class="pgroup replay" role="group" aria-label="Replay">
-        <button id="prev1" class="btn-go" disabled title="Step back (⇧←) — only while flat, never before your last order, and off with prop rules">◀</button>
-        <button id="play" class="btn-go" disabled title="Play/pause (P)">Auto</button>
-        <label for="speed" class="visually-hidden">Playback speed</label>
-        <select id="speed" aria-label="Playback speed">
-          <option value="700">0.5×</option>
-          <option value="350" selected>1×</option>
-          <option value="150">2×</option>
-          <option value="60">5×</option>
-        </select>
-        <button id="next1" class="btn-go" disabled title="Reveal the next bar (N or →)">▶ Next</button>
-        <button id="next10" class="btn-go" disabled title="Reveal ten bars">▶▶ +10</button>
-        <select id="stepSel" aria-label="Step size"><option value="clock">step: 5m</option><option value="sync">step: chart TF</option></select>
-        <select id="jumpSel" aria-label="Jump to"><option value="">jump…</option><option value="session">next session</option><option value="asia">Asia 19:00 ET</option><option value="london">London KZ</option><option value="ny">New York KZ</option><option value="dayOpen">next day 17:00 ET</option></select>
-      </div>
-      <div class="acct" id="acct" aria-live="polite">
-        <span class="bal">—</span><span class="eq"></span>
-        <button id="hideBal" class="btn-ghost" title="Hide balances" aria-label="Hide balances">◐</button>
-      </div>
-    </footer>
   </div>
 
   <aside class="panel" aria-label="Trading panel">
-    <div class="panelhead">
-      <a class="brand" href="../">SMC&nbsp;Replay <span>app</span></a>
-      <span class="grow"></span>
-      <a id="sessLink" class="sesslink" href="sessions/" title="Sessions">Default</a>
-      <a class="sesslink" href="analytics/" title="Journal statistics">Stats</a>
-    </div>
     <p class="banner bad" id="staleBanner" role="alert" hidden>This session was changed or deleted in another tab. Reload to continue.</p>
     <p class="banner" id="propBanner" role="status" hidden></p>
-    <section class="box" id="propBox" hidden>
-      <h2>Prop rules</h2>
-      <dl class="statgrid">
-        <div><dt>Daily floor</dt><dd id="propDailyFloor">—</dd></div>
-        <div><dt>Max-loss floor</dt><dd id="propMaxFloor">—</dd></div>
-        <div><dt>Target</dt><dd id="propTargetAt">—</dd></div>
-      </dl>
-      <p class="hint">Floors are tested on the worst equity inside each bar. The day resets at 00:00 Prague.</p>
-    </section>
-
-    <section class="box" id="watchBox">
-      <h2>Watchlist</h2>
-      <ul class="watch" id="watch" aria-label="Symbols in this session"></ul>
-      <p class="hint"><kbd>Space</kbd> / <kbd>⇧</kbd><kbd>Space</kbd> switch symbol. Pick another symbol in the toolbar to add it.</p>
-    </section>
-
-    <section class="box">
-      <h2>New order</h2>
-      <div class="seg" id="dirseg" role="group" aria-label="Direction">
-        <button data-dir="long" aria-pressed="true">Buy</button><button data-dir="short" aria-pressed="false">Sell</button>
-      </div>
-      <div class="seg" id="typeseg" role="group" aria-label="Order type">
-        <button data-type="market" aria-pressed="true">Market</button><button data-type="limit" aria-pressed="false">Limit</button><button data-type="stop" aria-pressed="false">Stop</button>
-      </div>
-      <div class="fields">
-        <div class="field"><label for="entry">Entry</label><input id="entry" inputmode="decimal" /></div>
-        <div class="field"><label for="sizeValue">Size</label>
-          <div class="combo"><input id="sizeValue" inputmode="decimal" value="1" />
-            <select id="sizeMode" aria-label="Size mode"><option value="pct">% risk</option><option value="cash">$ risk</option><option value="lots">lots</option></select></div></div>
-        <div class="seg" id="riskQuick" role="group" aria-label="Quick risk">
-          <button data-risk="0.25">0.25%</button><button data-risk="0.5">0.5%</button><button data-risk="1">1%</button><button data-risk="2">2%</button></div>
-        <div class="field"><label for="slValue">Stop</label>
-          <div class="combo"><input id="slValue" inputmode="decimal" />
-            <select id="slMode" aria-label="Stop mode"><option value="price">price</option><option value="pips">pips</option><option value="cash">$</option></select></div></div>
-        <div class="field"><label for="riskBase">Risk of</label>
-          <select id="riskBase"><option value="initial">initial balance</option><option value="current">current balance</option></select></div>
-      </div>
-      <div id="legs" class="legs" aria-label="Take-profit legs"></div>
-      <button id="addLeg" class="btn-ghost">+ partial</button>
-      <label class="chk"><input type="checkbox" id="beOn" /> Auto-breakeven at <input id="beValue" value="1" size="3" aria-label="Breakeven trigger in R" /> R, offset <input id="beOffset" value="0" size="3" aria-label="Breakeven offset in pips" /> pips</label>
-      <div class="fields"><div class="field"><label for="tags">Tags</label><input id="tags" placeholder="comma,separated" /></div>
-        <div class="field"><label for="model">Model</label><select id="model"><option value="">—</option><option>OFC</option><option>Judas</option><option>Raid</option><option>Sweep-Fade</option><option>Other</option></select></div></div>
-      <div id="checklist" class="checklist" hidden aria-label="Strategy checklist"></div>
-      <p class="readout" id="sizing" aria-live="polite"></p>
-      <p class="error" id="ticketError" role="alert"></p>
-      <div class="actions"><button id="enter" class="btn-amber" disabled title="Market at the close, or a resting limit/stop order">Place order</button></div>
-      <p class="hint">
-        <kbd>N</kbd> next bar · <kbd>P</kbd> auto · <kbd>B</kbd> buy · <kbd>S</kbd> sell · <kbd>R</kbd> random date.
-        Stop and target lines on open orders are draggable. The default stop is sized from recent range, with a 2R target.
-      </p>
-    </section>
-
-    <section class="box">
-      <h2>Account</h2>
-      <div class="fields">
-        <div class="field"><label for="startBal">Starting balance $</label><input id="startBal" inputmode="decimal" /></div>
-        <div class="field"><label for="costPreset">Costs</label><select id="costPreset"></select></div>
-      </div>
-      <div class="fields" id="customCosts" hidden>
-        <div class="field"><label for="cSpreadKz">Spread KZ</label><input id="cSpreadKz" inputmode="decimal" /></div>
-        <div class="field"><label for="cSpreadOff">Spread off-KZ</label><input id="cSpreadOff" inputmode="decimal" /></div>
-        <div class="field"><label for="cMkt">Market slip</label><input id="cMkt" inputmode="decimal" /></div>
-        <div class="field"><label for="cStop">Stop slip</label><input id="cStop" inputmode="decimal" /></div>
-        <div class="field"><label for="cComm">$/lot/side</label><input id="cComm" inputmode="decimal" /></div>
-      </div>
-      <p class="hint">Research = the backtester's cost model. "Off" is frictionless — results will look better than any broker. The starting balance can only change while no order exists, and not once a prop session has started.</p>
-    </section>
-
-    <section class="box">
-      <h2>Drawings</h2>
-      <ul class="tree" id="tree" aria-label="Drawings on this symbol"></ul>
-      <p class="empty" id="treeEmpty">No drawings on this symbol. Use the rail on the left; <kbd>⌘Z</kbd> undoes, <kbd>⇧⌘Z</kbd> redoes.</p>
-    </section>
-
-    <section class="box">
-      <h2>Journal <button id="reset" class="btn-ghost" style="font-size:.6rem;padding:2px 6px">Reset</button></h2>
-      <p class="warn" id="mixedWarn" hidden>Mixed cost presets — compare like with like.</p>
-      <dl class="statgrid" id="stats"></dl>
-      <table>
-        <caption class="visually-hidden">Logged practice trades</caption>
-        <thead>
-          <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">$</th><th scope="col">MFE</th><th scope="col">Costs</th><th scope="col">Exit</th></tr>
-        </thead>
-        <tbody id="tradelog"></tbody>
-      </table>
-      <p class="empty" id="logempty">No trades logged yet.</p>
-      <div class="actions">
-        <button id="export">Export CSV</button>
-        <button id="share">Copy link</button>
+    <section class="pview" data-panel="order" aria-label="Order">
+      <header class="phd"><h2>Order</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
+      <div class="pbody">
+        <section class="box" id="watchBox">
+          <h2 class="visually-hidden">Watchlist</h2>
+          <ul class="watch" id="watch" aria-label="Symbols in this session"></ul>
+        </section>
+        <section class="box ticket">
+          <div class="sides" id="dirseg" role="group" aria-label="Direction">
+            <button type="button" class="sd sell" data-dir="short" aria-pressed="false"><small>SELL</small><b id="tBid">—</b></button><button type="button" class="sd buy" data-dir="long" aria-pressed="true"><small>BUY</small><b id="tAsk">—</b></button>
+            <span class="spr" id="tSpread" title="Spread in pips">—</span>
+          </div>
+          <div class="seg" id="typeseg" role="group" aria-label="Order type">
+            <button type="button" data-type="market" aria-pressed="true">Market</button><button type="button" data-type="limit" aria-pressed="false">Limit</button><button type="button" data-type="stop" aria-pressed="false">Stop</button>
+          </div>
+          <div class="tf"><label class="lbl" for="entry">Entry</label>
+            <div class="fld"><input id="entry" inputmode="decimal" /><button type="button" class="st" data-step="-1" aria-label="Entry one pip lower" title="One pip lower">−</button><button type="button" class="st" data-step="1" aria-label="Entry one pip higher" title="One pip higher">+</button></div></div>
+          <div class="tf"><label class="lbl" for="sizeValue">Size</label>
+            <div class="fld"><input id="sizeValue" inputmode="decimal" value="1" /><select id="sizeMode" data-ui="seg" aria-label="Size mode"><option value="pct">%</option><option value="cash">$</option><option value="lots">lots</option></select></div>
+            <div class="riskrow"><div class="chips" id="riskQuick" role="group" aria-label="Quick risk">
+              <button type="button" class="chipb" data-risk="0.25">0.25%</button><button type="button" class="chipb" data-risk="0.5">0.5%</button><button type="button" class="chipb" data-risk="1">1%</button><button type="button" class="chipb" data-risk="2">2%</button></div><span class="grow"></span><label class="riskof" for="riskBase">of</label><select id="riskBase" aria-label="Risk of" title="Risk as a share of the initial or the current balance"><option value="initial">initial</option><option value="current">current</option></select></div></div>
+          <div class="tf"><label class="lbl" for="slValue">Stop loss</label>
+            <div class="fld"><input id="slValue" inputmode="decimal" /><select id="slMode" data-ui="seg" aria-label="Stop mode"><option value="pips">pips</option><option value="price">price</option><option value="cash">$</option></select></div></div>
+          <div class="tf"><span class="lbl">Take profit</span>
+            <div id="legs" class="legs" aria-label="Take-profit legs"></div>
+            <button type="button" id="addLeg" class="btn-ghost addleg"><span class="bic" data-icon="plus"></span>Partial target</button></div>
+          <div class="berow"><label for="beOn">Breakeven at</label><input id="beValue" value="1" size="3" aria-label="Breakeven trigger in R" /><span>R +</span><input id="beOffset" value="0" size="3" aria-label="Breakeven offset in pips" /><span>pips</span><span class="grow"></span><input type="checkbox" class="sw" id="beOn" aria-label="Auto-breakeven" /></div>
+          <div class="sum" id="sizing" aria-live="polite"></div>
+          <div class="g2"><div class="tf"><label class="lbl" for="tags">Tags</label><div class="fld"><input id="tags" placeholder="comma,separated" /></div></div>
+            <div class="tf"><label class="lbl" for="model">Model</label><select id="model"><option value="">—</option><option>OFC</option><option>Judas</option><option>Raid</option><option>Sweep-Fade</option><option>Other</option></select></div></div>
+          <div id="checklist" class="checklist" hidden aria-label="Strategy checklist"></div>
+          <p class="error" id="ticketError" role="alert"></p>
+          <button type="button" id="enter" class="cta" disabled title="Market at the close, or a resting limit/stop order">Place order</button>
+        </section>
       </div>
     </section>
-
-    <p class="hint">
-      Educational practice only — not financial advice, and not a broker.
-      <a href="../docs/">How fills are priced</a> · <a href="../">About the project</a>
-    </p>
+    <section class="pview" data-panel="drawings" aria-label="Drawings" hidden>
+      <header class="phd"><h2>Drawings</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
+      <div class="pbody">
+        <ul class="tree" id="tree" aria-label="Drawings on this symbol"></ul>
+        <p class="empty center" id="treeEmpty">No drawings on this symbol. Use the rail on the left; <kbd>⌘Z</kbd> undoes, <kbd>⇧⌘Z</kbd> redoes.</p>
+      </div>
+    </section>
+    <section class="pview" data-panel="journal" aria-label="Journal" hidden>
+      <header class="phd"><h2>Journal</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
+      <div class="pbody">
+        <p class="warn" id="mixedWarn" hidden>Mixed cost presets — compare like with like.</p>
+        <dl class="statgrid" id="stats"></dl>
+        <table class="jtbl">
+          <caption class="visually-hidden">Logged practice trades</caption>
+          <thead>
+            <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">$</th><th class="xc" scope="col">MFE</th><th class="xc" scope="col">Costs</th><th scope="col">Exit</th></tr>
+          </thead>
+          <tbody id="tradelog"></tbody>
+        </table>
+        <p class="empty center" id="logempty">No trades logged yet.</p>
+        <div class="jacts">
+          <div class="g2">
+            <button id="export" type="button"><span class="bic" data-icon="download"></span>Export CSV</button>
+            <button id="share" type="button"><span class="bic" data-icon="link"></span>Copy link</button>
+          </div>
+          <button id="reset" class="quiet-danger" type="button" title="Delete every logged trade in this session"><span class="bic" data-icon="trash"></span>Clear journal</button>
+        </div>
+      </div>
+    </section>
+    <section class="pview" data-panel="account" aria-label="Account" hidden>
+      <header class="phd"><h2>Account</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
+      <div class="pbody">
+        <section class="box acctbox">
+          <div class="g2">
+            <div class="tf"><label class="lbl" for="startBal">Starting balance</label><div class="fld"><span class="pre">$</span><input id="startBal" inputmode="decimal" /></div></div>
+            <div class="tf"><label class="lbl" for="costPreset">Costs</label><select id="costPreset"></select></div>
+          </div>
+          <dl class="statgrid" id="costFigs" aria-label="The preset's costs"></dl>
+          <div class="g2" id="customCosts" hidden>
+            <div class="tf"><label class="lbl" for="cSpreadKz">Killzone spread</label><div class="fld"><input id="cSpreadKz" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cSpreadOff">Spread outside</label><div class="fld"><input id="cSpreadOff" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cMkt">Market slip</label><div class="fld"><input id="cMkt" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cStop">Stop slip</label><div class="fld"><input id="cStop" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cComm">Commission</label><div class="fld"><input id="cComm" inputmode="decimal" /><span class="u">$/lot/side</span></div></div>
+          </div>
+          <p class="note">Spreads and slippage are in pips. The balance is fixed once the first order exists.</p>
+        </section>
+        <section class="box" id="propBox" hidden>
+          <h2>Prop rules</h2>
+          <div class="prow"><div class="prl"><span>Daily loss floor</span><b id="propDailyFloor">—</b></div>
+            <div class="prog dn" id="propDailyBar" role="progressbar" aria-label="Share of the day's loss room used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
+          <div class="prow"><div class="prl"><span>Max loss floor</span><b id="propMaxFloor">—</b></div>
+            <div class="prog dn" id="propMaxBar" role="progressbar" aria-label="Share of the overall loss room used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
+          <div class="prow"><div class="prl"><span>Profit target</span><b id="propTargetAt">—</b></div>
+            <div class="prog up" id="propTargetBar" role="progressbar" aria-label="Share of the profit target reached" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
+        </section>
+        <p class="hint">
+          Educational practice only — not financial advice, and not a broker.
+          <a href="../docs/">How fills are priced</a> · <a href="../">About the project</a>
+        </p>
+      </div>
+    </section>
   </aside>
+  <nav id="dock" class="dock" aria-label="Side panels">
+    <button type="button" data-panel="order" aria-pressed="true" data-icon="ticket" aria-label="Order ticket" title="Order ticket"></button>
+    <button type="button" data-panel="drawings" aria-pressed="false" data-icon="layers" aria-label="Drawings" title="Drawings"></button>
+    <button type="button" data-panel="journal" aria-pressed="false" data-icon="book" aria-label="Journal" title="Journal"></button>
+    <button type="button" data-panel="account" aria-pressed="false" data-icon="wallet" aria-label="Account and costs" title="Account and costs"></button>
+  </nav>
 </main>
 
-<dialog id="styleDlg" class="keys styledlg" aria-labelledby="styleTitle">
-  <h2 id="styleTitle">Chart settings</h2>
-  <h3>Candles</h3>
-  <div class="srow" role="group" aria-label="Body">
-    <label class="chk"><input type="checkbox" id="csBodyOn" /> Body</label>
-    <input type="color" id="csBodyUp" aria-label="Body colour of a rising candle" title="Rising" />
-    <input type="color" id="csBodyDown" aria-label="Body colour of a falling candle" title="Falling" />
-  </div>
-  <div class="srow" role="group" aria-label="Borders">
-    <label class="chk"><input type="checkbox" id="csBorderOn" /> Borders</label>
-    <input type="color" id="csBorderUp" aria-label="Border colour of a rising candle" title="Rising" />
-    <input type="color" id="csBorderDown" aria-label="Border colour of a falling candle" title="Falling" />
-  </div>
-  <div class="srow" role="group" aria-label="Wick">
-    <label class="chk"><input type="checkbox" id="csWickOn" /> Wick</label>
-    <input type="color" id="csWickUp" aria-label="Wick colour of a rising candle" title="Rising" />
-    <input type="color" id="csWickDown" aria-label="Wick colour of a falling candle" title="Falling" />
-  </div>
-  <label class="chk"><input type="checkbox" id="csPrevClose" /> Colour bars by the previous close</label>
-  <p class="hint">Applies to candles, hollow candles, bars and Heikin Ashi, on every chart and in every session in this browser. The first colour of a pair is for rising candles, the second for falling ones.</p>
-  <div class="actions">
-    <button id="styleReset" class="btn-ghost">Reset to defaults</button>
-    <form method="dialog"><button id="styleClose" class="btn-amber">Close</button></form>
-  </div>
+<dialog id="symbolDlg" class="dlg symdlg" aria-label="Symbol search">
+  <header>
+    <span class="tbi" data-icon="search" aria-hidden="true"></span>
+    <input id="symbolSearch" class="bare" type="text" autocomplete="off" spellcheck="false" placeholder="Search symbols" aria-label="Search symbols" aria-controls="symbolList" />
+    <button type="button" class="dlg-x" data-close aria-label="Close" title="Close (Esc)"><kbd class="kbd">Esc</kbd></button>
+  </header>
+  <div class="dlg-body"><div id="symbolList" role="listbox" aria-label="Instruments"></div><p class="dlg-empty" id="symbolNone" hidden>No instrument matches.</p></div>
+  <footer><kbd class="kbd">↑↓</kbd> move <kbd class="kbd">↵</kbd> open on the active chart <kbd class="kbd">Esc</kbd> close</footer>
 </dialog>
 
-<dialog id="keysDlg" class="keys" aria-label="Keyboard shortcuts">
-  <h2>Keyboard shortcuts</h2>
-  <table>
-    <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat; off with prop rules)</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
-    <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
-    <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>
-    <tr><td><kbd>B</kbd> / <kbd>S</kbd></td><td>Ticket to buy / sell</td></tr>
-    <tr><td><kbd>Enter</kbd></td><td>Place the order</td></tr>
-    <tr><td><kbd>E</kbd></td><td>Close every open position</td></tr>
-    <tr><td><kbd>R</kbd></td><td>Random date</td></tr>
-    <tr><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo the last drawing change</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></td><td>Redo</td></tr>
-    <tr><td><kbd>Delete</kbd></td><td>Remove the selected drawing (⌘Z brings it back)</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Close menus; drop the armed tool, then the selection</td></tr>
-    <tr><td><kbd>?</kbd></td><td>This sheet</td></tr>
-    <tr><td>Click a chart</td><td>Make it the active chart (2 or 4 charts): the top bar, ticket and tools work on it</td></tr>
-  </table>
-  <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
-  <form method="dialog"><button class="btn-ghost">Close</button></form>
-</dialog>
-<dialog id="tradeDlg" class="trade" aria-label="Trade entry">
-  <h2 id="tdTitle"></h2>
-  <p class="readout" id="tdFacts"></p>
-  <img id="tdShot" alt="Chart at the close of this trade" hidden />
-  <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
-  <label for="tdNotes">Notes</label>
-  <textarea id="tdNotes" rows="5" maxlength="4000" placeholder="What did you see? What would you do again?"></textarea>
-  <label for="tdTags">Tags</label>
-  <input id="tdTags" placeholder="comma,separated" />
-  <div class="actions">
-    <button id="tdPrev" class="btn-ghost">← Previous</button>
-    <button id="tdNext" class="btn-ghost">Next →</button>
-    <button id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
-    <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+<dialog id="styleDlg" class="dlg styledlg" aria-labelledby="styleTitle">
+  <header>
+    <h2 id="styleTitle">Chart settings</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <p class="cap">Candles</p>
+    <div class="srow" role="group" aria-label="Body">
+      <label class="chk"><input type="checkbox" id="csBodyOn" /> Body</label>
+      <input type="color" id="csBodyUp" aria-label="Body colour of a rising candle" title="Rising" />
+      <input type="color" id="csBodyDown" aria-label="Body colour of a falling candle" title="Falling" />
+    </div>
+    <div class="srow" role="group" aria-label="Borders">
+      <label class="chk"><input type="checkbox" id="csBorderOn" /> Borders</label>
+      <input type="color" id="csBorderUp" aria-label="Border colour of a rising candle" title="Rising" />
+      <input type="color" id="csBorderDown" aria-label="Border colour of a falling candle" title="Falling" />
+    </div>
+    <div class="srow" role="group" aria-label="Wick">
+      <label class="chk"><input type="checkbox" id="csWickOn" /> Wick</label>
+      <input type="color" id="csWickUp" aria-label="Wick colour of a rising candle" title="Rising" />
+      <input type="color" id="csWickDown" aria-label="Wick colour of a falling candle" title="Falling" />
+    </div>
+    <label class="swrow" for="csPrevClose"><span>Colour bars by the previous close</span><input type="checkbox" class="ui-switch" id="csPrevClose" /></label>
+    <p class="hint">Applies to candles, hollow candles, bars and Heikin Ashi, on every chart and in every session in this browser. The first colour of a pair is for rising candles, the second for falling ones.</p>
   </div>
+  <footer>
+    <button type="button" id="styleReset" class="btn-ghost">Reset to defaults</button>
+    <form method="dialog" class="dlg-acts"><button id="styleClose" class="btn-amber">Done</button></form>
+  </footer>
+</dialog>
+
+<dialog id="keysDlg" class="dlg dlg-wide keysdlg" aria-labelledby="keysTitle">
+  <header>
+    <h2 id="keysTitle">Keyboard shortcuts</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <div class="keycol">
+    <section class="keygrp" aria-labelledby="kgReplay">
+      <h3 class="cap" id="kgReplay">Replay</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">N</kbd></span><span class="kc"><kbd class="kbd">→</kbd></span></td><td>Next bar (or chart timeframe, per step size)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">←</kbd></span></td><td>Step back (only while flat; off with prop rules)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">P</kbd></span></td><td>Auto play / pause</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">J</kbd></span></td><td>Jump to the next session</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">R</kbd></span></td><td>Random date</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Space</kbd></span><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">Space</kbd></span></td><td>Next symbol in the watchlist; the previous one</td></tr>
+      </table>
+    </section>
+    <section class="keygrp" aria-labelledby="kgOrders">
+      <h3 class="cap" id="kgOrders">Orders</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">B</kbd></span><span class="kc"><kbd class="kbd">S</kbd></span></td><td>Ticket to buy / sell</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Enter</kbd></span></td><td>Place the order</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">E</kbd></span></td><td>Close every open position</td></tr>
+      </table>
+    </section>
+    </div>
+    <div class="keycol">
+    <section class="keygrp" aria-labelledby="kgDrawing">
+      <h3 class="cap" id="kgDrawing">Drawing</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">⌘</kbd><kbd class="kbd">Z</kbd></span></td><td>Undo the last drawing change</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">Z</kbd></span></td><td>Redo</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Delete</kbd></span><span class="kc"><kbd class="kbd">⌫</kbd></span></td><td>Remove the selected drawing (⌘Z brings it back)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Esc</kbd></span></td><td>Close menus; drop the armed tool, then the selection</td></tr>
+      </table>
+    </section>
+    <section class="keygrp" aria-labelledby="kgGeneral">
+      <h3 class="cap" id="kgGeneral">General</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">/</kbd></span></td><td>Symbol search: open any instrument on the active chart</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">?</kbd></span></td><td>This sheet</td></tr>
+        <tr><td>Click a chart</td><td>Make it the active chart (2 or 4 charts): the top bar, ticket and tools work on it</td></tr>
+      </table>
+    </section>
+    </div>
+  </div>
+  <footer>Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order. ⌘ is Ctrl outside a Mac.</footer>
+</dialog>
+
+<dialog id="tradeDlg" class="dlg tradedlg" aria-labelledby="tdTitle">
+  <header>
+    <h2 id="tdTitle"></h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <dl class="td-facts" id="tdFacts"></dl>
+  <div class="dlg-body">
+    <img id="tdShot" alt="Chart at the close of this trade" hidden />
+    <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
+    <label class="lbl" for="tdNotes">Notes</label>
+    <div class="fld fld-area"><textarea id="tdNotes" rows="4" maxlength="4000" placeholder="What did you see? What would you do again?"></textarea></div>
+    <label class="lbl" for="tdTags">Tags</label>
+    <div class="fld"><input id="tdTags" placeholder="comma,separated" /></div>
+  </div>
+  <footer>
+    <button type="button" id="tdPrev" class="btn-ghost"><span class="tbi" data-icon="left" aria-hidden="true"></span>Previous</button>
+    <button type="button" id="tdNext" class="btn-ghost">Next<span class="tbi" data-icon="right" aria-hidden="true"></span></button>
+    <div class="dlg-acts">
+      <button type="button" id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
+      <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+    </div>
+  </footer>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="../assets/js/lightweight-charts.standalone.production.js"></script>
 <script src="../assets/js/lightweight-charts-drawing.umd.js"></script>
+<script src="../assets/js/icons.js"></script>
+<script>Icons.fill(document);</script>
+<script src="../assets/js/ui.js"></script>
 <script src="../assets/js/calendar.js"></script>
 <script src="../assets/js/zones.js"></script>
 <script src="../assets/js/tvfractals.js"></script>
