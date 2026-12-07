@@ -20,9 +20,10 @@
     ranges: function (ctx, v) { return Rg.run(ctx, v); }
   };
 
-  function on(prefs, id) { return !!(prefs[id] && prefs[id].on === true); }
+  /* Drawn: switched on and not hidden. */
+  function on(prefs, id) { return !!(prefs[id] && prefs[id].on === true && prefs[id].hidden !== true); }
 
-  /* { specs, watermark }: the specs of every switched-on engine, the watermark model or null. */
+  /* { specs, watermark }: the specs of every switched-on, visible engine, the watermark model or null. */
   function run(prefs, ctx) {
     var out = { specs: [], watermark: null };
     if (!prefs || !ctx) return out;

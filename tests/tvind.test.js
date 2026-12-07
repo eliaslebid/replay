@@ -69,3 +69,13 @@ test("no prefs or no context: nothing", () => {
   assert.deepEqual(I.run(null, ctx), { specs: [], watermark: null });
   assert.deepEqual(I.run(prefsWith(["fractals", "watermark"]), null), { specs: [], watermark: null });
 });
+
+test("a hidden port is not drawn: no specs, no watermark", () => {
+  const p = prefsWith(["fractals", "watermark", "ranges"]);
+  p.fractals.hidden = true;
+  p.watermark.hidden = true;
+  const out = I.run(p, ctx);
+  assert.equal(out.watermark, null);
+  assert.ok(!out.specs.some((s) => s.id.startsWith("fractals:")));
+  assert.ok(out.specs.some((s) => s.id.startsWith("ranges:")));
+});

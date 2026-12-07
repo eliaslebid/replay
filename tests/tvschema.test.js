@@ -140,3 +140,10 @@ test("the ranges Level inputs are capped at 0–10, the watermark cell size at 0
     assert.equal(S.clean("watermark", { [k]: -1 })[k], 0, k);
   });
 });
+
+test("a port's hidden flag is kept only when stored as true; old data is visible", () => {
+  assert.equal(S.prefs(null).ranges.hidden, false);
+  assert.equal(S.prefs({ ranges: { on: true, v: {} } }).ranges.hidden, false);
+  assert.equal(S.prefs({ ranges: { on: true, hidden: true } }).ranges.hidden, true);
+  for (const junk of ["true", 1, null, {}, false]) assert.equal(S.prefs({ ranges: { hidden: junk } }).ranges.hidden, false, String(junk));
+});

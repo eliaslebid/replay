@@ -223,7 +223,7 @@ test("a session saved before 0.7.0 keeps the M5 clock; one never opened has none
 test("indicator settings are backfilled and clamped", () => {
   const f = St.fresh().prefs.ind;
   assert.deepEqual(f, { asia: false, pdhl: false, midnight: false, fvg: false, fvgFilled: false, structure: false,
-    terms: false, ema: false, vwap: false, smt: false, smtFollow: true, swing: 2, emaLen: 20, termsAnchor: "auto" });
+    terms: false, ema: false, vwap: false, smt: false, smtFollow: true, swing: 2, emaLen: 20, termsAnchor: "auto", hidden: {} });
   assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.ind, f);
   const s = St.backfill({ v: 2, id: "b", prefs: { ind: { fvg: true, swing: 99, emaLen: 0 } } });
   assert.equal(s.prefs.ind.fvg, true);
@@ -272,4 +272,27 @@ test("the layout is backfilled from the saved symbol and timeframe, and kept con
   assert.equal(odd.layout.active, 0);
   assert.deepEqual(odd.layout.sync, { symbol: false, tf: true, crosshair: true, drawings: true });
   assert.equal(St.backfill({ v: 2, id: "c", layout: { n: 3 } }).layout.n, 1);
+});
+
+test("indPrefs keeps the hidden indicators: top-level keys set to true, nothing else", () => {
+  assert.deepEqual(St.indPrefs(null).hidden, {});
+  assert.deepEqual(St.indPrefs({ fvg: true }).hidden, {});
+  const h = St.indPrefs({ hidden: { fvg: true, ema: true, smt: true, vwap: "true", asia: 1, nope: true, fvgFilled: true, swing: true } }).hidden;
+  assert.deepEqual(h, { fvg: true, ema: true, smt: true });
+  assert.deepEqual(St.indPrefs({ hidden: "junk" }).hidden, {});
+  assert.deepEqual(St.indPrefs({ hidden: [true] }).hidden, {});
+  const all = ["asia", "pdhl", "midnight", "fvg", "structure", "terms", "ema", "vwap", "smt"];
+  const both = {};
+  all.forEach((k) => { both[k] = true; });
+  assert.deepEqual(St.indPrefs({ hidden: both }).hidden, both);
+});
+
+test("the legend's collapsed flag: false unless stored as true; an old session loads expanded and visible", () => {
+  assert.equal(St.fresh().prefs.legendCollapsed, false);
+  const old = St.backfill(Object.assign(St.fresh(), { prefs: { costs: "light", ind: { fvg: true }, tv: { ranges: { on: true } } } }));
+  assert.equal(old.prefs.legendCollapsed, false);
+  assert.deepEqual(old.prefs.ind.hidden, {});
+  assert.equal(old.prefs.tv.ranges.hidden, false);
+  assert.equal(St.backfill(Object.assign(St.fresh(), { prefs: { legendCollapsed: true } })).prefs.legendCollapsed, true);
+  assert.equal(St.backfill(Object.assign(St.fresh(), { prefs: { legendCollapsed: "yes" } })).prefs.legendCollapsed, false);
 });

@@ -326,12 +326,13 @@
     byId(id).inputs.forEach(function (x) { out[x.id] = cleanOne(x, src[x.id]); });
     return out;
   }
-  /* All five indicators' stored settings: each on only when stored as `true`. */
+  /* All five indicators' stored settings: each on only when stored as `true`, and hidden (on the
+     chart but not drawn) only when stored as `true`. */
   function prefs(raw) {
     var src = raw && typeof raw === "object" ? raw : {}, out = {};
     LIST.forEach(function (ind) {
       var p = src[ind.id] && typeof src[ind.id] === "object" ? src[ind.id] : {};
-      out[ind.id] = { on: p.on === true, v: clean(ind.id, p.v) };
+      out[ind.id] = { on: p.on === true, hidden: p.hidden === true, v: clean(ind.id, p.v) };
     });
     return out;
   }
