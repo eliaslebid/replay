@@ -1,4 +1,7 @@
-// node e2e/shots.js <outDir> [port] — pictures of the app's main states, for a before / after set.
+// node e2e/shots.js <outDir> [port] [mode] — pictures of the app's main states, for a before / after set.
+// The release set (0.9.0) is the default run plus every mode into one folder, then the pages:
+//   for m in "" menus dialogs panels indicators symbol mainmerge mainmerge2 integration fixes; do node e2e/shots.js <dir> <port> $m; done
+//   node e2e/shots-pages.js <dir> <port>
 const { chromium } = require("@playwright/test");
 const out = process.argv[2] || "shots", base = "http://localhost:" + (process.argv[3] || 4190);
 (async () => {
@@ -7,6 +10,8 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   const page = await (await browser.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
   const shot = (name) => page.screenshot({ path: out + "/" + name + ".png" });
   const full = (name) => page.screenshot({ path: out + "/" + name + ".png", fullPage: true });
+  const crop = (name, sel, pad) => page.locator(sel).boundingBox().then((b) => page.screenshot({ path: out + "/" + name + ".png",
+    clip: { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: b.width + 2 * pad, height: b.height + 2 * pad } }));
   const app = async (query) => {
     await page.goto(base + "/app/?" + (query || "sym=EURUSD&tf=5m&from=2025-03-03&at=600"));
     await page.waitForSelector("#veil", { state: "hidden" });
@@ -90,8 +95,6 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   // toasts (110-…), dark and light; the trade entry at 1280×720 (116-…).
   if (process.argv[4] === "menus") { await menus(); await browser.close(); return; }
   async function menus() {
-    const crop = (name, sel, pad) => page.locator(sel).boundingBox().then((b) => page.screenshot({ path: out + "/" + name + ".png",
-      clip: { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: b.width + 2 * pad, height: b.height + 2 * pad } }));
     await page.setViewportSize({ width: 1600, height: 950 });
     await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
     for (const theme of ["dark", "light"]) {
@@ -273,6 +276,56 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Alpha" }) }).locator("[data-act=rename]").click();
     await page.waitForSelector("#renameDlg[open]"); await page.waitForTimeout(200); await shot("I13-sessions-rename");
     console.log("renameCancel", JSON.stringify(await page.evaluate(() => { const s = getComputedStyle(document.getElementById("renameCancel")); return [s.color, s.borderTopColor, s.backgroundColor, s.height, s.fontSize, s.borderTopLeftRadius].join(" | "); })));
+  }
+  // `node e2e/shots.js <dir> <port> fixes`: the closing task's corrections (R0-…): the drawing bar under the
+  // legend and clear of the quick order (one chart with favourites, four charts), the symbol search's focus
+  // edge, a prop account with no target, a trade sent to Notion, in both themes.
+  if (process.argv[4] === "fixes") { await fixes(); await browser.close(); return; }
+  async function fixes() {
+    const fresh = async (q) => { await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app(q); };
+    const rect = async (host) => {
+      await require("./arm").arm(page, "rectBox");
+      const b = await page.locator(host).boundingBox();
+      for (const [fx, fy] of [[0.45, 0.5], [0.6, 0.7]]) { await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy); await page.waitForTimeout(150); }
+      await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.5); await page.waitForTimeout(250);
+    };
+    for (const theme of ["dark", "light"]) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.goto(base + "/app/"); await page.evaluate(() => { localStorage.clear(); localStorage.setItem("smcreplay.favtools", JSON.stringify(["horizontalStraightLine", "textLabel"])); });
+      await app(); if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      await rect("#chart"); await shot("R0-drawbar-favourites-1280-" + theme);
+      await page.keyboard.press("Escape");
+      await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500);
+      await rect("#panes .pane.active > div:first-child"); await shot("R1-drawbar-four-1280-" + theme);
+      await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(600);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.selectOption("#layoutSel", "2"); await page.waitForTimeout(1500);
+      await rect("#panes .pane.active > div:first-child"); await shot("R2-drawbar-two-1440-" + theme);
+      await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(600);
+      await page.click("#symbolBtn"); await page.waitForTimeout(150); await crop("R3-symbol-focus-" + theme, "#symbolDlg", 10); await page.keyboard.press("Escape");
+      // a trade sent to Notion: the button reads "Sent to Notion" after a drawn check
+      await page.route("**/replay/notion", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ written: true, url: "https://notion.so/x" }) }));
+      await page.evaluate(() => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+        const id = r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 });
+        window.__id = id; });
+      await next(2); await page.evaluate(() => window.__replay.act(window.__id, "close", "all")); await next(1);
+      await page.evaluate(() => window.__replay.setRelay(true));
+      await pv("journal"); await page.locator("#tradelog tr.jrow").first().click(); await page.click("#tdNotion");
+      await page.waitForFunction(() => /Sent to Notion/.test(document.getElementById("tdNotion").textContent)); await page.mouse.move(5, 5);
+      await page.waitForTimeout(300); await shot("R4-notion-sent-" + theme); await page.keyboard.press("Escape");
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      // a prop account with no profit target
+      await page.goto(base + "/app/sessions/"); await page.evaluate(() => localStorage.clear()); await page.reload();
+      await page.waitForSelector("#newSymbols input[name=sym]");
+      await page.fill("#newName", "No target"); await page.fill("#newStart", "2025-03-03");
+      await page.check("#newProp"); await page.fill("#propDaily", "5"); await page.fill("#propMax", "10"); await page.fill("#propTarget", "0");
+      await page.click("#createBtn");
+      await page.locator("article.sess", { has: page.locator(".sname", { hasText: "No target" }) }).locator("[data-act=open]").click();
+      await page.waitForSelector("#veil", { state: "hidden" }); await page.waitForTimeout(800);
+      if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      await pv("account"); await page.mouse.move(700, 400); await page.waitForTimeout(300);
+      await page.locator(".panel").screenshot({ path: out + "/R5-prop-no-target-" + theme + ".png" });
+    }
   }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }

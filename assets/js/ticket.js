@@ -126,7 +126,7 @@
 
     var MODES = [["r", "R"], ["pips", "pips"], ["price", "price"], ["cash", "$"]];
     function legRow(l, k) {
-      var n = "TP" + (k + 1), x = root.Icons ? root.Icons.svg("x") : "×";
+      var n = "TP" + (k + 1), x = root.Icons.svg("x");   // icons.js loads before this file
       return "<div class='leg' data-k='" + k + "' data-pct='" + esc(l.pct) + "'><span class='tpn'>" + n + "</span>" +
         "<div class='fld lvf'><input class='lv' value='" + esc(isNaN(l.value) ? "" : l.value) + "' inputmode='decimal' aria-label='" + n + " value' />" +
         "<select class='lm' data-ui='seg' aria-label='" + n + " mode'>" +

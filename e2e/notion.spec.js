@@ -114,7 +114,8 @@ test("leaving a row while its send is in flight and coming back does not allow a
   await expect(page.locator("#tdNotion")).toHaveText("Sending…");
   await page.locator("#tdNotion").click({ force: true, trial: false }).catch(() => {});
   release();
-  await expect(page.locator("#tdNotion")).toHaveText("Sent to Notion ✓");
+  await expect(page.locator("#tdNotion")).toHaveText("Sent to Notion");
+  await expect(page.locator("#tdNotion svg.ic")).toHaveCount(1);   // the check is an icon, not a glyph
   expect(bodies.length).toBe(1);
   const saved = await R(page, () => JSON.stringify(window.__replay.session.journal.map((r) => r.notion)));
   expect(saved).toBe(JSON.stringify(["https://notion.so/x", null]));

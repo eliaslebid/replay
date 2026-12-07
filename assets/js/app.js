@@ -478,6 +478,7 @@
     var bal = balanceOf(lastState), eq = bal + (lastState ? lastState.floating : 0);
     var bars = UI.propBars({ start: c0, dayRef: ps ? ps.dayStartRef : c0, dailyFloor: ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0,
       maxFloor: c0 * (1 - session.prop.maxLossPct), target: session.prop.targetPct > 0 ? c0 * (1 + session.prop.targetPct) : null, equity: eq, balance: bal });
+    $("propTargetBar").hidden = bars.target == null;   // no target: the row reads "none" with no bar under it
     [["propDailyBar", bars.daily], ["propMaxBar", bars.max], ["propTargetBar", bars.target || 0]].forEach(function (b) {
       $(b[0]).setAttribute("aria-valuenow", String(b[1]));
       $(b[0]).firstElementChild.style.width = b[1] + "%";
@@ -1537,11 +1538,11 @@
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
       var cashCls = t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg";
       // MFE and Costs stay in the row (the dialog and the specs read the row); the panel hides them.
-      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + noteCell(i, t) + "</td><td class='l'>" + esc(t.symbol) +
+      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + noteCell(i, t) + "</td><td class='l' title='" + esc(t.symbol) + "'>" + esc(t.symbol) +
         "</td><td class='l'><span class='tag " + (t.dir === "short" ? "dn" : "up") + "'>" + esc(t.dir) + "</span></td><td class='" + cls + "'>" +
         (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cashCls + "'>" + cash +
         "</td><td class='xc'>" + (t.mfeR || 0).toFixed(1) + "</td><td class='xc'>" + esc(t.costs || "research") +
-        "</td><td>" + esc(t.reason) + "</td></tr>";
+        "</td><td title='" + esc(t.reason) + "'>" + esc(t.reason) + "</td></tr>";
     }).join("");
     var s = window.ReplayStats.summary(session.journal, { beThreshold: 0 });
     $("mixedWarn").hidden = !(s && s.mixedPresets);
@@ -1599,7 +1600,8 @@
     var b = $("tdNotion"), busy = !!t && sending.indexOf(t) !== -1;
     b.hidden = !(relay && t && !t.legacy);
     b.disabled = !!(t && t.notion) || busy;
-    b.textContent = t && t.notion ? "Sent to Notion ✓" : busy ? "Sending…" : "Send to Notion";
+    if (t && t.notion) b.innerHTML = Icons.svg("check") + "Sent to Notion";   // the check is drawn, not a glyph
+    else b.textContent = busy ? "Sending…" : "Send to Notion";
   }
   function notionWhy(r, j) {
     if (j && j.reason) return j.reason;

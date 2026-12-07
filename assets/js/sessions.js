@@ -8,7 +8,8 @@
   var node = typeof module !== "undefined" && module.exports;
   var St = node ? require("./store.js") : root.ReplayStore;
   var FORMAT = "smcreplay.session";
-  var OTHER_KEYS = ["smcreplay.strategies.v1", "smcreplay.favtools", "smcreplay.journal.v1", "smcreplay.session.v1"];
+  var OTHER_KEYS = ["smcreplay.strategies.v1", "smcreplay.favtools", "smcreplay.railtools", "smcreplay.candles", "smcreplay.ui",
+    "smcreplay.journal.v1", "smcreplay.session.v1"];
   var QUOTA_WARN = 4 * 1024 * 1024;
   var counter = 0;
 

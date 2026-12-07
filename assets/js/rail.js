@@ -15,7 +15,7 @@
     return '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
   }
   /* An anchor point: a ring whose inside is the bar behind it. */
-  function ring(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="2.2" fill="var(--ink-2)"/>'; }
+  function ring(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="2.2" fill="var(--c1)"/>'; }
   var SHADE = ' fill="currentColor" fill-opacity=".22" stroke="none"';
   /* The tools that have a picture of their own; every other tool shows its group's. */
   var TOOL_ICON = {
