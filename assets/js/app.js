@@ -2507,10 +2507,10 @@
   $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
-  /* A primary press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it.
+  /* A primary press outside chart settings, the shortcuts, the trade entry or the symbol search (on the backdrop) closes it.
      Not the TradingView settings (#tvDlg): there Cancel reverts every edit and Ok stores them, so a
      stray press must do neither. */
-  ["styleDlg", "keysDlg", "tradeDlg"].forEach(function (id) {
+  ["styleDlg", "keysDlg", "tradeDlg", "symbolDlg"].forEach(function (id) {
     $(id).addEventListener("pointerdown", function (e) {
       var r = this.getBoundingClientRect();
       if (e.button === 0 && e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
@@ -2754,7 +2754,6 @@
     if (b) pickSymbol(b.dataset.sym);
   });
   $("symbolDlg").querySelector("[data-close]").onclick = function () { $("symbolDlg").close(); };
-  $("symbolDlg").addEventListener("pointerdown", function (e) { if (e.target === this) this.close(); });   // the backdrop
   /* The field keeps the focus while typing; the arrows walk the rows (the list's own keys:
      arrows, Home / End); a letter typed on a row goes back into the field. Every key stops here,
      so the page's shortcuts stay out; Escape still closes the dialog (its default action). */
@@ -3145,7 +3144,12 @@
     else if (e.key === "/") { e.preventDefault(); openSymbols(); }
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
-    else if (k === " " || e.key === "Spacebar") { e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1); }
+    else if (k === " " || e.key === "Spacebar") {
+      // Space presses a focused button, link, tab or switch (as Enter does below): the shortcut is
+      // for the page, not for a control that has its own Space.
+      if (e.target.closest && e.target.closest("button, a[href], summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem], [role=option]")) return;
+      e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1);
+    }
     else if (k === "p") { e.preventDefault(); toggleAuto(); }
     else if (k === "b") { showOrder(); ticket.setDir("long"); }
     else if (k === "s") { showOrder(); ticket.setDir("short"); }

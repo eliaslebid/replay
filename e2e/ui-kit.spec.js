@@ -3753,3 +3753,180 @@ test("text on a hovered row's --c3 meets 4.5:1 in both themes: a list hint, a da
     await page.keyboard.press("Escape");
   }
 });
+
+/* ==========================================================================
+   The final review's findings — the workspace (B1–B5).
+   ========================================================================== */
+for (const clk of ["m5", "m1"]) {
+  test("the range bar stays inside the chart column from 901 to 1279 wide, panel open or closed, on the " + clk.toUpperCase() + " clock; the ticket's risk / reward card takes its own presses", async ({ page }) => {
+    await page.setViewportSize({ width: 1279, height: 700 });
+    await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
+    await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+    for (const panelOpen of [true, false]) {
+      if (panelOpen !== await R(page, () => !document.querySelector(".appmain").classList.contains("panel-closed"))) await dockBtn(page, "order").click();
+      for (const width of [901, 960, 1100, 1200, 1279]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.waitForTimeout(150);
+        const where = width + (panelOpen ? " panel open" : " panel closed");
+        const g = await R(page, () => {
+          const bar = document.getElementById("rangebar"), col = document.querySelector(".chartwrap").getBoundingClientRect();
+          const panel = document.querySelector("aside.panel"), pr = panel.getBoundingClientRect(), shown = pr.width > 0;
+          const bad = [];
+          bar.querySelectorAll("*").forEach((n) => {
+            if (n.closest(".ui-native")) return;   // the value holders: 1px, clipped, out of sight
+            const r = n.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const name = n.id || n.getAttribute("data-for") || n.className || n.tagName;
+            if (r.left < col.left - 0.5 || r.right > col.right + 0.5) bad.push(name + " outside the column");
+            if (shown && r.right > pr.left && r.left < pr.right && r.bottom > pr.top && r.top < pr.bottom) bad.push(name + " over the panel");
+          });
+          // presses across the panel at the range bar's height land in the panel
+          const br = bar.getBoundingClientRect(), stray = [];
+          if (shown) for (let y = br.top + 3; y < br.bottom; y += 6) for (let x = pr.left + 4; x < pr.right; x += 30) {
+            const hit = document.elementFromPoint(x, y);
+            if (hit && !hit.closest(".panel")) stray.push(Math.round(x) + "," + Math.round(y) + " " + (hit.id || hit.className));
+          }
+          return { bad, stray: stray.slice(0, 5), shown };
+        });
+        expect(g.shown, where).toBe(panelOpen);
+        expect(g.bad, where).toEqual([]);
+        expect(g.stray, where).toEqual([]);
+        if (panelOpen) {
+          await page.locator("#sizing").scrollIntoViewIfNeeded();
+          const card = await R(page, () => {
+            const r = document.getElementById("sizing").getBoundingClientRect(), out = [];
+            for (const [fx, fy] of [[0.05, 0.2], [0.5, 0.5], [0.95, 0.8], [0.05, 0.8], [0.95, 0.2]]) {
+              const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+              out.push(!!hit && !!hit.closest(".panel"));
+            }
+            return out;
+          });
+          expect(card, where + " risk / reward card").toEqual([true, true, true, true, true]);
+        }
+      }
+    }
+  });
+
+  test("the toolbar never overflows its row nor reaches the panel at 1280 and up, whatever the session's name, on the " + clk.toUpperCase() + " clock", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=" + clk);
+    await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+    for (const name of ["Alpha", "London week 12", "EURUSD London open drills", "A session name long enough to run past every width we test it at"]) {
+      await R(page, (n) => { const a = document.getElementById("sessLink"); a.textContent = n; a.title = "Sessions: " + n; }, name);
+      for (const width of [1280, 1400, 1440, 1600]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.waitForTimeout(100);
+        const where = name.length + " characters at " + width;
+        const g = await R(page, () => {
+          const bar = document.querySelector(".topbar"), b = bar.getBoundingClientRect(), p = document.querySelector("aside.panel").getBoundingClientRect();
+          const kids = [...bar.children].filter((e) => e.offsetWidth > 0 && getComputedStyle(e).position !== "absolute");
+          const link = document.getElementById("sessLink");
+          return { over: bar.scrollWidth - bar.clientWidth, rows: Math.round(b.height / parseFloat(getComputedStyle(bar).minHeight)),
+            outside: kids.filter((e) => { const r = e.getBoundingClientRect(); return r.right > b.right + 0.5 || r.right > p.left + 0.5; }).map((e) => e.id || e.className),
+            keys: document.getElementById("keysBtn").getBoundingClientRect().right, panel: p.left,
+            cut: link.scrollWidth > link.clientWidth, ellipsis: getComputedStyle(link).textOverflow };
+        });
+        expect(g.over, where).toBeLessThanOrEqual(0);
+        expect(g.rows, where).toBe(1);
+        expect(g.outside, where).toEqual([]);
+        expect(g.keys, where).toBeLessThanOrEqual(g.panel + 0.5);
+        if (g.cut) expect(g.ellipsis, where).toBe("ellipsis");
+      }
+      // the full name stays the link's text (its accessible name) and its tooltip
+      await expect(page.locator("#sessLink")).toHaveText(name);
+      expect(await tipOf(page.locator("#sessLink"))).toBe("Sessions: " + name);
+    }
+  });
+}
+
+test("Space on a focused button presses that button only; on the page it still steps through the watchlist", async ({ page }) => {
+  await open(page);
+  // two symbols in the watchlist, EURUSD charted: a stray shortcut would chart GBPUSD
+  await R(page, () => window.__replay.chartSymbol("GBPUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await R(page, () => window.__replay.chartSymbol("EURUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("EURUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#watch li")).toHaveCount(2);
+  const state = await clockOf(page);
+  const space = async (sel) => { await page.locator(sel).first().focus(); await page.keyboard.press("Space"); await page.waitForTimeout(150); };
+
+  await space("#symbolBtn");
+  await expect(page.locator("#symbolDlg")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#symbolDlg")).toBeHidden();
+  expect(await clockOf(page), "symbol button").toEqual(state);
+
+  await space('.pview[data-panel="order"] .pclose');
+  await expect(page.locator(".appmain")).toHaveClass(/panel-closed/);
+  expect(await clockOf(page), "panel close").toEqual(state);
+  await dockBtn(page, "order").click();
+
+  await space("#posToggle");
+  await expect(page.locator("#posToggle")).toHaveAttribute("aria-expanded", "false");
+  await space("#posToggle");
+  await expect(page.locator("#posToggle")).toHaveAttribute("aria-expanded", "true");
+  expect(await clockOf(page), "positions fold").toEqual(state);
+
+  await space('#watch li[data-sym="EURUSD"] .wsym');   // the charted chip: a click charts what is charted
+  await page.waitForTimeout(300);
+  expect(await clockOf(page), "watchlist chip").toEqual(state);
+
+  await space('.ptabs [role=tab][data-tab="pending"]');
+  await expect(page.locator('.ptabs [role=tab][data-tab="pending"]')).toHaveAttribute("aria-selected", "true");
+  await page.locator('.ptabs [role=tab][data-tab="open"]').click();
+  expect(await clockOf(page), "positions tab").toEqual(state);
+
+  await space("#replaybar .rb-grip");
+  expect(await clockOf(page), "replay bar grip").toEqual(state);
+
+  await R(page, () => { window.__plays = 0; document.getElementById("play").addEventListener("click", () => window.__plays++); });
+  await space("#play");
+  expect(await R(page, () => window.__plays), "one press of play").toBe(1);
+  await expect(page.locator("#play .visually-hidden")).toHaveText("Pause");
+  await page.locator("#play").click();
+  await expect(page.locator("#play .visually-hidden")).toHaveText("Auto");
+  expect((await clockOf(page)).sym, "play").toBe("EURUSD");
+
+  // with the focus on the page itself, Space is still the watchlist's next symbol
+  await R(page, () => document.activeElement.blur());
+  await page.keyboard.press("Space");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+});
+
+for (const vp of [{ width: 800, height: 900 }, { width: 390, height: 844 }]) {
+  test("at " + vp.width + " wide the toolbar's timeframe dropdown shows the timeframe in use, whole", async ({ page }) => {
+    await page.setViewportSize(vp);
+    await open(page);
+    const tf = page.locator('.topbar .ui-select[data-for="tf"]');
+    const g = async () => tf.evaluate((b) => { const l = b.querySelector(".ui-label"), s = document.getElementById("tf");
+      return { w: l.offsetWidth, cut: l.scrollWidth > l.clientWidth + 1, text: l.textContent, want: s.options[s.selectedIndex].label, inside: b.getBoundingClientRect().right <= innerWidth }; });
+    let v = await g();
+    expect(v.w).toBeGreaterThan(0);
+    expect(v.cut).toBe(false);
+    expect(v.text).toBe(v.want);
+    expect(v.inside).toBe(true);
+    await page.selectOption("#tf", "1h");
+    v = await g();
+    expect(v.text).toBe(v.want);
+    expect(v.w).toBeGreaterThan(0);
+  });
+}
+
+test("the symbol search closes on a primary press on the backdrop only: not on a right press, nor on a press that starts inside", async ({ page }) => {
+  await open(page);
+  const dlg = page.locator("#symbolDlg"), p = await backdrop(page);
+  await page.click("#symbolBtn");
+  await expect(dlg).toBeVisible();
+  await page.mouse.click(p.x, p.y, { button: "right" });
+  await expect(dlg, "right press").toBeVisible();
+  const head = await dlg.locator(":scope > header").boundingBox();
+  await page.mouse.move(head.x + 4, head.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(p.x, p.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(dlg, "drag out").toBeVisible();
+  await page.mouse.click(p.x, p.y);
+  await expect(dlg, "backdrop").toBeHidden();
+});

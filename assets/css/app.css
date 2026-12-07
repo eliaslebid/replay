@@ -60,6 +60,9 @@ a:hover { color: var(--am-lift); }
   height: 30px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; flex: none;
   font-size: 12px; white-space: nowrap;
 }
+/* The session chip is the one that gives way: a long name shrinks to an ellipsis (the whole name is
+   the link's text and its title), so the toolbar never runs past its row. */
+.topbar .sesschip { flex: 0 1 auto; min-width: 0; }
 .topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"] { background: var(--am-bg); color: var(--am); }
 .topbar .ui-select.ui-icononly { padding: 0 6px; gap: 2px; }
 .topbar .ui-select[aria-expanded="true"] { background: var(--am-bg); color: var(--am); border-color: transparent; }
@@ -286,6 +289,8 @@ tbody tr:hover { background: var(--c2); }
 /* Below 1280px the chart column is too narrow for one row: the toolbar wraps and its grid row grows with it. */
 @media (max-width: 1279px) {
   .topbar { flex-wrap: wrap; height: auto; min-height: var(--bar-h); padding: 4px 8px; }
+  /* The range bar too: one row while it fits, a second when the column is narrower than its controls. */
+  .rangebar { flex-wrap: wrap; height: auto; padding: 4px 8px; row-gap: 4px; }
 }
 @media (max-width: 1399px) {
   /* The toolbar's words give way to their icons; the names stay in the DOM, in aria-labels and titles. */
@@ -316,6 +321,7 @@ tbody tr:hover { background: var(--c2); }
   /* No room for a row of timeframes: the list takes its place. */
   .tfbar { display: none; }
   .topbar .ui-select.ui-arrow .ui-label { display: inline; }
+  .topbar .ui-select.ui-arrow { width: auto; padding: 0 6px; gap: 4px; }
   .rangebar { flex-wrap: wrap; height: auto; min-height: 32px; padding: 4px 8px; row-gap: 4px; }
   .rangebar .clock { flex-basis: 100%; order: 9; }
 }

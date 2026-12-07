@@ -41,7 +41,7 @@ for (const [path, current] of [["/app/sessions/", "Sessions"], ["/app/analytics/
   });
 }
 
-test("the theme button flips the page; with no session it stores nothing, with one it stores the workspace's preference", async ({ page }) => {
+test("the theme button flips the page for the visit and stores nothing; the pages open in the current session's theme", async ({ page }) => {
   await open(page, "/app/sessions/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.click("#themeBtn");
@@ -52,17 +52,46 @@ test("the theme button flips the page; with no session it stores nothing, with o
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
   await newSession(page, "Alpha");
+  const record = () => R(page, () => { const i = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")); return localStorage.getItem("smcreplay.s." + i.current); });
+  const before = await record();
   await page.click("#themeBtn");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await R(page, () => { const i = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")); return JSON.parse(localStorage.getItem("smcreplay.s." + i.current)).prefs.theme; })).toBe("light");
+  expect(await record()).toBe(before);
   await page.goto("/app/analytics/");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(page.locator("#themeBtn")).toHaveAttribute("aria-pressed", "true");
-  await page.click("#themeBtn");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");   // the session's theme, untouched
+  // the workspace's own switch is what stores it; the pages follow
   await page.goto("/app/");
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.click("#themeBtn");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  for (const path of ["/app/sessions/", "/app/analytics/"]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(page.locator("#themeBtn")).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
+test("switching the theme on Sessions or Analytics leaves a workspace open in another page unlocked and the session record byte for byte", async ({ page, context }) => {
+  await open(page, "/app/sessions/");
+  await newSession(page, "Beta");
+  await card(page, "Beta").locator("[data-act=open]").click();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#next1");
+  const record = () => R(page, () => { const i = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")); return localStorage.getItem("smcreplay.s." + i.current); });
+  const before = await record();
+  const other = await context.newPage();
+  for (const path of ["/app/sessions/", "/app/analytics/"]) {
+    await other.goto(path);
+    await other.click("#themeBtn");
+    await expect(other.locator("html")).toHaveAttribute("data-theme", "light");
+    await other.click("#themeBtn");
+  }
+  await page.waitForTimeout(300);   // a storage event, if any, has reached the workspace
+  expect(await record()).toBe(before);
+  await expect(page.locator("#next1")).toBeEnabled();
+  await expect(page.locator("#staleBanner")).toBeHidden();
+  await page.click("#next1");   // and it carries on
+  await other.close();
 });
 
 test("visiting either page stores nothing and is dark", async ({ page }) => {
