@@ -270,13 +270,19 @@ test("values: the fractals' two numbers and the EMA at the crosshair candle, the
   expect(at(rows, "fractals")).toEqual(["1.00000", "0.00000"]);
   const ema = await R(page, (t) => window.__replay.ind().find((o) => o.id === "ema").points.find((p) => p[0] === t)[1].toFixed(5), t);
   expect(at(rows, "ema")).toEqual([ema]);
-  // the next candle carries no mark of its own
-  const next = await R(page, (t) => { const d = window.__replay.S.display; return d[d.findIndex((b) => b.time === t) + 1].time; }, t);
-  const marked = await R(page, (n) => window.__replay.tv().some((o) => o.id.endsWith(":" + n)), next);
-  if (!marked) {
-    await hoverCandle(page, next);
-    expect(at(await legend(page), "fractals")).toEqual(["0.00000", "0.00000"]);
-  }
+  // an unmarked candle on screen, the nearest to that one: back to 0 0
+  const bare = await R(page, (t) => {
+    const r = window.__replay, v = r.chart.visibleBars(), d = r.S.display, marks = r.tv();
+    const at = d.findIndex((b) => b.time === t);
+    for (let k = 1; k < 20; k++) for (const i of [at + k, at - k]) {
+      if (i <= v[0] || i >= v[1]) continue;
+      if (!marks.some((o) => o.id.endsWith(":" + d[i].time))) return d[i].time;
+    }
+    return null;
+  }, t);
+  expect(bare).not.toBeNull();
+  await hoverCandle(page, bare);
+  expect(at(await legend(page), "fractals")).toEqual(["0.00000", "0.00000"]);
   // hidden: no values
   await btn(page, "Hide WICK.ED Fractals").click();
   expect(at(await legend(page), "fractals")).toEqual([]);
@@ -329,4 +335,56 @@ test("with the favourites strip shown the legend sits under the chart legend lin
   expect(line2.y).toBeGreaterThanOrEqual(strip.y + strip.height - 1);
   expect(leg.y).toBeGreaterThanOrEqual(line2.y + line2.height - 1);
   expect(leg.y - (line2.y + line2.height)).toBeLessThan(12);   // directly under it
+});
+
+/* A horizontal line drawn and selected at mid-chart; returns nothing, the chart holds the selection. */
+async function drawSelectedLine(page) {
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.waitForTimeout(250);
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.5);   // on the line: selects it
+  await expect.poll(() => R(page, () => window.__replay.chart.selection().length)).toBe(1);
+  expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
+}
+
+test("on a focused legend button Space presses it and the replay keys and Delete do nothing", async ({ page }) => {
+  await open(page);
+  await menu(page, ["indEma"]);
+  await drawSelectedLine(page);
+  const sym = await R(page, () => window.__replay.S.inst.symbol);
+  const clock = await R(page, () => window.__replay.session.clockTs);
+  await page.keyboard.press("Shift");
+  await btn(page, "Hide EMA 20").focus();
+  await page.keyboard.press("Space");
+  expect((await legend(page))[0].hidden).toBe(true);
+  expect(await R(page, () => window.__replay.S.inst.symbol)).toBe(sym);
+  await expect(btn(page, "Show EMA 20")).toBeFocused();
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("n");
+  expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
+  expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
+  await page.keyboard.press("Enter");
+  expect((await legend(page))[0].hidden).toBe(false);
+});
+
+test("right-click on a row opens its own menu, never the order menu; the eye closes it; undo waits while it is open", async ({ page }) => {
+  await open(page);
+  await menu(page, ["indEma"]);
+  await drawSelectedLine(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });
+  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await expect(page.locator("#ctxmenu [role=menuitem]")).toHaveText(["Settings…", "Hide", "Remove"]);
+  // a second right-click keeps it open
+  await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });
+  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await page.keyboard.press("Meta+z");
+  await page.keyboard.press("Control+z");
+  expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
+  await btn(page, "Hide EMA 20").click();
+  await expect(page.locator("#ctxmenu")).toBeHidden();
+  expect((await legend(page))[0].hidden).toBe(true);
 });

@@ -573,8 +573,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .indlegend .ilrow:hover .ilacts button, .indlegend .ilrow:has(:focus-visible) .ilacts button,
 .indlegend .ilrow.off .ilacts .ileye { opacity: 1; }
 .indlegend .ilrow.off .ilname, .indlegend .ilrow.off .ilvals { opacity: .45; }
-.indlegend .iltoggle { padding: 1px 4px; border: 1px solid transparent; font: inherit; }
-.indlegend.collapsed .iltoggle { border-color: var(--line); background: var(--ink-2); }
+.indlegend .iltoggle { padding: 1px 4px; border: 1px solid var(--line); background: var(--ink-2); font: inherit; }
 .indlegend.collapsed .iltoggle svg { transform: rotate(180deg); }
 .indlegend .ilcount:empty { display: none; }
 

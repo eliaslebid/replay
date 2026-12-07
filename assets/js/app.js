@@ -2122,15 +2122,27 @@
      all of them; the values follow each pane's own crosshair and candles. */
   var LEG = window.ReplayIndLegend;
   function syncLegend(p) {
-    p.legend.setRows(LEG.rows(session.prefs));
+    p.legendRows = LEG.rows(session.prefs);
+    p.legend.setRows(p.legendRows);
     p.legend.setCollapsed(session.prefs.legendCollapsed);
-    legendAt(p);
+    legendAt(p, true);
   }
-  /* The rows' values at the candle under the pane's crosshair, else its last candle. */
-  function legendAt(p) {
+  /* The rows' values at the candle under the pane's crosshair, else its last candle. A move
+     within the same candle changes nothing, unless the indicators were redrawn (`force`). */
+  function legendAt(p, force) {
     var v = p.view, d = v.display, ts = p.chart.crosshairTime(), c = d[d.length - 1];
-    if (ts != null) for (var i = d.length - 1; i >= 0; i--) if (d[i].time <= ts) { c = d[i]; break; }
-    LEG.rows(session.prefs).forEach(function (r) {
+    if (ts != null && d.length) {
+      var lo = 0, hi = d.length - 1;   // the last candle opening at or before ts
+      if (d[0].time > ts) c = null;
+      else {
+        while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (d[mid].time <= ts) lo = mid; else hi = mid - 1; }
+        c = d[lo];
+      }
+    }
+    var at = c ? c.time : null;
+    if (!force && (at === p.legendTime || !p.legendRows || !p.legendRows.length)) return;
+    p.legendTime = at;
+    p.legendRows.forEach(function (r) {
       p.legend.setValues(r.id, r.hidden || !c || !v.inst ? [] : LEG.values(r.id, v.ind, c.time, v.inst.digits));
     });
   }
@@ -2138,6 +2150,7 @@
   function isTv(id) { return !!TVS.byId(id); }
   /* Eye: hidden indicators stay on (and in the legend) but are not drawn. */
   function legendEye(id) {
+    hideLegendMenu();
     var r = legendRow(id);
     if (!r) return;
     if (r.kind === "tv") session.prefs.tv[id].hidden = !r.hidden;
@@ -2167,9 +2180,9 @@
     if (inside && from && document.body.contains(from)) from.focus();
   }
   /* ⋯: Settings…, Reset settings (ports), Apply site preset (ports that have one), Hide / Show, Remove. */
-  function legendMore(id, b) {
+  function legendMore(id, b, open) {
     var m = $("ctxmenu"), r = legendRow(id);
-    if (legendMenuOpen() && m.dataset.legend === id) { hideLegendMenu(); return; }
+    if (!open && legendMenuOpen() && m.dataset.legend === id) { hideLegendMenu(); return; }
     if (!r) return;
     var items = [["settings", "Settings…"]];
     if (r.kind === "tv") items.push(["reset", "Reset settings"]);
@@ -2635,7 +2648,7 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "select" || tag === "textarea") return;
-    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open) return;
+    if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || legendMenuOpen()) return;
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
     if (e.shiftKey) redo(); else undo();
@@ -2690,6 +2703,8 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen() || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
+    // On a legend button Space and Enter press it, and Delete must not take a drawing.
+    if (e.target.closest && e.target.closest(".indlegend")) return;
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();

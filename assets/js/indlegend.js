@@ -7,7 +7,8 @@
    rows(prefs)                     the session's prefs → [{ id, name, kind, hidden, preset }]
    values(id, specs, time, digits) a row's values at the candle `time`, from the specs drawn
    create(host, on)                one pane's legend, in `host`; `on` holds the callbacks
-     { eye(id), settings(id), remove(id), more(id, button), collapse() }
+     { eye(id), settings(id), remove(id), more(id, button, open), collapse() }
+   The legend lives in the pane's element and goes with it.
    The DOM only: app.js decides what each action does.
    ========================================================================== */
 (function (root) {
@@ -115,6 +116,9 @@
     }
     /* Update a row in place, so a button that has the focus keeps it. */
     function fill(r, row) {
+      var sig = (row.hidden ? "1" : "0") + row.name;
+      if (r.sig === sig) return;   // redrawn every step: touch the row only when it changed
+      r.sig = sig;
       var b = r.querySelectorAll("button");
       r.querySelector(".ilname").textContent = row.name;
       r.classList.toggle("off", row.hidden);
@@ -173,13 +177,20 @@
       if (b.dataset.act === "more") on.more(id, b);
       else on[b.dataset.act](id);
     });
+    /* A right-click on a row opens its menu; nowhere on the legend is it the chart's order menu. */
+    el.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var r = e.target.closest(".ilrow");
+      if (r) on.more(r.dataset.id, r.querySelector('button[data-act="more"]'), true);
+    });
     el.addEventListener("dblclick", function (e) {
       var n = e.target.closest(".ilname");
       if (n) on.settings(n.parentNode.dataset.id);
     });
 
     return {
-      el: el, setRows: setRows, setValues: setValues, setCollapsed: setCollapsed,
+      setRows: setRows, setValues: setValues, setCollapsed: setCollapsed,
       /* The rows as shown: { id, name, hidden, values }. */
       state: function () {
         return Array.prototype.map.call(list.children, function (r) {
@@ -188,7 +199,6 @@
             values: t ? t.split(" ") : [] };
         });
       },
-      destroy: function () { if (el.parentNode) el.parentNode.removeChild(el); },
     };
   }
 
