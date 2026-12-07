@@ -1035,6 +1035,18 @@ test("the collapse button folds the positions table away and back, and the choic
   await expect(page.locator("#positions .ptable")).toBeVisible();
 });
 
+test("the status bar's buttons have its own metrics, and a pressed one is amber on its tint", async ({ page }) => {
+  await open(page);
+  await page.click('#scaleBtns button[data-scale="log"]');
+  await expect(page.locator('#scaleBtns button[data-scale="log"]')).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(5, 5);
+  const am = await token(page, "--am"), amBg = await R(page, () => { const e = document.createElement("i"); e.style.color = "var(--am-bg)"; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; });
+  await expect.poll(() => R(page, () => { const c = getComputedStyle(document.querySelector('#scaleBtns button[data-scale="log"]')); return [c.color, c.backgroundColor]; })).toEqual([am, amBg]);
+  const m = await R(page, () => [document.querySelector("#rangebar .ranges button"), document.querySelector("#rangebar .ui-date"), document.querySelector('#scaleBtns button[data-scale="log"]')]
+    .map((e) => { const c = getComputedStyle(e); return { tag: e.tagName, size: c.fontSize, pad: c.paddingLeft + " " + c.paddingRight, h: e.getBoundingClientRect().height }; }));
+  for (const x of m) expect(x).toEqual({ tag: "BUTTON", size: "12px", pad: "7px 7px", h: 24 });
+});
+
 test("the quick order shows the bid under SELL and the ask under BUY, a spread apart around the close", async ({ page }) => {
   await open(page);
   const q = await R(page, () => {
@@ -1053,6 +1065,26 @@ test("the quick order shows the bid under SELL and the ask under BUY, a spread a
   const c1 = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
   expect(Math.abs((parseFloat(await page.locator("#qBid").textContent()) + parseFloat(await page.locator("#qAsk").textContent())) / 2 - c1)).toBeLessThan(0.00002);
 });
+
+// The quick buttons place market orders: the quote over each is the price that order fills at (fill.js opens a
+// market order on its placement bar at the order's entry, the close, through the cost model with the market flag).
+for (const side of ["buy", "sell"]) {
+  test("the quote over " + side.toUpperCase() + " is the price a quick " + side + " fills at, in the positions table and in the book", async ({ page }) => {
+    await open(page);
+    await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+    const quote = await page.locator(side === "buy" ? "#qAsk" : "#qBid").textContent();
+    await page.click(side === "buy" ? "#qBuy" : "#qSell");
+    await expect.poll(() => R(page, () => window.__replay.state().open.length)).toBe(1);
+    const g = await R(page, () => {
+      const r = window.__replay, x = r.state().open[0], t = document.querySelector("#positions .ptable table");
+      const col = [...t.querySelectorAll("tr:first-child th")].findIndex((th) => th.textContent.trim() === "Fill");
+      return { book: x.res.fillPrice.toFixed(r.S.inst.digits), dir: x.order.dir, cell: t.querySelector("tr[data-id]").children[col].textContent.trim() };
+    });
+    expect(g.dir).toBe(side === "buy" ? "long" : "short");
+    expect(g.book).toBe(quote);
+    expect(g.cell).toBe(quote);
+  });
+}
 
 // The drawing and order specs click the chart between these fractions; neither overlay may sit there.
 for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
@@ -1287,9 +1319,14 @@ test("the quick order clears the legend, the favourites strip and the pane heads
   await clear("one chart");
   // Indicators and the DXY pane do not add rows to the legend over the strip.
   await page.click("#indBtn");
-  for (const id of ["#indEma", "#indVwap"]) if (await page.locator(id).count()) await page.locator(id).check();
+  for (const id of ["#indEma", "#indVwap"]) { await page.locator(id).check(); await expect(page.locator(id)).toBeChecked(); }
   await page.keyboard.press("Escape");
-  await clear("one chart with indicators");
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ind)).toBeGreaterThanOrEqual(2);
+  await expect(page.locator("#dxyBtn")).toBeEnabled({ timeout: 20000 });
+  await page.click("#dxyBtn");
+  await expect(page.locator("#dxyBtn")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].refShown), { timeout: 20000 }).toBeGreaterThan(0);
+  await clear("one chart with indicators and the DXY pane");
   await layoutN(page, 4);
   const q4 = await clear("four charts");
   expect(q4.y).toBeGreaterThanOrEqual((await box(page, ".pane:first-child .panehead")).b);
@@ -1304,32 +1341,42 @@ test("the quick order clears the legend, the favourites strip and the pane heads
   await clear("four charts with favourites");
 });
 
-test("the quick order keeps fixed quote cells and its right edge well left of a quarter of the chart at 1280", async ({ page }) => {
+for (const sym of ["EURUSD", "XAUUSD", "USDJPY"]) {
+test("the quick order keeps fixed quote cells and its right edge well left of a quarter of the chart at 1280, on " + sym, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page);
+  await open(page, "/app/?sym=" + sym + "&tf=5m&from=2025-03-03&at=600");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol + ":" + window.__replay.panes()[0].ready)).toBe(sym + ":true");
   const g = await R(page, () => {
     const q = document.getElementById("quicktrade").getBoundingClientRect(), c = document.getElementById("chart").getBoundingClientRect();
-    const cell = (id) => { const e = document.getElementById(id), s = getComputedStyle(e); return { w: e.getBoundingClientRect().width, num: s.fontVariantNumeric, min: parseFloat(s.minWidth) }; };
+    const cell = (id) => { const e = document.getElementById(id), s = getComputedStyle(e); return { w: e.getBoundingClientRect().width, num: s.fontVariantNumeric, align: s.textAlign, of: s.overflow, len: e.textContent.length }; };
     return { right: q.right, limit: c.left + c.width * 0.25 - 12, bid: cell("qBid"), ask: cell("qAsk"), ch: (() => { const s = document.createElement("span"); s.style.font = "500 12px " + getComputedStyle(document.body).fontFamily; s.style.position = "absolute"; s.textContent = "00000000"; document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove(); return w; })() };
   });
   expect(g.right).toBeLessThanOrEqual(g.limit);
   for (const c of [g.bid, g.ask]) {
     expect(c.num).toContain("tabular-nums");
-    expect(c.min).toBeGreaterThanOrEqual(g.ch - 0.5);   // eight digits fit without the strip growing
+    expect(c.align).toBe("right");
+    expect(c.of).toBe("hidden");
+    expect(c.len).toBeLessThanOrEqual(8);                 // the longest quote of the instrument fits the cell
+    expect(Math.abs(c.w - g.ch)).toBeLessThanOrEqual(0.5);   // a fixed eight characters, not a floor
   }
-  // a longer quote does not widen the strip
-  const w0 = (await box(page, "#quicktrade")).w;
-  await R(page, () => { document.getElementById("qBid").textContent = "1.0608"; document.getElementById("qAsk").textContent = "1.0610"; });
-  expect((await box(page, "#quicktrade")).w).toBeCloseTo(w0, 0);
+  // a longer quote neither widens the strip nor moves its right edge
+  const q0 = await box(page, "#quicktrade");
+  await R(page, () => { document.getElementById("qBid").textContent = "12345.6789"; document.getElementById("qAsk").textContent = "98765.4321"; });
+  const q1 = await box(page, "#quicktrade");
+  expect(Math.abs(q1.w - q0.w)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(q1.r - q0.r)).toBeLessThanOrEqual(0.5);
 });
+}
 
 test("the quotes are a dash before the bars, the active chart's bid and ask from the cost model, and follow the symbol and the active pane", async ({ page }) => {
   // Before any bar: hold the data back and look.
-  let release;
+  let release, hit = 0;
   const held = new Promise((r) => { release = r; });
-  await page.route("**/data/EURUSD/**", async (route) => { await held; await route.continue(); });
+  await page.route("**/data/EURUSD/**", async (route) => { hit++; await held; await route.continue(); });
   await page.addInitScript(() => { if (!sessionStorage.getItem("e2e")) { localStorage.clear(); sessionStorage.setItem("e2e", "1"); } });
   await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600");
+  await expect.poll(() => hit, "the bars were asked for and are being held").toBeGreaterThan(0);
   await expect(page.locator("#qBid")).toHaveText("—");
   await expect(page.locator("#qAsk")).toHaveText("—");
   release();
@@ -1340,7 +1387,8 @@ test("the quotes are a dash before the bars, the active chart's bid and ask from
     const r = window.__replay, S = r.S, b = S.bars[S.cursor], prefs = r.session.prefs;
     const name = (prefs.costsBySymbol || {})[S.inst.symbol] || prefs.costs;
     const m = r.Co.model(r.Co.snapshot(name, prefs.custom), S.inst.pip), kz = !!b.session;
-    return { bid: m.exitPrice(1, b.close, kz, false).toFixed(S.inst.digits), ask: m.entryPrice(1, b.close, kz, false).toFixed(S.inst.digits), close: b.close };
+    // a market sell's and a market buy's fill on this bar
+    return { bid: m.entryPrice(-1, b.close, kz, true).toFixed(S.inst.digits), ask: m.entryPrice(1, b.close, kz, true).toFixed(S.inst.digits), close: b.close };
   });
   const have = () => R(page, () => ({ bid: document.getElementById("qBid").textContent, ask: document.getElementById("qAsk").textContent }));
   let w = await want();
@@ -1350,18 +1398,18 @@ test("the quotes are a dash before the bars, the active chart's bid and ask from
   expect(await have()).toEqual({ bid: w.bid, ask: w.ask });
   const eur = w.close;
   // Another symbol on the chart: the quotes move to its prices.
+  const onSymbols = (want) => expect.poll(() => R(page, () => { const r = window.__replay, l = r.panes(); return l.map((p) => p.symbol).join(",") + ":" + r.S.inst.symbol + ":" + l.every((p) => p.ready); }), { timeout: 30000 }).toBe(want);
   await page.selectOption("#symbol", "GBPUSD");
-  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await onSymbols("GBPUSD:GBPUSD:true");
   w = await want();
-  expect(await R(page, () => window.__replay.S.inst.symbol)).toBe("GBPUSD");
   expect(await have()).toEqual({ bid: w.bid, ask: w.ask });
   expect(Math.abs(w.close - eur)).toBeGreaterThan(0.05);
   // Two charts with different symbols: the quotes follow the active one.
   await page.selectOption("#symbol", "EURUSD");
-  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await onSymbols("EURUSD:EURUSD:true");
   await layoutN(page, 2);
   await page.selectOption("#paneSym1", "GBPUSD");
-  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await expect.poll(() => R(page, () => window.__replay.panes().map((p) => p.symbol + (p.ready ? "" : "?")).join(",")), { timeout: 30000 }).toBe("EURUSD,GBPUSD");
   for (const k of [1, 0, 1]) {
     await R(page, (i) => window.__replay.activate(i), k);
     w = await want();
@@ -1381,13 +1429,12 @@ test("a stored place far off the charts is brought back onto them; a broken reco
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await expect.poll(async () => inside(await box(page, "#replaybar"), await box(page, "#panes"))).toBe(true);
   // Garbage: the page loads and the bar is at home.
-  const home = await R(page, () => { localStorage.setItem("smcreplay.ui", "{not json"); return 0; });
+  await R(page, () => localStorage.setItem("smcreplay.ui", "{not json"));
   await reload(page);
   const b = await box(page, "#replaybar"), p = await box(page, "#panes");
   expect(errors).toEqual([]);
   expect(b.x + b.w / 2).toBeCloseTo(p.x + p.w / 2, -1);
   expect(p.b - b.b).toBeCloseTo(30, -1);
-  expect(home).toBe(0);
 });
 
 test("dragged to the right edge at 1600 wide, the replay bar stays on the charts when the window narrows", async ({ page }) => {
@@ -1425,6 +1472,15 @@ test("the grip moves the bar by the arrow keys, stored like a drag, without step
   expect(b.y).toBeCloseTo(home.y, 0);
   expect(JSON.parse(await stored(page)).replay).toBeUndefined();
   expect(await R(page, () => window.__replay.S.cursor)).toBe(c0);
+  // With Shift held the grip lets the keys through: ⇧← is the page's "step back", and the bar stays.
+  await expect(grip).toBeFocused();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 - 1);
+  await page.keyboard.press("Shift+ArrowUp");
+  b = await box(page, "#replaybar");
+  expect(b.x).toBeCloseTo(home.x, 0);
+  expect(b.y).toBeCloseTo(home.y, 0);
+  expect(JSON.parse(await stored(page)).replay).toBeUndefined();
 });
 
 test("a drag ignores a second pointer and ends when the capture is lost", async ({ page }) => {
@@ -1433,15 +1489,24 @@ test("a drag ignores a second pointer and ends when the capture is lost", async 
   const moved = await R(page, () => {
     const g = document.querySelector("#replaybar .rb-grip"), r = g.getBoundingClientRect(), x = r.left + 5, y = r.top + 5;
     const ev = (type, id, dx, dy) => g.dispatchEvent(new PointerEvent(type, { pointerId: id, button: 0, clientX: x + dx, clientY: y + dy, bubbles: true }));
+    const left = () => document.getElementById("replaybar").getBoundingClientRect().left;
     ev("pointerdown", 1, 0, 0);
     ev("pointermove", 2, -300, -200);   // another finger
-    const a = document.getElementById("replaybar").getBoundingClientRect().left;
+    const a = left();
+    ev("pointerdown", 2, -10, -10);     // a second finger presses the grip: it does not take the drag over
+    ev("pointermove", 2, -200, -150);
+    const b = left();
+    ev("pointermove", 1, -20, -10);
+    ev("pointerup", 2, -200, -150);     // the other finger lets go: the drag goes on
     ev("pointermove", 1, -50, -40);
+    const c = left();
     ev("lostpointercapture", 1, -50, -40);
     ev("pointermove", 1, -120, -90);    // after the capture is gone: no longer dragging
-    return { afterOther: a, end: document.getElementById("replaybar").getBoundingClientRect().left };
+    return { afterOther: a, afterSecondDown: b, afterForeignUp: c, end: left() };
   });
   expect(moved.afterOther).toBeCloseTo(home.x, 0);
+  expect(moved.afterSecondDown).toBeCloseTo(home.x, 0);
+  expect(moved.afterForeignUp).toBeCloseTo(home.x - 50, 0);
   expect(moved.end).toBeCloseTo(home.x - 50, 0);
   expect(JSON.parse(await stored(page)).replay).toEqual({ dx: -50, dy: -40 });
 });

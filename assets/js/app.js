@@ -513,14 +513,15 @@
     if ($("hideBal").getAttribute("data-icon") !== eye) { $("hideBal").setAttribute("data-icon", eye); $("hideBal").innerHTML = Icons.svg(eye); }
     renderQuotes();
   }
-  /* The quick order's bid and ask: the active chart's close, half the session's spread either side
-     (the same cost model a market order fills through, without its slippage). */
+  /* The quick order's quotes are what its market orders fill at: a market order opens on the bar it
+     is placed on, at that bar's close, through the cost model with the market flag (fill.js, open()
+     for type "market"), so half the spread and the market slippage, against the trader either way. */
   function renderQuotes() {
     var b = curBar();
     if (!b || !S.inst) { $("qBid").textContent = $("qAsk").textContent = "—"; return; }
     var m = Co.model(costsSnap(), pip()), kz = !!b.session;
-    $("qBid").textContent = m.exitPrice(1, b.close, kz, false).toFixed(digits());
-    $("qAsk").textContent = m.entryPrice(1, b.close, kz, false).toFixed(digits());
+    $("qBid").textContent = m.entryPrice(-1, b.close, kz, true).toFixed(digits());   // a quick sell
+    $("qAsk").textContent = m.entryPrice(1, b.close, kz, true).toFixed(digits());    // a quick buy
   }
 
   /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
@@ -2251,7 +2252,7 @@
        Home puts it back. The keys stop here, so → does not also step the replay. */
     var STEPS = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] };
     grip.addEventListener("keydown", function (e) {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;   // ⇧← and the like are the page's own (step back)
       if (e.key === "Home") { e.preventDefault(); e.stopPropagation(); goHome(); return; }
       var d = STEPS[e.key];
       if (!d || narrowMq.matches) return;

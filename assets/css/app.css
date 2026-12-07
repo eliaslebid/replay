@@ -59,14 +59,13 @@ a:hover { color: var(--amber-lift); }
 .tsep { flex: 0 0 auto; width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .grow { flex: 1 1 0; min-width: 0; }
 /* Controls on the bars are flat until hovered or on: 30px tall, 6px radius. */
-.topbar select, .topbar button, .rangebar button:not(.btn-amber) {
+.topbar select, .topbar button {
   background: transparent; border-color: transparent; padding: 5px 8px; font-size: .8rem; color: var(--text-2); white-space: nowrap;
 }
-.topbar select:hover, .topbar button:hover:not(:disabled), .rangebar button:hover:not(:disabled):not(.btn-amber) {
+.topbar select:hover, .topbar button:hover:not(:disabled) {
   background: var(--ink-3); border-color: transparent; color: var(--text);
 }
-.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"],
-.rangebar button[aria-pressed="true"] { background: var(--ink-3); color: var(--amber); }
+.topbar button[aria-pressed="true"], .topbar button[aria-expanded="true"] { background: var(--ink-3); color: var(--amber); }
 .topbar button, .topbar .ui-select, .topbar .sesschip, .topbar .statslink {
   height: 30px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; flex: none;
   font-size: 12px; white-space: nowrap;
@@ -176,6 +175,11 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   height: 24px; padding: 0 7px; border: 0; border-radius: 6px; font-size: 12px; line-height: 1;
   display: inline-flex; align-items: center; gap: 6px; flex: none; white-space: nowrap;
 }
+/* Flat until hovered (zero specificity, so the metrics above and the date's colour below stay in charge);
+   a pressed one (the range, %, log) amber on its tint. */
+.rangebar :where(button:not(.btn-amber)) { background: transparent; border-color: transparent; color: var(--t2); }
+.rangebar :where(button:not(.btn-amber)):hover:not(:disabled) { background: var(--ink-3); color: var(--t1); }
+.rangebar button[aria-pressed="true"], .rangebar button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
 .rangebar .tsep { margin: 0 6px; }
 .rangebar .btn-amber { padding: 0 10px; margin-left: 2px; }
 .rangebar #random { width: 24px; padding: 0; justify-content: center; }
@@ -484,8 +488,10 @@ tbody tr:hover { background: var(--ink-3); }
 }
 .quicktrade > button:focus-visible { outline-offset: -2px; }   /* the strip clips what is outside it */
 .quicktrade small { font: 500 9px var(--ff); letter-spacing: .12em; }
-/* A quote cell holds eight digits whatever the instrument, so a longer price never widens the strip. */
-.quicktrade b { display: block; min-width: 8ch; font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
+/* A quote cell is eight characters wide whatever the instrument (the longest bundled quote, e.g. XAUUSD
+   "2910.030", is eight): a longer price is clipped, never widening the strip into the chart. */
+.quicktrade b { display: block; width: 8ch; overflow: hidden; white-space: nowrap; text-align: right;
+  font: 500 12px var(--ff); font-variant-numeric: tabular-nums; }
 .quicktrade .qs { color: var(--dn); }
 .quicktrade .qs:hover:not(:disabled) { background: var(--dn-bg); }
 .quicktrade .qb { color: var(--up); align-items: flex-end; text-align: right; }
