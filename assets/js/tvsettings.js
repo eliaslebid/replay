@@ -145,8 +145,8 @@
     var ind = S.byId(opts.id), orig = S.clean(opts.id, opts.values);
     st = { id: opts.id, orig: orig, cur: S.clean(opts.id, orig), onChange: opts.onChange, onDone: opts.onDone };
     dlg.textContent = "";
-    var head = el("header"), shut = el("button", { type: "button", "class": "dlg-x", "data-close": "", "aria-label": "Close", title: "Close (Esc)" });
-    shut.appendChild(el("kbd", { "class": "kbd" }, "Esc"));
+    var head = el("header"), shut = el("button", { type: "button", "class": "dlg-x", "data-close": "", "data-icon": "x", "aria-label": "Close", title: "Close (Esc)" });
+    shut.innerHTML = root.Icons ? root.Icons.svg("x") : "";   // data-icon is filled at load only: a fixed icon, drawn here
     shut.onclick = function () { finish(null); };   // as Cancel
     head.appendChild(el("h2", { id: "tvTitle" }, ind.name));
     head.appendChild(shut);
@@ -194,6 +194,14 @@
 
     paint();
     if (!dlg.open) dlg.showModal();
+    /* The focus starts on the body's first field, not on the close button, so Enter never cancels.
+       After this task: the control kit swaps a first dropdown or colour for its button first. */
+    setTimeout(function () {
+      if (!st || !dlg.open) return;
+      var first = [].filter.call(body.querySelectorAll("input, select, button"), function (n) {
+        return !n.disabled && !n.classList.contains("ui-native") && n.offsetWidth > 0; })[0];
+      if (first) first.focus();
+    }, 0);
   }
 
   /* Closes the dialog without reporting anything. */

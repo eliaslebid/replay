@@ -119,7 +119,7 @@
     var doc = root.document;
     var VALUE = Object.getOwnPropertyDescriptor(root.HTMLSelectElement.prototype, "value");
     var INDEX = Object.getOwnPropertyDescriptor(root.HTMLSelectElement.prototype, "selectedIndex");
-    var open = null;   // the one open popover: { el, anchor, onClose }
+    var open = null;   // the open popover: { el, anchor, onClose, parent } (parent: see popover())
 
     function el(tag, cls, text) {
       var e = doc.createElement(tag);
@@ -162,7 +162,7 @@
     function closePopover(refocus) {
       var p = open;
       if (!p) return;
-      open = null;
+      open = p.parent || null;   // a nested popover closes alone: its parent stays open
       if (p.home) {   // kept content goes back where it came from, hidden again
         p.content.hidden = true;
         if (p.home.parentNode) p.home.parentNode.replaceChild(p.content, p.home);
@@ -173,8 +173,12 @@
       if (refocus) p.anchor.focus();
     }
     function popover(anchor, content, opts) {
-      var pop = el("div", "ui-pop" + (opts && opts.cls ? " " + opts.cls : "")), r, at, home = null;
-      closePopover(false);
+      var pop = el("div", "ui-pop" + (opts && opts.cls ? " " + opts.cls : "")), r, at, home = null, parent = null;
+      /* Nesting (a dropdown in the indicators panel): a popover whose anchor sits inside the open one
+         is its child, shown above it, and closes alone (Escape, a pick, a press in the parent).
+         Any other popover replaces whatever is open, as always. */
+      if (open && open.el.contains(anchor)) parent = open;
+      else while (open) closePopover(false);
       if (opts && opts.keep && content.parentNode) {   // keep: a marker holds the content's place until the popover closes
         home = doc.createComment("popover");
         content.parentNode.replaceChild(home, content);
@@ -188,12 +192,12 @@
       at = api.place(r, pop.offsetWidth, pop.offsetHeight, root.innerWidth, root.innerHeight, 6);
       pop.style.left = at.left + "px";
       pop.style.top = at.top + "px";
-      open = { el: pop, anchor: anchor, onClose: opts && opts.onClose, home: home, content: content };
+      open = { el: pop, anchor: anchor, onClose: opts && opts.onClose, home: home, content: content, parent: parent };
       anchor.setAttribute("aria-expanded", "true");
       return pop;
     }
     doc.addEventListener("pointerdown", function (e) {
-      if (open && !open.el.contains(e.target) && !open.anchor.contains(e.target)) closePopover(false);
+      while (open && !open.el.contains(e.target) && !open.anchor.contains(e.target)) closePopover(false);   // up the nesting until the press is inside
     }, true);
     doc.addEventListener("keydown", function (e) {
       if (e.key !== "Escape" || !open) return;
@@ -201,8 +205,8 @@
       e.stopPropagation();   // a menu first: the page's own Escape handling waits its turn
       closePopover(true);
     }, true);
-    doc.addEventListener("scroll", function (e) { if (open && !open.el.contains(e.target)) closePopover(false); }, true);
-    root.addEventListener("resize", function () { closePopover(false); });
+    doc.addEventListener("scroll", function (e) { while (open && !open.el.contains(e.target)) closePopover(false); }, true);
+    root.addEventListener("resize", function () { while (open) closePopover(false); });
 
     /* ---- list: the body of every menu and dropdown ------------------------- */
     function list(items, onPick, role) {

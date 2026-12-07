@@ -2506,6 +2506,16 @@ test("a TradingView gear opens its settings in the shared dialog look, docked at
     await expect(dlg.locator("> header h2")).toHaveText("BTA Trading Ranges");
     await expect(page.locator("#tvDlg h2")).toHaveCount(1);
     await expect(dlg.locator("> header .dlg-x")).toBeVisible();
+    // the close button is the redesign's: an x icon, named, with its key in the tooltip
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("aria-label", "Close");
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("title", "Close (Esc)");
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("data-icon", "x");
+    await expect(dlg.locator("> header .dlg-x svg.ic")).toHaveCount(1);
+    await expect(dlg.locator("> header .dlg-x kbd")).toHaveCount(0);
+    // the focus starts in the body, on its first field, so Enter does not cancel
+    expect(await R(page, () => { const a = document.activeElement, b = document.querySelector("#tvDlg .dlg-body");
+      const first = [...b.querySelectorAll("input, button, select")].find((n) => !n.classList.contains("ui-native") && !n.disabled && n.offsetWidth > 0);
+      return a === first && b.contains(a); })).toBe(true);
     await expect(dlg.locator(".tvcredit a")).toBeVisible();
     await expect(dlg.locator("> .dlg-body h3").first()).toHaveText("History");
     await expect(dlg.locator("> footer #tvReset")).toBeVisible();
@@ -2601,4 +2611,127 @@ test("a drawing made on the DXY pane carries the index's tag in the Drawings lis
   expect(g.whole).toBe(true);
   expect(g.border).toBe("solid");
   expect(await sideways(page)).toEqual([]);
+});
+
+/* ---- 0.8.5: the anchor dropdown inside the indicators popover ---- */
+async function anchorList(page) {
+  await page.check("#indTerms");
+  const btn = page.locator('#indMenu .ui-select[data-for="indTermsAnchor"]');
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  return btn;
+}
+
+test("the LTH anchor opens its list above the open indicators panel; the list is upstream's options, disabled ones greyed and not pickable", async ({ page }) => {
+  await open(page, "/app/?sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#indBtn");
+  const btn = await anchorList(page);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "true");
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  // the kit list is the native list, option for option, disabled for disabled
+  const native = await R(page, () => [...document.getElementById("indTermsAnchor").options].map((o) => [o.textContent, o.disabled]));
+  const kit = await R(page, () => [...document.querySelectorAll(".ui-pop [role=listbox] [role=option]")].map((o) => [o.textContent.trim(), o.disabled]));
+  expect(kit).toEqual(native);
+  expect(native[0][0]).toBe("Auto (W1)");
+  expect(native.filter((o) => o[1]).length).toBeGreaterThan(3);   // M5 … H4 are not longer than H4
+  // above the panel: the list takes the press at its middle
+  expect(await R(page, () => { const pops = [...document.querySelectorAll(".ui-pop")], l = pops.find((p) => p.querySelector("[role=listbox]")), r = l.getBoundingClientRect();
+    return pops.length === 2 && l.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+  // a greyed option cannot be picked
+  await page.locator(".ui-pop [role=option]", { hasText: /^H1$/ }).click({ force: true });
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("auto");
+  // picking stores it, closes the list, gives the focus back to the button, and the panel stays open
+  await page.locator(".ui-pop [role=option]", { hasText: /^D1$/ }).click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(btn).toBeFocused();
+  await expect(btn).toHaveText("D1");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("1d");
+  // the list is rebuilt from the options upstream writes: a D1 chart greys D1 and reads Auto (MN)
+  await page.keyboard.press("Escape");
+  await page.selectOption("#tf", "1d");
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await page.click("#indBtn");
+  await expect(btn).toHaveText("Auto (MN)");
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=option]").first()).toHaveText("Auto (MN)");
+  await expect(page.locator(".ui-pop [role=option]", { hasText: /^D1$/ })).toBeDisabled();
+  await expect(page.locator("#indTermsAnchor")).toHaveAttribute("title", "D1 is not longer than this chart, so Auto is used here.");
+});
+
+test("in the indicators panel Escape closes the anchor list first and the panel next; a press in the panel closes only the list; a press outside closes both", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  const btn = await anchorList(page);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(btn).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indBtn")).toBeFocused();
+  // a press inside the panel, outside the list
+  await page.click("#indBtn");
+  await anchorList(page);
+  await page.locator("#indMenu .ind-title").click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  // a press outside both
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  const c = await page.locator("#chart").boundingBox();
+  await page.mouse.click(c.x + 60, c.y + c.height - 80);
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "false");
+  // a second popover elsewhere still replaces the first, as before
+  await page.click("#indBtn");
+  await page.locator('.ui-select[data-for="tz"]').click();
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator(".ui-pop")).toHaveCount(1);
+});
+
+test("the count chip counts only switches that are on and can be: VWAP stored on without volume is not counted", async ({ page }) => {
+  for (const glob of ["**/data/EURUSD/**/*.json", "**/data/EURUSD/*.json"]) {
+    await page.route(glob, async (route) => {
+      const res = await route.fetch(), body = await res.json();
+      delete body.v; delete body.vd;
+      await route.fulfill({ response: res, json: body });
+    });
+  }
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("e2e")) {
+      localStorage.clear(); sessionStorage.setItem("e2e", "1");
+    }
+  });
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await R(page, () => { const r = window.__replay; r.session.prefs.ind.vwap = true; r.session.prefs.ind.fvg = true; });
+  await page.click("#indBtn");
+  await expect(page.locator("#indVwap")).toBeChecked();
+  await expect(page.locator("#indVwap")).toBeDisabled();
+  await expect(rowOf(page, "indVwap")).not.toHaveClass(/is-on/);
+  await expect(rowOf(page, "indFvg")).toHaveClass(/is-on/);
+  await expect(page.locator("#indCount")).toHaveText(/^1\b/);
+});
+
+test("Escape with a palette open in the TradingView settings closes the palette only; a second Escape cancels, the settings stay, the focus goes back", async ({ page }) => {
+  await open(page);
+  const before = await R(page, () => JSON.stringify(window.__replay.session.prefs.tv.ranges));
+  await page.click("#indBtn");
+  await page.click("#tvSet-ranges");
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  await page.locator('#tvDlg .ui-color[data-for="tv-ranges-in_6"]').click();
+  await expect(page.locator(".ui-pal-pop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pal-pop")).toHaveCount(0);
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+  expect(await R(page, () => JSON.stringify(window.__replay.session.prefs.tv.ranges))).toBe(before);
+  // the gear closed the panel and the panel gave the focus to its button: it is there after the dialog
+  await expect(page.locator("#indBtn")).toBeFocused();
 });

@@ -2243,10 +2243,10 @@
     var n = 0;
     IND_ROWS.forEach(function (r) {
       var sw = $(r.id), row = sw.parentNode;
-      row.classList.toggle("is-on", sw.checked);
+      row.classList.toggle("is-on", sw.checked && !sw.disabled);
       row.classList.toggle("is-off", sw.disabled);
       if (sw.title) row.firstChild.title = sw.title; else row.firstChild.removeAttribute("title");   // the reason, on the name too
-      if (sw.checked) n++;
+      if (sw.checked && !sw.disabled) n++;   // a switch that cannot be on (VWAP without volume, SMT without the index) is not counted
     });
     $("indCount").hidden = !n;
     $("indCount").textContent = n ? String(n) : "";

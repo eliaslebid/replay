@@ -100,6 +100,23 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await page.mouse.click(c.x + c.width * 0.4, c.y + c.height * 0.3); await page.waitForTimeout(500);
     await shot("C0-drawings-dxy"); await theme(); await shot("C1-drawings-dxy-light"); await theme();
   }
+  // `node e2e/shots.js <dir> <port> mainmerge2`: 0.8.5's term-levels row and its anchor list (D0-…).
+  if (process.argv[4] === "mainmerge2") { await mainMerge2(); await browser.close(); return; }
+  async function mainMerge2() {
+    const open = async () => { await page.click("#indBtn"); await page.waitForSelector(".ui-ind #indMenu"); await page.waitForTimeout(200); };
+    const list = async () => { await page.click('#indMenu .ui-select[data-for="indTermsAnchor"]'); await page.waitForSelector(".ui-pop [role=listbox]"); await page.waitForTimeout(200); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+    await open(); await page.check("#indTerms"); await page.waitForTimeout(300); await shot("D0-terms-on-m5");
+    await list(); await shot("D1-anchor-list-m5"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await app("sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+    await open(); await list(); await shot("D2-anchor-list-h4"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await shot("D3-panel-light"); await list(); await shot("D4-anchor-list-light"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await open(); await page.click("#tvSet-ranges"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); await shot("D5-tvdlg-light");
+    await page.click("#tvCancel"); await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await page.click("#tvSet-watermark"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); await page.hover("#tvDlg .dlg-x"); await page.waitForTimeout(700); await shot("D6-tvdlg-close");
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {
