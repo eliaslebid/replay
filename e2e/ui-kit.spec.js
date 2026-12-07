@@ -1694,3 +1694,145 @@ test("at 800 wide the dock goes and the four panels stack under the chart, whate
     expect(g.sw).toBeLessThanOrEqual(g.cw);
   }
 });
+
+/* ---- the order ticket ------------------------------------------------------------------ */
+const seg = (page, id) => page.locator('.ui-seg[data-for="' + id + '"]');
+const sizingText = (page) => page.locator("#sizing").textContent();
+
+test("the size, stop and target units are segmented controls inside their fields: a click picks, code moves the pressed segment, arrows step", async ({ page }) => {
+  await open(page);
+  for (const id of ["sizeMode", "slMode"]) {
+    await expect(seg(page, id)).toHaveCount(1);
+    await expect(seg(page, id)).toHaveAttribute("role", "radiogroup");
+    await expect(page.locator('.ui-select[data-for="' + id + '"]')).toHaveCount(0);
+    const vals = await R(page, (i) => [...document.getElementById(i).options].map((o) => o.value), id);
+    expect(await seg(page, id).locator("button[role=radio]").evaluateAll((bs) => bs.map((b) => b.dataset.value))).toEqual(vals);
+    // inside the field of its value
+    expect(await R(page, (i) => document.querySelector('.ui-seg[data-for="' + i + '"]').closest(".fld").contains(document.getElementById(i === "sizeMode" ? "sizeValue" : "slValue")), id)).toBe(true);
+  }
+  await expect(seg(page, "sizeMode")).toHaveAttribute("aria-label", "Size mode");
+  await expect(page.locator("#legs .leg .ui-seg")).toHaveCount(1);
+  await expect(page.locator("#legs .ui-select")).toHaveCount(0);
+  // a click changes the select's value and the readout
+  await page.fill("#sizeValue", "1");
+  const before = await sizingText(page);
+  await seg(page, "sizeMode").locator('[data-value="lots"]').click();
+  await expect(page.locator("#sizeMode")).toHaveValue("lots");
+  await expect(seg(page, "sizeMode").locator('[data-value="lots"]')).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#sizing")).toContainText("1.00 lots");
+  expect(await sizingText(page)).not.toBe(before);
+  // code moves the pressed segment
+  await page.selectOption("#sizeMode", "cash");
+  await expect(seg(page, "sizeMode").locator('[data-value="cash"]')).toHaveAttribute("aria-checked", "true");
+  await expect(seg(page, "sizeMode").locator('[aria-checked="true"]')).toHaveCount(1);
+  await page.click("#riskQuick button[data-risk='0.5']");
+  await expect(seg(page, "sizeMode").locator('[data-value="pct"]')).toHaveAttribute("aria-checked", "true");
+  // arrows step the choice, and the replay does not step
+  const cursor = await R(page, () => window.__replay.S.cursor);
+  await seg(page, "slMode").locator('[aria-checked="true"]').focus();
+  const from = await page.locator("#slMode").inputValue();
+  await page.keyboard.press("ArrowRight");
+  const opts = await R(page, () => [...document.getElementById("slMode").options].map((o) => o.value));
+  await expect(page.locator("#slMode")).toHaveValue(opts[(opts.indexOf(from) + 1) % opts.length]);
+  await expect(seg(page, "slMode").locator('[aria-checked="true"]')).toBeFocused();
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(cursor);
+  // a leg's unit
+  await page.selectOption("#slMode", "pips");
+  await page.fill("#slValue", "10");
+  await expect(page.locator("#sizing")).toContainText("lots");
+  const leg0 = await sizingText(page);
+  await page.locator("#legs .leg .ui-seg [data-value=pips]").click();
+  await expect(page.locator("#legs .leg .lm")).toHaveValue("pips");
+  await page.locator("#legs .leg .lv").fill("30");
+  await expect.poll(() => sizingText(page)).not.toBe(leg0);
+  // disabled follows the select
+  await R(page, () => { document.getElementById("slMode").disabled = true; });
+  await expect(seg(page, "slMode").locator("button").first()).toBeDisabled();
+  await R(page, () => { document.getElementById("slMode").disabled = false; });
+  await expect(seg(page, "slMode").locator("button").first()).toBeEnabled();
+});
+
+test("the side buttons show the bid under SELL and the ask under BUY, the spread in pips between them, and follow the replay", async ({ page }) => {
+  await open(page);
+  const read = () => R(page, () => ({ tBid: document.getElementById("tBid").textContent, tAsk: document.getElementById("tAsk").textContent,
+    qBid: document.getElementById("qBid").textContent, qAsk: document.getElementById("qAsk").textContent,
+    spread: document.getElementById("tSpread").textContent, pip: window.__replay.S.inst.pip,
+    sell: !!document.querySelector('#dirseg button[data-dir="short"] #tBid'), buy: !!document.querySelector('#dirseg button[data-dir="long"] #tAsk'),
+    sellText: document.querySelector('#dirseg button[data-dir="short"]').textContent, buyText: document.querySelector('#dirseg button[data-dir="long"]').textContent }));
+  const a = await read();
+  expect([a.sell, a.buy]).toEqual([true, true]);
+  expect(a.sellText).toContain("SELL");
+  expect(a.buyText).toContain("BUY");
+  expect([a.tBid, a.tAsk]).toEqual([a.qBid, a.qAsk]);
+  expect(parseFloat(a.tAsk)).toBeGreaterThan(parseFloat(a.tBid));
+  expect(Math.abs((parseFloat(a.tAsk) - parseFloat(a.tBid)) / a.pip - parseFloat(a.spread))).toBeLessThan(0.051);
+  expect(a.spread).toMatch(/^\d+\.\d$/);
+  const close0 = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
+  let close1 = close0;
+  for (let i = 0; i < 10 && close1 === close0; i++) { await page.click("#next1"); close1 = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close); }
+  const b = await read();
+  expect([b.tBid, b.tAsk]).toEqual([b.qBid, b.qAsk]);
+  expect(b.tBid).not.toBe(a.tBid);
+});
+
+test("the submit takes the colour of the chosen side: red for SELL, green for BUY", async ({ page }) => {
+  await open(page);
+  const tok = (n) => R(page, (name) => { const e = document.createElement("i"); e.style.color = "var(" + name + ")"; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; }, n);
+  const bg = () => R(page, () => getComputedStyle(document.getElementById("enter")).backgroundColor);
+  await page.click('#dirseg button[data-dir="short"]');
+  await expect.poll(bg).toBe(await tok("--dn"));
+  await page.click('#dirseg button[data-dir="long"]');
+  await expect.poll(bg).toBe(await tok("--up"));
+  await expect(page.locator("#enter")).toHaveText("Place order");
+});
+
+test("the entry steppers move a Limit entry by one pip and are off on Market", async ({ page }) => {
+  await open(page);
+  const steps = page.locator('.fld button[data-step]');
+  await expect(steps).toHaveCount(2);
+  for (const b of await steps.all()) await expect(b).toBeDisabled();
+  await page.click('#typeseg button[data-type="limit"]');
+  for (const b of await steps.all()) await expect(b).toBeEnabled();
+  const info = await R(page, () => { const r = window.__replay; return { close: r.S.bars[r.S.cursor].close, pip: r.S.inst.pip, digits: r.S.inst.digits }; });
+  await page.fill("#entry", (info.close - 20 * info.pip).toFixed(info.digits));
+  await expect(page.locator("#ticketError")).toHaveText("");
+  await R(page, () => { window.__inputs = 0; document.getElementById("entry").addEventListener("input", () => { window.__inputs++; }); });
+  const e0 = parseFloat(await page.locator("#entry").inputValue());
+  await page.click('.fld button[data-step="1"]');
+  await expect(page.locator("#entry")).toHaveValue((e0 + info.pip).toFixed(info.digits));
+  await page.click('.fld button[data-step="-1"]');
+  await page.click('.fld button[data-step="-1"]');
+  await expect(page.locator("#entry")).toHaveValue((e0 - info.pip).toFixed(info.digits));
+  expect(await R(page, () => window.__inputs)).toBe(3);
+  await page.click('#typeseg button[data-type="market"]');
+  for (const b of await steps.all()) await expect(b).toBeDisabled();
+});
+
+test("the risk / reward card: a bar in the ratio of the risk to the reward, the pips and money of each, the R and the lots", async ({ page }) => {
+  await open(page);
+  await page.fill("#slValue", "10");
+  await page.locator("#legs .leg .lv").fill("3");
+  const card = await R(page, () => {
+    const s = document.getElementById("sizing"), r = s.querySelector(".rrbar .r").getBoundingClientRect().width, w = s.querySelector(".rrbar .w").getBoundingClientRect().width;
+    return { r, w, risk: s.querySelector(".rk b").textContent, rew: s.querySelector(".rw b").textContent, text: s.textContent };
+  });
+  const money = (t) => parseFloat(t.replace(/[^\d.]/g, ""));
+  const share = money(card.risk) / (money(card.risk) + money(card.rew));
+  expect(Math.abs(card.r / (card.r + card.w) - share)).toBeLessThan(0.02);
+  expect(Math.abs(share - 0.25)).toBeLessThan(0.02);
+  expect(card.text).toMatch(/Risk/);
+  expect(card.text).toMatch(/10\.0 pips/);
+  expect(card.text).toMatch(/Reward/);
+  expect(card.text).toMatch(/30\.0 pips/);
+  expect(card.text).toMatch(/3\.00R/);
+  expect(card.text).toMatch(/\d+\.\d\d lots/);
+});
+
+test("the Order panel fits 1440×900 without a vertical scroll with one target leg", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await expect(page.locator("#legs .leg")).toHaveCount(1);
+  await expect(page.locator("#sizing .rrbar")).toHaveCount(1);
+  const b = await R(page, () => { const e = document.querySelector('.pview[data-panel="order"] .pbody'); return { sh: e.scrollHeight, ch: e.clientHeight }; });
+  expect(b.sh).toBeLessThanOrEqual(b.ch);
+});

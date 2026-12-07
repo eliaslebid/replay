@@ -26,7 +26,7 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.click("#indBtn"); await shot("05-indicators"); await page.keyboard.press("Escape");
   await page.click("#styleBtn"); await shot("06-chart-settings");
   await page.click('.ui-color[data-for="csBodyUp"]'); await shot("07-colour-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await page.click('.ui-select[data-for="sizeMode"]'); await shot("08-ticket-units"); await page.keyboard.press("Escape");
+  await page.click('.ui-select[data-for="model"]'); await shot("08-ticket-model"); await page.keyboard.press("Escape");
   await page.hover("#undoBtn"); await page.waitForTimeout(500); await shot("09-tooltip"); await page.mouse.move(700, 400);
 
   // A position, then the same position closed from the table: the journal now holds one trade.
@@ -168,5 +168,37 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await book(); await full("53-panel-stacked-800-" + theme);
     if (theme === "light") await page.click("#themeBtn");
   }
+  // The order ticket: a market buy, a limit sell with two targets, an error, a strategy's checklist; light; 1280.
+  const panelShot = (name) => page.locator(".panel").screenshot({ path: out + "/" + name + ".png" });
+  const ticketStates = async (tag) => {
+    await app(); await pv("order"); await page.mouse.move(5, 5);
+    await page.click('#dirseg button[data-dir="long"]'); await page.fill("#slValue", "12"); await page.waitForTimeout(250);
+    await shot("60-ticket-market-buy-" + tag); await panelShot("60p-ticket-market-buy-" + tag);
+    await page.click('#dirseg button[data-dir="short"]'); await page.click('#typeseg button[data-type="limit"]');
+    const px = await page.evaluate(() => { const r = window.__replay; return { c: r.S.bars[r.S.cursor].close, pip: r.S.inst.pip, d: r.S.inst.digits }; });
+    await page.fill("#entry", (px.c + 15 * px.pip).toFixed(px.d));
+    await page.click("#addLeg"); await page.locator("#legs .leg").nth(1).locator(".ui-seg [data-value=pips]").click(); await page.locator("#legs .leg").nth(1).locator(".lv").fill("40");
+    await page.check("#beOn"); await page.fill("#tags", "nyo,fvg"); await page.mouse.move(5, 5); await page.waitForTimeout(250);
+    await shot("61-ticket-limit-sell-two-legs-" + tag); await panelShot("61p-ticket-limit-sell-two-legs-" + tag);
+    await page.fill("#entry", (px.c - 15 * px.pip).toFixed(px.d)); await page.waitForTimeout(250);
+    await panelShot("62p-ticket-error-" + tag);
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => localStorage.clear());
+  await ticketStates("dark-1440");
+  await page.click("#themeBtn"); await page.waitForTimeout(300); await ticketStates("light-1440"); await page.click("#themeBtn");
+  await page.setViewportSize({ width: 1280, height: 800 }); await ticketStates("dark-1280");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // a session with a strategy: its checklist sits in the ticket
+  await page.goto(base + "/app/sessions/"); await page.evaluate(() => localStorage.clear()); await page.reload();
+  await page.fill("#stratName", "London sweep"); await page.fill("#stratRules", "* Sweep of the Asia low\nFVG entry\n* Killzone"); await page.click("#stratSave");
+  await page.waitForSelector("#newSymbols input[name=sym]:checked");
+  await page.fill("#newName", "Checked"); await page.fill("#newStart", "2025-03-03");
+  await page.selectOption("#newStrategy", { label: "London sweep" }); await page.click("#createBtn");
+  await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Checked" }) }).locator("[data-act=open]").click();
+  await page.waitForSelector("#veil", { state: "hidden" }); await page.waitForTimeout(800);
+  await page.fill("#slValue", "12"); await page.mouse.move(5, 5); await page.waitForTimeout(250);
+  await shot("63-ticket-checklist"); await panelShot("63p-ticket-checklist");
+  await page.click("#enter"); await page.waitForTimeout(200); await panelShot("64p-ticket-checklist-armed");
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

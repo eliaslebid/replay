@@ -518,11 +518,39 @@
      for type "market"), so half the spread and the market slippage, against the trader either way. */
   function renderQuotes() {
     var b = curBar();
-    if (!b || !S.inst) { $("qBid").textContent = $("qAsk").textContent = "—"; return; }
+    if (!b || !S.inst) { $("qBid").textContent = $("qAsk").textContent = $("tBid").textContent = $("tAsk").textContent = $("tSpread").textContent = "—"; return; }
     var m = Co.model(costsSnap(), pip()), kz = !!b.session;
-    $("qBid").textContent = m.entryPrice(-1, b.close, kz, true).toFixed(digits());   // a quick sell
-    $("qAsk").textContent = m.entryPrice(1, b.close, kz, true).toFixed(digits());    // a quick buy
+    var bid = m.entryPrice(-1, b.close, kz, true).toFixed(digits()), ask = m.entryPrice(1, b.close, kz, true).toFixed(digits());
+    $("qBid").textContent = $("tBid").textContent = bid;   // a quick sell; the ticket's SELL shows the same
+    $("qAsk").textContent = $("tAsk").textContent = ask;   // a quick buy
+    $("tSpread").textContent = ((parseFloat(ask) - parseFloat(bid)) / pip()).toFixed(1);
   }
+
+  /* The ticket's entry steppers: one pip a press, then an input event so the ticket recomputes.
+     Off while the type is Market (the entry is the close then). */
+  function syncSteps() {
+    var on = document.querySelector('#typeseg button[aria-pressed="true"]'), market = !on || on.dataset.type === "market";
+    document.querySelectorAll(".ticket button[data-step]").forEach(function (b) { b.disabled = market; });
+  }
+  document.querySelectorAll(".ticket button[data-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var e = $("entry"), v = parseFloat(e.value), c = curBar();
+      if (!isFinite(v)) { if (!c) return; v = c.close; }
+      e.value = (v + +b.dataset.step * pip()).toFixed(digits());
+      e.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+  new MutationObserver(syncSteps).observe($("typeseg"), { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
+  syncSteps();
+  /* A quick-risk chip is pressed while the size is that % risk. */
+  function syncRisk() {
+    var pct = $("sizeMode").value === "pct", v = parseFloat($("sizeValue").value);
+    document.querySelectorAll("#riskQuick button[data-risk]").forEach(function (b) { b.setAttribute("aria-pressed", String(pct && +b.dataset.risk === v)); });
+  }
+  $("riskQuick").addEventListener("click", syncRisk);
+  $("sizeValue").addEventListener("input", syncRisk);
+  $("sizeMode").addEventListener("change", syncRisk);
+  syncRisk();
 
   /* Live lines for every open or pending order; the ticket's draft bracket is separate. */
   /* The lines are only rebuilt when a level actually changed: recreating them on
@@ -1244,9 +1272,9 @@
       if (c && c.o) n.push(c.o + " open");
       if (c && c.p) n.push(c.p + " pending");
       var cur = S.inst && S.inst.symbol === sym;
-      return "<li data-sym='" + esc(sym) + "'><button class='wsym'" + (cur ? " aria-current='true'" : "") + ">" + esc(sym) +
-        "</button><span class='wpx'></span><span class='wn'>" + n.join(" · ") + "</span>" +
-        "<button data-act='rm' aria-label='Remove " + esc(sym) + "' title='Remove " + esc(sym) + "'>×</button></li>";
+      return "<li class='wchip" + (cur ? " on" : "") + "' data-sym='" + esc(sym) + "'><button type='button' class='wsym'" + (cur ? " aria-current='true'" : "") + ">" + esc(sym) +
+        "</button><span class='wpx'></span>" + (n.length ? "<span class='wn' title='" + esc(n.join(" · ")) + "'>" + n.join(" · ") + "</span>" : "") +
+        "<button type='button' data-act='rm' aria-label='Remove " + esc(sym) + "' title='Remove " + esc(sym) + "'>" + Icons.svg("x") + "</button></li>";
     }).join("");
     var el = $("watch");
     if (el._html !== html) { el._html = html; el.innerHTML = html; }
@@ -1259,7 +1287,7 @@
     var li = e.target.closest("li[data-sym]");
     if (!li || loading()) return;
     if (e.target.closest("[data-act=rm]")) removeSymbol(li.dataset.sym);
-    else if (e.target.closest(".wsym")) chartSymbol(li.dataset.sym);
+    else chartSymbol(li.dataset.sym);   // the whole chip charts its symbol
   });
 
   /* --- sizing --------------------------------------------------------------- */

@@ -244,10 +244,6 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .banner[hidden] { display: none; }
 .banner.bad { color: var(--down); border-color: var(--down); }
 .banner.good { color: var(--up); border-color: var(--up); }
-.seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.seg button { flex: 1; border: 0; border-radius: 0; background: transparent; font-weight: 500; }
-.seg button[aria-pressed="true"][data-dir="long"] { background: var(--up-bg); color: var(--up); }
-.seg button[aria-pressed="true"][data-dir="short"] { background: var(--dn-bg); color: var(--down); }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .field label { font-size: .7rem; color: var(--text-3); }
@@ -416,20 +412,117 @@ tbody tr:hover { background: var(--ink-3); }
 }
 
 /* --- order ticket and quick bar --------------------------------------------- */
-.seg + .seg { margin-top: 6px; }
-.seg button[aria-pressed="true"]:not([data-dir]) { background: var(--ink-3); color: var(--amber); }
-.combo { display: flex; gap: 4px; min-width: 0; }
-.combo input { flex: 1 1 auto; min-width: 0; width: 0; }
-.combo select, .combo .ui-select { flex: 0 0 auto; width: auto; max-width: 6.2rem; }
-.legs { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
-.leg { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: .72rem; color: var(--text-3); }
-.leg > span { width: 2.2rem; }
-.leg input { width: 3.6rem; }
-.leg .chips { flex-basis: 100%; display: flex; gap: 3px; padding-left: 2.2rem; }
-.leg input.lp { width: 2.8rem; }
-.leg select, .leg .ui-select { width: auto; }
-.leg .chip, .leg .rm { font-size: .62rem; padding: 1px 5px; }
-#addLeg { margin-top: 6px; font-size: .72rem; }
+/* The ticket, top to bottom as the mockup's Order panel: side buttons with prices, the type, fields
+   whose units sit inside them (.fld, .ui-seg), the targets, breakeven, the risk / reward card, the submit. */
+.ticket { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; }
+.pview[data-panel="order"] .pbody { gap: 10px; }
+.ticket .lbl { display: block; margin: 0 0 4px; font-size: 11px; color: var(--t3); }
+.ticket .grow { flex: 1 1 0; min-width: 0; }
+.ticket .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* side buttons: SELL over the bid, BUY over the ask, the spread between them */
+.ticket .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; }
+.ticket .sd { height: 50px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ln); background: transparent;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; text-align: left; }
+.ticket .sd small { font: 500 10px var(--ff); letter-spacing: .14em; }
+.ticket .sd b { font: 500 15px var(--ff); font-variant-numeric: tabular-nums; }
+.ticket .sd.sell { color: var(--dn); }
+.ticket .sd.buy { color: var(--up); align-items: flex-end; }
+.ticket .sd.sell[aria-pressed="true"], .ticket .sd.sell[aria-pressed="true"]:hover:not(:disabled) { background: var(--dn-bg); border-color: var(--dn); }
+.ticket .sd.buy[aria-pressed="true"], .ticket .sd.buy[aria-pressed="true"]:hover:not(:disabled) { background: var(--up-bg); border-color: var(--up); }
+.ticket .spr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 0 6px; border: 1px solid var(--ln); border-radius: 9px;
+  background: var(--c1); color: var(--t2); font: 500 10px/16px var(--ff); font-variant-numeric: tabular-nums; pointer-events: none; }
+/* a segmented control on its own (the order type) */
+.ticket .seg { display: flex; gap: 2px; padding: 2px; background: var(--c2); border: 1px solid var(--ln); border-radius: 7px; }
+.ticket .seg button { flex: 1; height: 26px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--t2); font-size: 12px; font-weight: 500; }
+.ticket .seg button:hover:not(:disabled) { color: var(--t1); }
+.ticket .seg button[aria-pressed="true"] { background: var(--c3); color: var(--t1); box-shadow: inset 0 0 0 1px var(--ln); }
+/* a field: the input, then its units or steppers inside the same frame */
+.ticket .fld { display: flex; align-items: center; height: 32px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; }
+.ticket .fld:focus-within { border-color: var(--am); }
+.ticket .fld input { flex: 1 1 0; min-width: 0; width: 0; height: 100%; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; outline: 0; font: 12px var(--ff); color: var(--t1); }
+.ticket .fld .u { padding: 0 8px 0 0; color: var(--t3); font: 12px var(--ff); }
+.ticket .fld .st { width: 26px; height: 100%; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--ln); border-radius: 0;
+  background: transparent; color: var(--t3); font-size: 14px; }
+.ticket .fld .st:last-child { border-radius: 0 5px 5px 0; }
+.ticket .fld .st:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.ticket .fld .st:disabled { opacity: .35; }
+/* the units: a segmented control inside the field (the mockup's .fld .u) */
+.ui-seg { display: flex; flex: none; gap: 1px; padding: 2px; margin-right: 2px; }
+.ui-seg[hidden] { display: none; }
+.ui-seg button { height: 24px; padding: 0 7px; border: 0; border-radius: 4px; background: transparent; color: var(--t3); font: 11px var(--ff); }
+.ui-seg button:hover:not(:disabled) { color: var(--t1); }
+.ui-seg button[aria-checked="true"] { background: var(--c3); color: var(--t1); }
+.ui-seg button:focus-visible { outline: 2px solid var(--am); outline-offset: -1px; }
+/* quick risk chips, and what the risk is a share of */
+.ticket .chips { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.ticket .chipb { height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--ln); background: transparent; color: var(--t2); font: 500 11px var(--ff); }
+.ticket .chipb:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ticket .chipb[aria-pressed="true"] { border-color: var(--am); color: var(--am); background: var(--am-bg); }
+.ticket .riskof { font-size: 11px; color: var(--t3); }
+.ticket .chips .ui-select { flex: none; height: 24px; padding: 0 6px 0 8px; gap: 4px; font-size: 11px; color: var(--t2); background: transparent; }
+/* take-profit legs */
+.ticket .legs { display: flex; flex-direction: column; gap: 6px; }
+.ticket .leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ticket .leg .tpn { width: 24px; flex: none; font-size: 11px; color: var(--t3); font-variant-numeric: tabular-nums; }
+.ticket .leg .lvf { flex: 1 1 0; }
+.ticket .leg .lvf input { padding: 0 7px; }
+.ticket .leg .lvf .ui-seg button { padding: 0 5px; }
+.ticket .leg .lpf { flex: none; width: 54px; }
+.ticket .leg .lpf input { padding: 0 2px 0 8px; }
+.ticket .leg .rm { width: 24px; height: 24px; padding: 0; flex: none; display: grid; place-items: center; border: 0; background: transparent; color: var(--t3); }
+.ticket .leg .rm:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.ticket .leg .rm .ic { width: 14px; height: 14px; }
+.ticket .leg .chips { flex-basis: 100%; margin: 0 0 2px 30px; gap: 4px; }
+.ticket .leg:only-child .chips { display: none; }   /* one leg is the whole position: nothing to split */
+.ticket .leg .chip { height: 20px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--ln); background: transparent; color: var(--t3); font: 500 10px var(--ff); }
+.ticket .leg .chip:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
+.ticket .addleg { align-self: flex-start; height: 24px; margin-top: 6px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t2); border-color: var(--ln); }
+.ticket .addleg .bic .ic { width: 14px; height: 14px; }
+/* breakeven: the trigger and the offset on one row, the switch at its end */
+.ticket .berow { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--t2); }
+.ticket .berow label { cursor: pointer; }
+.ticket .berow input:not([type]) { width: 34px; height: 24px; padding: 0 5px; text-align: right; font: 12px var(--ff); background: var(--c2); }
+.ticket .berow input:not([type]):focus { outline: 0; border-color: var(--am); }
+.ticket input.sw { width: 30px; height: 18px; margin: 0; flex: none; border-radius: 9px; border: 1px solid var(--ln); vertical-align: middle;
+  background: radial-gradient(circle, var(--t3) 5.5px, transparent 6px) 2px 50% / 12px 12px no-repeat, var(--c3); transition: background-position .15s, background-color .15s; }
+.ticket input.sw:checked { border-color: var(--am); background: radial-gradient(circle, var(--am-ink) 5.5px, transparent 6px) 14px 50% / 12px 12px no-repeat, var(--am); }
+/* the risk / reward card */
+.ticket .sum { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--ln); border-radius: 8px; background: var(--c0); font-variant-numeric: tabular-nums; }
+.ticket .sum:empty { display: none; }
+.ticket .rrbar { display: flex; gap: 2px; height: 4px; }
+.ticket .rrbar i { flex: 0 1 0; min-width: 2px; border-radius: 2px; }
+.ticket .rrbar .r { background: var(--dn); }
+.ticket .rrbar .w { background: var(--up); }
+.ticket .sum .g2 > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: var(--t3); }
+.ticket .sum .rw { text-align: right; }
+.ticket .sum .g2 b { font: 500 14px var(--ff); white-space: nowrap; }
+.ticket .sum .g2 b.dn { color: var(--dn); }
+.ticket .sum .g2 b.up { color: var(--up); }
+.ticket .sum .g2 b.t3 { color: var(--t3); font-size: 12px; }
+.ticket .sum small { font: 500 11px var(--ff); }
+.ticket .sum .szl { display: flex; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px solid var(--ln2); font-size: 11px; color: var(--t3); }
+.ticket .sum .szl b { font-weight: 500; color: var(--t1); }
+/* model: a dropdown as tall as the fields */
+.ticket .tf > .ui-select { width: 100%; height: 32px; padding: 0 9px; font-size: 12px; background: var(--c2); }
+.ticket .checklist { margin: 0; }
+.ticket .error { margin: 0; min-height: 0; font-size: 12px; }
+.ticket .error:empty { display: none; }
+/* the submit: the colour of the chosen side */
+.ticket .cta { width: 100%; height: 40px; margin-top: auto; font-size: 13px; font-weight: 600; background: var(--am); border-color: var(--am); color: var(--am-ink); }
+.ticket:has(#dirseg [data-dir="long"][aria-pressed="true"]) .cta { background: var(--up); border-color: var(--up); color: var(--up-ink); }
+.ticket:has(#dirseg [data-dir="short"][aria-pressed="true"]) .cta { background: var(--dn); border-color: var(--dn); color: var(--dn-ink); }
+.ticket .cta:hover:not(:disabled) { filter: brightness(1.08); }
+/* the watchlist as chips; the charted one amber */
+.watch { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.watch li { height: 28px; padding: 0 3px 0 9px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--ln); border-radius: 6px;
+  font-size: 11px; color: var(--t2); cursor: pointer; }
+.watch li:hover { border-color: var(--t3); }
+.watch li.on { border-color: var(--am); background: var(--am-bg); }
+.watch .wsym { padding: 0; border: 0; background: transparent; color: var(--t1); font: 600 11px var(--ff); }
+.watch .wpx { font-variant-numeric: tabular-nums; }
+.watch .wn { color: var(--am); font-size: 10px; max-width: 19ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch button[data-act] { width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 4px; background: transparent; color: var(--t3); }
+.watch button[data-act]:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
 .chk { display: block; margin-top: 8px; font-size: .72rem; color: var(--text-2); }
 .chk input[type="text"], .chk input:not([type]) { width: 2.6rem; }
 .checklist { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
@@ -539,18 +632,8 @@ tbody tr:hover { background: var(--ink-3); }
 .indmenu input[type="number"] { width: 3.6rem; padding: 1px 4px; font-size: .72rem; }
 .indmenu label:has(input:disabled) { color: var(--text-3); }
 .indmenu .hint { margin: 8px 0 0; font-size: .64rem; }
-#riskQuick { grid-column: 1 / -1; }
-#riskQuick button { font-size: .68rem; padding: 2px 4px; }
 
 /* --- object tree ------------------------------------------------------------ */
-.watch { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
-.watch li { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
-.watch .wsym { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-2); }
-.watch .wsym[aria-current="true"] { border-color: var(--amber); color: var(--text); }
-.watch .wpx { font-variant-numeric: tabular-nums; color: var(--text); }
-.watch .wn { flex: 1; color: var(--text-3); font-size: .7rem; }
-.watch button[data-act] { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
-.watch button:hover { border-color: var(--line); color: var(--text); }
 .tree { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
 .tree li { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
 .tree .tname { flex: 1; color: var(--text-2); }

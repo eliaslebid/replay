@@ -246,6 +246,7 @@
     function select(sel) {
       var btn, lab, slot = null;
       if (sel._ui || sel.multiple || sel.hasAttribute("data-ui-native")) return;
+      if (sel.getAttribute("data-ui") === "seg") { segmented(sel); return; }   // data-ui="seg": every option on show, one pressed
       btn = el("button", "ui-select");
       lab = el("span", "ui-label");
       btn.type = "button";
@@ -302,6 +303,83 @@
         if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !(open && open.anchor === btn)) { e.preventDefault(); e.stopPropagation(); show(); }
       });
       sel._ui = { button: btn, paint: paint };
+      paint();
+    }
+    /* A short choice drawn whole: a radio group, one button per option, the chosen one pressed. Same
+       contract as the dropdown: the select holds the value, code that sets it repaints, a pick fires
+       input + change, disabled follows. One tab stop; the arrows move the choice. */
+    function segmented(sel) {
+      var box = el("div", "ui-seg"), btns = [], sig = null;
+      box.setAttribute("role", "radiogroup");
+      if (sel.id) box.setAttribute("data-for", sel.id);
+      sel.parentNode.insertBefore(box, sel.nextSibling);
+      sel.classList.add("ui-native");
+      sel.tabIndex = -1;
+      sel.setAttribute("aria-hidden", "true");
+      if (sel.labels) Array.prototype.forEach.call(sel.labels, function (l) {
+        l.addEventListener("click", function (e) { e.preventDefault(); if (btns[INDEX.get.call(sel)]) btns[INDEX.get.call(sel)].focus(); });
+      });
+      function build() {
+        var i, o, b;
+        box.textContent = "";
+        btns = [];
+        for (i = 0; i < sel.options.length; i++) {
+          o = sel.options[i];
+          b = el("button", null, o.textContent);
+          b.type = "button";
+          b.setAttribute("role", "radio");
+          b.setAttribute("data-value", o.value);
+          b.setAttribute("data-i", String(i));
+          if (o.hidden) b.hidden = true;
+          btns.push(b);
+          box.appendChild(b);
+        }
+      }
+      function paint() {
+        var cur = INDEX.get.call(sel), name = nameOf(sel), s = Array.prototype.map.call(sel.options, function (o) {
+          return o.value + "\u0001" + o.textContent + "\u0001" + o.hidden; }).join("\u0002");
+        if (s !== sig) { sig = s; build(); }
+        btns.forEach(function (b, i) {
+          b.setAttribute("aria-checked", String(i === cur));
+          b.tabIndex = i === cur || (cur < 0 && i === 0) ? 0 : -1;
+          b.disabled = sel.disabled || sel.options[i].disabled;
+        });
+        box.hidden = sel.hidden;
+        if (name) box.setAttribute("aria-label", name); else box.removeAttribute("aria-label");
+        if (sel.title) box.title = sel.title; else box.removeAttribute("title");
+      }
+      function pick(i) {
+        if (!btns[i] || btns[i].disabled) return;
+        if (i !== INDEX.get.call(sel)) { sel.selectedIndex = i; fire(sel); }
+        btns[i].focus();
+      }
+      box.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("button[data-i]") : null;
+        if (b && box.contains(b)) pick(+b.getAttribute("data-i"));
+      });
+      box.addEventListener("keydown", function (e) {
+        var i = btns.indexOf(doc.activeElement), n = btns.length, k, j, step = 0;
+        if (e.key === " " || e.key === "Enter") { e.stopPropagation(); return; }   // the focused radio takes it, not the page
+        if (e.key === "ArrowRight" || e.key === "ArrowDown") step = 1;
+        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") step = -1;
+        else if (e.key === "Home") { i = -1; step = 1; }
+        else if (e.key === "End") { i = n; step = -1; }
+        else return;
+        e.preventDefault();
+        e.stopPropagation();   // the replay's arrow keys stay out
+        for (k = 1; k <= n; k++) {
+          j = e.key === "Home" || e.key === "End" ? i + step * k : ((i + step * k) % n + n) % n;
+          if (j < 0 || j >= n) break;
+          if (!btns[j].disabled && !btns[j].hidden) { pick(j); return; }
+        }
+      });
+      shadow(sel, "value", VALUE, paint);
+      shadow(sel, "selectedIndex", INDEX, paint);
+      sel.addEventListener("input", paint);
+      sel.addEventListener("change", paint);
+      new MutationObserver(paint).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true,
+        attributeFilter: ["disabled", "hidden", "selected", "label", "title", "aria-label"] });
+      sel._ui = { button: box, paint: paint };
       paint();
     }
 
