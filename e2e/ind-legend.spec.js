@@ -391,7 +391,7 @@ async function drawSelectedLine(page) {
   expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
 }
 
-test("on a focused legend button Space presses it and the replay keys and Delete do nothing", async ({ page }) => {
+test("on a keyboard-focused legend button Space presses it and the replay keys and Delete do nothing; after a click Delete removes the drawing", async ({ page }) => {
   await open(page);
   await menu(page, ["indEma"]);
   await drawSelectedLine(page);
@@ -409,6 +409,77 @@ test("on a focused legend button Space presses it and the replay keys and Delete
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
   await page.keyboard.press("Enter");
   expect((await legend(page))[0].hidden).toBe(false);
+  // after a mouse click on the eye, Delete is the page's again: the selected drawing goes
+  await btn(page, "Hide EMA 20").click();
+  await expect(btn(page, "Show EMA 20")).toBeFocused();
+  expect(await R(page, () => window.__replay.chart.selection().length)).toBe(1);
+  await page.keyboard.press("Delete");
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(0);
+});
+
+test("a pick in the ⋯ menu: with the mouse the replay keys work at once; with the keys the focus is back on ⋯", async ({ page }) => {
+  await open(page);
+  await R(page, () => window.__replay.chartSymbol("GBPUSD"));   // a second symbol, for Space to go to
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await chartsReady(page);
+  await menu(page, ["indEma"]);
+  const more = btn(page, "More actions for EMA 20");
+  // the mouse: Hide is picked, then n steps and Space charts the next symbol, never reopening the menu
+  await more.click();
+  await page.locator(".ui-menu [role=menuitem]", { hasText: "Hide" }).click();
+  await expect(page.locator(".ui-menu")).toHaveCount(0);
+  expect((await legend(page))[0].hidden).toBe(true);
+  const c0 = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.press("n");
+  await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 + 1);
+  await page.keyboard.press("Space");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("EURUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator(".ui-menu")).toHaveCount(0);
+  // the keys: Tab onto ⋯, Enter opens, ↓ to Show, Enter picks; the focus is on ⋯ and shows
+  await page.keyboard.press("Shift");
+  await btn(page, "Show EMA 20").focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-menu")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".ui-menu [role=menuitem]", { hasText: "Show" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ui-menu")).toHaveCount(0);
+  expect((await legend(page))[0].hidden).toBe(false);
+  await expect(more).toBeFocused();
+  expect(await more.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+});
+
+test("the legend never leaves its pane: four charts on a short window, seven indicators; the pane below takes its clicks", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 640 });
+  await open(page);
+  await page.selectOption("#layoutSel", "4");
+  await expect(page.locator("#panes.n4 .pane")).toHaveCount(4);
+  await chartsReady(page);
+  await menu(page, ["indAsia", "indPdhl", "indMidnight", "indFvg", "indStructure", "indEma", "tv:ranges"]);
+  for (const k of [0, 1, 2, 3]) {
+    expect(await ids(page, k)).toHaveLength(7);
+    const box = await pane(page, k).boundingBox();
+    const host = await pane(page, k).evaluate((el) => el.parentNode.getBoundingClientRect().toJSON());
+    expect(box.y + box.height, "legend of pane " + k).toBeLessThanOrEqual(host.bottom);
+    // the rows are clipped, never the chevron: it is what a pointer on it reaches
+    const hit = await pane(page, k).locator(".iltoggle").evaluate((el) => {
+      const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!top && el.contains(top);
+    });
+    expect(hit, "chevron of pane " + k).toBe(true);
+  }
+  // just under the top-left pane's bottom edge, at the legend's left: the chart of the pane below
+  const host2 = await pane(page, 2).evaluate((el) => el.parentNode.getBoundingClientRect().toJSON());
+  const x = host2.left + 40, y = host2.top + 5;
+  expect(await R(page, ([x, y]) => document.elementFromPoint(x, y).closest(".pane").dataset.k, [x, y])).toBe("2");
+  await page.mouse.click(x, y);
+  await expect.poll(() => R(page, () => window.__replay.panes()[2].active)).toBe(true);
 });
 
 test("after a mouse click on a legend button the replay keys work at once: stepping, and Space as the page's shortcut", async ({ page }) => {
@@ -444,6 +515,7 @@ test("right-click on a row opens its own menu, never the order menu; the eye clo
   await page.keyboard.press("Escape");
   await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });
   await expect(page.locator(".ui-menu")).toBeVisible();
+  await expect(page.locator("#ctxmenu")).toBeHidden();
   await expect(page.locator(".ui-menu [role=menuitem]")).toHaveText(["Settings…", "Hide", "Remove"]);
   // a second right-click keeps it open
   await pane(page).locator('.ilrow[data-id="ema"] .ilname').click({ button: "right" });

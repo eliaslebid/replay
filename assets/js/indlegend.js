@@ -161,8 +161,12 @@
       if (cell.textContent !== text) cell.textContent = text;
     }
     function setCollapsed(c) { collapsed = !!c; chrome(); }
-    /* Where the legend starts, in px from the top of its host; null: where the stylesheet puts it. */
-    function setTop(px) { el.style.top = px == null ? "" : px + "px"; }
+    /* Where the legend starts, in px from the top of its host; null: where the stylesheet puts it.
+       Either way it ends 6px short of the host's bottom (the rows are clipped, never the chevron). */
+    function setTop(px) {
+      el.style.top = px == null ? "" : px + "px";
+      el.style.maxHeight = px == null ? "" : "calc(100% - " + (px + 6) + "px)";
+    }
 
     el.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-act]");

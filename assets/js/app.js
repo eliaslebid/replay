@@ -2495,8 +2495,17 @@
     items.push({ sep: true },
       { label: r.hidden ? "Show" : "Hide", icon: r.hidden ? "eye" : "eyeoff", onPick: function () { legendEye(id); } },
       { label: "Remove", icon: "trash", onPick: function () { legendRemove(id); } });
+    // A pick made with the pointer: the kit puts the focus back on ⋯ by code, which the Space rule
+    // would take for the keyboard; it counts as the click it was. A pick by key keeps it as the kit's.
+    items.forEach(function (it) {
+      var pick = it.onPick;
+      if (pick) it.onPick = function () { if (menuPressed) mouseFocus = b; pick(); };
+    });
     UI.menu(b, items);
   }
+  var menuPressed = false;   // the last press or key: a press on a kit menu (true) or a key (false)
+  document.addEventListener("pointerdown", function (e) { menuPressed = !!(e.target.closest && e.target.closest(".ui-menu")); }, true);
+  document.addEventListener("keydown", function () { menuPressed = false; }, true);
   /* The quick order strip floats over the first pane's top-left corner, under its legend line
      (lower with the pane heads and the favourites strip); there the indicator legend goes under the
      strip: legend line, quick order, indicator legend. Measured, so every layout is followed; where
@@ -3277,8 +3286,9 @@
     var tag = (e.target.tagName || "").toLowerCase();
     if (document.querySelector("dialog[open]") || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
     // A legend button takes Space and Enter as any button does (above and below); Delete and
-    // Backspace on it must never take a drawing.
-    if ((e.key === "Delete" || e.key === "Backspace") && e.target.closest && e.target.closest(".indlegend")) return;
+    // Backspace on one the keyboard is on must not take a drawing (after a click they do, as anywhere).
+    var legBtn = e.target.closest && e.target.closest(".indlegend button");
+    if ((e.key === "Delete" || e.key === "Backspace") && legBtn && keyFocused(legBtn)) return;
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();

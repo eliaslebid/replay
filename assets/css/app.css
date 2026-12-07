@@ -1040,10 +1040,12 @@ body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input;
   position: absolute; left: 6px; top: 27px; z-index: 3; pointer-events: none; max-width: calc(100% - 84px);
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
   font: 11px/1.5 var(--ff); color: var(--t2);
+  /* never past its pane (6px short of the bottom): the rows are clipped, the chevron stays */
+  max-height: calc(100% - 33px); overflow: hidden;
 }
 .indlegend[hidden], .indlegend .ilrows[hidden] { display: none; }
-#chart.hasfav .indlegend { top: 61px; }
-.indlegend .ilrows { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; }
+#chart.hasfav .indlegend { top: 61px; max-height: calc(100% - 67px); }
+.indlegend .ilrows { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; max-width: 100%; flex: 0 1 auto; min-height: 0; overflow: hidden; }
 .indlegend .ilrow, .indlegend .iltoggle { pointer-events: auto; }
 .indlegend .ilrow {
   display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 24px; padding: 0 2px 0 4px;
@@ -1062,7 +1064,7 @@ body.page input.visually-hidden { padding: 0; }   /* ui.css pads the file input;
 .indlegend .ilrow:hover .ilacts button, .indlegend .ilrow:has(:focus-visible) .ilacts button, .indlegend .ilrow:has([aria-expanded="true"]) .ilacts button,
 .indlegend .ilrow.off .ilacts .ileye { opacity: 1; }
 /* the chevron: up while the list is open (it folds it), down when folded, beside the count */
-.indlegend .iltoggle { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 5px; border: 1px solid var(--ln); border-radius: 5px;
+.indlegend .iltoggle { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 5px; border: 1px solid var(--ln); border-radius: 5px;
   background: var(--c1); color: var(--t2); font: 500 11px var(--ff); font-variant-numeric: tabular-nums; }
 .indlegend .iltoggle:hover:not(:disabled) { border-color: var(--t3); background: var(--c3); color: var(--t1); }
 .indlegend:not(.collapsed) .iltoggle .ic { transform: rotate(180deg); }
