@@ -11,16 +11,20 @@
 
   /* opts: { onStyle(patch), onLock(), onRemove() } */
   function mount(opts) {
-    var el = document.createElement("div"), shown = null, pal = null;
+    var el = document.createElement("div"), shown = null, pal = null, now = {};
     el.className = "drawbar";
     el.setAttribute("role", "toolbar");
     el.setAttribute("aria-label", "Selected drawing");
     el.hidden = true;
 
-    function closePalette() { if (pal) { pal.remove(); pal = null; } }
+    function closePalette() {
+      if (pal) { pal.remove(); pal = null; }
+      Array.prototype.forEach.call(el.querySelectorAll("button[data-pal]"), function (b) { b.setAttribute("aria-expanded", "false"); });
+    }
     function openPalette(btn) {
       var field = btn.dataset.pal;
       closePalette();
+      btn.setAttribute("aria-expanded", "true");
       pal = document.createElement("div");
       pal.className = "dpal";
       pal.setAttribute("role", "menu");
@@ -29,6 +33,7 @@
         var b = document.createElement("button");
         b.setAttribute("role", "menuitem");
         b.setAttribute("aria-label", c);
+        b.className = "ui-sw" + (String(now[field] || "").toLowerCase() === c ? " is-on" : "");   // the kit's swatch; the colour in use marked
         b.dataset.c = c;
         b.style.background = c;
         pal.appendChild(b);
@@ -67,6 +72,7 @@
       });
       return s;
     }
+    function sep() { var i = document.createElement("i"); i.className = "dsep"; i.setAttribute("aria-hidden", "true"); return i; }
     function button(act, title, icon, pressed) {
       var b = document.createElement("button");
       b.dataset.act = act;
@@ -102,15 +108,18 @@
         shown = key;
         closePalette();
         el.textContent = "";
+        now = { color: info.color, backgroundColor: info.fill };
         var name = document.createElement("span");
         name.className = "dname";
         name.textContent = info.label;
         el.appendChild(name);
+        el.appendChild(sep());
         var parts = [swatch("color", "Line colour", info.color)];
         if (info.fill != null) parts.push(swatch("backgroundColor", "Fill colour", info.fill));
         parts.push(select("width", "Line width", WIDTHS, info.width, function (v) { return v + " px"; }));
         parts.push(select("lineStyle", "Line style", LINES, info.lineStyle, function (v) { return v; }));
         parts.forEach(function (c) { c.disabled = !!info.lock; el.appendChild(c); });
+        el.appendChild(sep());
         el.appendChild(button("lock", info.lock ? "Unlock" : "Lock", info.lock ? "lock" : "unlock", !!info.lock));
         el.appendChild(button("remove", "Remove", "trash", null)).disabled = !!info.lock;
       },

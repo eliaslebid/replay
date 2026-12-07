@@ -60,7 +60,7 @@ test("closing a trade stores a snapshot; notes and tags persist; the dialog walk
   await expect(page.locator("#tdNotes")).toHaveValue("");
   await expect(page.locator("#tdNext")).toBeDisabled();
   await page.click("#tdClose");
-  await expect(page.locator("#tradelog tr.jrow").first()).toContainText("✎");
+  await expect(page.locator("#tradelog tr.jrow").first().locator("svg.ic")).toHaveCount(1);   // the notes mark (the pencil icon)
 
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });

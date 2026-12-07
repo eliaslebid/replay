@@ -279,13 +279,15 @@ tbody tr:hover { background: var(--ink-3); }
 .empty { color: var(--text-3); font-size: .74rem; padding: 6px 0; }
 
 /* --- toast / status ------------------------------------------------------- */
+/* The kit's toast (the mockup's .toast): a leading icon, a green check for news, an amber warning for a refusal. */
 .toast {
-  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
-  background: var(--ink-3); border: 1px solid var(--line); border-left: 2px solid var(--amber);
-  border-radius: 7px; padding: 10px 16px; font-size: .82rem; color: var(--text);
-  box-shadow: var(--sh); z-index: 60; max-width: min(92vw, 460px);
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 8px; padding: 10px 14px; font: 12px/1.45 var(--ff); color: var(--t1);
+  box-shadow: var(--sh); z-index: 60; width: max-content; max-width: min(calc(100vw - 32px), 460px);
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
 }
+.toast .ic { width: 16px; height: 16px; color: var(--up); }
+.toast.warn .ic { color: var(--am); }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
 
 .veil {
@@ -693,10 +695,17 @@ tbody tr:hover { background: var(--ink-3); }
 
 /* --- ordering from the chart ---------------------------------------------- */
 .ctxmenu, .posplace { position: absolute; z-index: 20; }
-.ctxmenu { background: var(--pop); border: 1px solid var(--ln); box-shadow: var(--sh); border-radius: 10px; padding: 6px; display: grid; min-width: 200px; }
+/* The chart's menu (the mockup's chart menu): kit rows (.mi), the order's side as a tag, then the price. */
+.ctxmenu { background: var(--pop); border: 1px solid var(--ln); box-shadow: var(--sh); border-radius: 10px; padding: 6px; display: grid; min-width: 220px; font-family: var(--ff); }
 .ctxmenu[hidden], .posplace[hidden] { display: none; }
-.ctxmenu button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--t2); font-size: 12px; text-align: left; white-space: nowrap; }
-.ctxmenu button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.ctxmenu .mi .ic { margin: 0; color: var(--t3); }
+.ctxmenu .mi:hover .ic { color: var(--t1); }
+.ctxmenu .tag { flex: none; min-width: 40px; text-align: center; font: 500 10px/14px var(--ff); letter-spacing: .08em; text-transform: uppercase;
+  padding: 1px 6px; border: 0; border-radius: 4px; }
+.ctxmenu .tag.up { background: var(--up-bg); color: var(--up); }
+.ctxmenu .tag.dn { background: var(--dn-bg); color: var(--dn); }
+.ctxmenu .ctx-l { font-variant-numeric: tabular-nums; }
+.ctxmenu .ctx-l::first-letter { text-transform: uppercase; }   /* "limit at …" reads "Limit at …" after its tag */
 .posplace { font-size: .72rem; padding: 2px 8px; }
 /* --- indicator panel: a popover from #indBtn (.ui-ind) holding #indMenu ----------- */
 .indmenu[hidden] { display: none; }
@@ -925,52 +934,73 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .rgroup { position: relative; flex: 0 0 auto; }
 .rail button svg { display: block; margin: auto; }
 .rail button svg { width: 24px; height: 24px; }
+/* A group's "more" control: a strip at the button's right edge, marked by a small corner drawn in CSS (the mockup's .rb.more). */
 .rail .rgroup .rmore {
-  position: absolute; right: -6px; top: 0; width: 11px; height: 34px; padding: 0; font-size: 8px;
-  border: 0; background: transparent; color: var(--text-3);
+  position: absolute; right: 0; top: 0; width: 12px; height: 34px; padding: 0; border: 0; border-radius: 0 7px 7px 0; background: transparent; color: var(--t3);
 }
-.rail .rgroup .rmore:hover, .rail .rgroup .rmore[aria-expanded="true"] { color: var(--am); border: 0; background: transparent; }
+.rail .rgroup .rmore::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 2.5px solid transparent; border-right-color: currentColor; border-bottom-color: currentColor; }
+.rail .rgroup .rmore:hover:not(:disabled), .rail .rgroup .rmore[aria-expanded="true"] { color: var(--am); border: 0; background: transparent; }
+/* The tool flyout (the mockup's tool flyout): kit captions (.mh) and rows; the star an icon, filled amber on a favourite. */
 .flyout {
-  position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 4px 0 6px;
-  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh);
+  position: absolute; z-index: 30; min-width: 236px; max-width: 300px; overflow-y: auto; padding: 6px;
+  background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh); font-family: var(--ff);
 }
 .flyout[hidden] { display: none; }
-.flyout h4 { margin: 8px 12px 3px; font: 500 .62rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-.flyout .frow { display: flex; align-items: stretch; }
-.flyout button { background: transparent; border: 0; color: var(--text-2); font-size: .78rem; padding: 5px 12px; text-align: left; cursor: pointer; }
-.flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 8px; }
-.flyout button:hover { background: var(--c3); color: var(--t1); }
-.flyout button[aria-current="true"] { color: var(--amber); }
-.flyout button[data-star] { flex: 0 0 auto; padding: 5px 10px; color: var(--text-3); }
-.flyout button[data-star][aria-pressed="true"] { color: var(--amber); }
-.flyout .fface { width: 18px; text-align: center; color: var(--text-3); flex: 0 0 auto; }
-.flyout .fface svg { width: 16px; height: 16px; display: block; margin: auto; }
-.favbar button.word { width: auto; padding: 0 7px; font-size: .68rem; white-space: nowrap; }
+.flyout h4.mh { margin: 0; }
+.flyout .frow { display: flex; align-items: stretch; border-radius: 6px; }
+.flyout .frow:hover { background: var(--c3); }
+.flyout button { background: transparent; border: 0; border-radius: 6px; color: var(--t2); font: 12px var(--ff); text-align: left; cursor: pointer; }
+.flyout button[data-pick] { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px 0 10px; white-space: nowrap; }
+.flyout .frow:hover button[data-pick] { color: var(--t1); }
+.flyout button[data-pick]:focus-visible, .flyout button[data-star]:focus-visible { outline: 0; box-shadow: inset 2px 0 0 var(--am); }
+.flyout button[aria-current="true"], .flyout .frow:hover button[aria-current="true"] { color: var(--am); }
+.flyout button[data-star] { flex: 0 0 auto; display: grid; place-items: center; width: 30px; padding: 0; color: var(--t3); }
+.flyout button[data-star]:hover { color: var(--t1); }
+.flyout button[data-star] .ic { width: 14px; height: 14px; }
+.flyout button[data-star][aria-pressed="true"] { color: var(--am); }
+.flyout button[data-star][aria-pressed="true"] .ic { fill: currentColor; }
+.flyout .fface { width: 18px; text-align: center; color: var(--t3); flex: 0 0 auto; }
+.flyout button[aria-current="true"] .fface { color: var(--am); }
+.flyout .fface svg { width: 18px; height: 18px; display: block; margin: auto; }
+.favbar button.word { width: auto; padding: 0 8px; font: 500 11px var(--ff); white-space: nowrap; }
+.favbar button svg { display: block; width: 22px; height: 22px; margin: auto; }
 
 /* --- toolbar of the selected drawing --------------------------------------------- */
+/* The selected drawing's bar (the mockup's drawing bar, grip-less): name | colours, width, style | lock, remove. */
 .drawbar {
   position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px;
-  padding: 3px 4px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; white-space: nowrap;
-  font-size: .72rem; box-shadow: var(--sh);
+  max-width: calc(100% - 16px); padding: 4px; background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; white-space: nowrap;
+  font: 12px var(--ff); box-shadow: var(--sh);
 }
 .drawbar[hidden] { display: none; }
-.drawbar .dname { padding: 0 8px 0 4px; color: var(--text-3); }
+.drawbar .dname { padding: 0 6px 0 6px; color: var(--t2); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.drawbar .dsep { flex: none; width: 1px; height: 18px; margin: 0 4px; background: var(--ln); }
 .drawbar button, .drawbar select {
-  height: 26px; min-width: 26px; padding: 0 5px; background: transparent; border: 1px solid transparent; color: var(--text-2); font-size: .72rem;
+  flex: none; height: 30px; min-width: 30px; padding: 0 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--t2); font: 12px var(--ff);
 }
-.drawbar button, .drawbar select { border-radius: 6px; }
+.drawbar button[data-act] { width: 30px; padding: 0; }
 .drawbar button:hover:not(:disabled), .drawbar select:hover:not(:disabled) { background: var(--c3); border-color: transparent; color: var(--t1); }
 .drawbar button[aria-pressed="true"] { background: var(--am-bg); border-color: transparent; color: var(--am); }
 .drawbar :disabled { opacity: .4; }
-.drawbar .sw { display: block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .6); }
+/* a colour: the kit's swatch button (.ui-color) — a well with the colour inside */
+.drawbar button[data-pal] { width: 34px; height: 24px; min-width: 0; margin: 0 2px; padding: 3px; border-color: var(--ln); background: var(--c2); }
+.drawbar button[data-pal]:hover:not(:disabled) { border-color: var(--t3); background: var(--c2); }
+.drawbar button[data-pal][aria-expanded="true"] { border-color: var(--am); }
+.drawbar .sw { display: block; width: 100%; height: 100%; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(127, 136, 152, .35); }
 .drawbar .sw.fill { opacity: .7; }
+/* its palette: the kit's (.ui-pal) — 22px swatches, the colour in use ringed in amber */
 .dpal {
-  position: absolute; top: 34px; z-index: 7; display: grid; grid-template-columns: repeat(8, 20px); gap: 5px; padding: 8px;
+  position: absolute; top: calc(100% + 6px); z-index: 7; display: grid; grid-template-columns: repeat(8, 22px); gap: 6px; padding: 10px;
   background: var(--pop); border: 1px solid var(--ln); border-radius: 10px; box-shadow: var(--sh);
 }
-.drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
+.drawbar .dpal button.ui-sw { width: 22px; height: 22px; min-width: 0; padding: 0; border: 0; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(127, 136, 152, .45); }
+.drawbar .dpal button.ui-sw:hover { border: 0; filter: brightness(1.08); }
+.drawbar .dpal button.ui-sw.is-on, .drawbar .dpal button.ui-sw:focus-visible { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--am); outline: 0; }
+/* a journal row with notes: the pencil after its number */
+.jnote { display: inline-flex; vertical-align: -2px; margin-left: 3px; color: var(--t3); }
+.jnote .ic { width: 12px; height: 12px; }
 
-.ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.ctxmenu hr { width: 100%; height: 1px; border: 0; background: var(--ln); margin: 6px 0; }
 
 /* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */
 .symdlg .mi { min-height: 40px; }
@@ -1028,5 +1058,10 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .tradedlg .dlg-body { padding: 12px 14px 14px; }
 #tdShot { display: block; width: 100%; height: auto; border: 1px solid var(--ln); border-radius: 6px; }
 #tdShot[hidden] { display: none; }
+/* The snapshot takes the room the notes and tags leave: on a short window it shrinks (its whole picture kept,
+   letterboxed) rather than push them below the fold. */
+.tradedlg .dlg-body { display: flex; flex-direction: column; }
+.tradedlg .dlg-body > * { flex: none; }
+.tradedlg .dlg-body > #tdShot { flex: 0 1 auto; min-height: 140px; object-fit: contain; background: var(--c1); }
 .tradedlg .empty { margin: 0; padding: 18px 10px; text-align: center; font-size: 12px; color: var(--t3); border: 1px dashed var(--ln); border-radius: 6px; }
 .tradedlg .empty[hidden] { display: none; }

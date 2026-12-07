@@ -86,6 +86,59 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
       await shot("105-trade-no-snapshot-dark" + vp.tag); await page.keyboard.press("Escape");
     }
   }
+  // `node e2e/shots.js <dir> <port> menus`: the chart's menu, the tool flyout, the favourites strip, the drawing bar,
+  // toasts (110-…), dark and light; the trade entry at 1280×720 (116-…).
+  if (process.argv[4] === "menus") { await menus(); await browser.close(); return; }
+  async function menus() {
+    const crop = (name, sel, pad) => page.locator(sel).boundingBox().then((b) => page.screenshot({ path: out + "/" + name + ".png",
+      clip: { x: Math.max(0, b.x - pad), y: Math.max(0, b.y - pad), width: b.width + 2 * pad, height: b.height + 2 * pad } }));
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      const box = await page.locator("#chart").boundingBox();
+      await page.mouse.click(box.x + box.width * 0.55, box.y + box.height * 0.8, { button: "right" }); await page.waitForTimeout(150);
+      await shot("110-ctxmenu-" + theme); await crop("110z-ctxmenu-" + theme, "#ctxmenu", 40);
+      await page.keyboard.press("Escape");
+      await page.click('.rail button[data-flyout="lines"]'); await page.waitForTimeout(100);
+      if ((await page.getAttribute('#flyout button[data-star="rayLine"]', "aria-pressed")) !== "true") await page.click('#flyout button[data-star="rayLine"]');
+      await page.hover('#flyout button[data-pick="horizontalStraightLine"]'); await page.waitForTimeout(150);
+      await shot("111-flyout-" + theme); await crop("111z-flyout-" + theme, "#flyout", 60);
+      await page.keyboard.press("Escape");
+      await page.click('.rail button[data-flyout="patterns"]'); await page.click('#flyout button[data-star="abcd-pattern"]'); await page.keyboard.press("Escape");
+      await page.waitForTimeout(150); await crop("112-favbar-" + theme, "#favbar", 40);
+      await page.click('.rail button[data-flyout="patterns"]'); await page.click('#flyout button[data-star="abcd-pattern"]'); await page.keyboard.press("Escape");
+      // a rectangle, selected: its bar, then each dropdown and the palette
+      await page.click('.rail button[data-flyout="shapes"]'); await page.click('#flyout button[data-pick="rectBox"]');
+      await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.4); await page.waitForTimeout(200);
+      await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6); await page.waitForTimeout(200);
+      await page.mouse.click(box.x + box.width * 0.42, box.y + box.height * 0.4); await page.waitForTimeout(200);
+      await shot("113-drawbar-" + theme); await crop("113z-drawbar-" + theme, ".drawbar", 30);
+      await page.click('.drawbar button[data-pal="color"]'); await page.waitForTimeout(150);
+      await page.locator(".drawbar").boundingBox().then((b) => page.screenshot({ path: out + "/113p-drawbar-palette-" + theme + ".png", clip: { x: b.x - 30, y: b.y - 20, width: b.width + 60, height: b.height + 190 } }));
+      await page.click('.drawbar button[data-pal="color"]');
+      await page.click('.drawbar .ui-select[aria-label="Line width"], .drawbar [data-set="width"] + .ui-select').catch(() => {});
+      await page.waitForTimeout(200); await shot("113w-drawbar-width-" + theme);
+      await page.keyboard.press("Escape"); await page.waitForTimeout(100);
+      await page.click("#clearDrawings"); await page.waitForTimeout(250); await crop("114-toast-" + theme, "#toast", 30);
+      await page.waitForTimeout(3600);
+      await page.click('#dock button[data-panel="journal"]'); await page.click("#export"); await page.waitForTimeout(250); await crop("115-toast-warn-" + theme, "#toast", 30);
+      await page.waitForTimeout(3600);
+      await page.click('#dock button[data-panel="order"]').catch(() => {});
+    }
+    // the trade entry at 1280×720 with a snapshot
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+    const id = await page.evaluate(() => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+      return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
+    await next(3); await page.evaluate((i) => window.__replay.act(i, "close", "all"), id); await next(1);
+    await page.waitForFunction(async () => { const r = window.__replay; return !!(await r.shots.get(r.shots.key(r.session.id, r.session.journal[0]))); });
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      await page.evaluate(() => window.__replay.openTrade(0)); await page.waitForSelector("#tdShot:not([hidden])"); await page.waitForTimeout(250);
+      await shot("116-trade-1280-" + theme); await page.keyboard.press("Escape");
+    }
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {

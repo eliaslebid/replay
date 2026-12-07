@@ -83,7 +83,7 @@
     }
     if (saveFailed) return;
     saveFailed = true;
-    toast("Browser storage is full — export old sessions and delete them on the Sessions page.");
+    toast("Browser storage is full — export old sessions and delete them on the Sessions page.", "warn");
   }
   /* Every session symbol's bars: { inst, context, bars, base }. `context` is always M5;
      `bars` runs from the session start at `base` seconds (60 on the M1 clock, 300 on M5)
@@ -113,10 +113,19 @@
   function curBar() { return S.bars[S.cursor]; }
   function iso(ts) { return new Date(ts * 1000).toISOString().replace("T", " ").slice(0, 16); }
 
+  /* A journal row's first cell: its number, and the pencil when the trade has notes (fixed markup only). */
+  function noteCell(i, t) {
+    return (i + 1) + (t.notes ? " <span class='jnote' role='img' aria-label='Has notes' title='Has notes'>" + Icons.svg("pencil") + "</span>" : "");
+  }
+
   var toastTimer = null;
-  function toast(msg) {
-    var el = $("toast");
-    el.textContent = msg;
+  /* kind "warn": a refusal or a failure (an amber warning sign); otherwise news (a green check). */
+  function toast(msg, kind) {
+    var el = $("toast"), text = document.createElement("span");
+    el.innerHTML = Icons.svg(kind === "warn" ? "warn" : "check");   // a fixed icon; the message only ever as text
+    text.textContent = msg;
+    el.appendChild(text);
+    el.classList.toggle("warn", kind === "warn");
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.classList.remove("show"); }, 3200);
@@ -203,7 +212,7 @@
         onZoneFallback: function (zone) {
           if (zoneWarned) return;
           zoneWarned = true;
-          toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.");
+          toast("The clocks of " + zone + " go back inside these bars, so the chart axis stays in UTC here.", "warn");
         },
       },
       // The drawings are keyed by the same unit and zone as the bars.
@@ -347,7 +356,7 @@
   function place(o) {
     var b = curBar();
     if (!b || checkStale()) return null;
-    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off."); return null; }
+    if (session.status === "failed") { toast("This session failed its prop rules — ordering is off.", "warn"); return null; }
     o.placedTs = b.time;
     o.symbol = S.inst.symbol;
     o.pip = pip();
@@ -386,13 +395,13 @@
     var sym = row.order.symbol, last = row.bars[row.bars.length - 1];
     if (!O.lagging(row.bars, row.cursor, session.clockTs)) return false;
     if (!D.nextMonth(sym, iso(last.time).slice(0, 7), D.tfOf(session.clock))) return false;
-    toast("Still loading " + sym + " bars — try again in a moment.");
+    toast("Still loading " + sym + " bars — try again in a moment.", "warn");
     if (SER[sym]) safeExtend(SER[sym], session.clockTs).then(function () { refresh(); });
     return true;
   }
   /* A refused edit: say why and snap any dragged line back to its level. */
   function reject(msg) {
-    toast(msg);
+    toast(msg, "warn");
     S.linesSig = null;
     refresh();
   }
@@ -689,7 +698,7 @@
   function safeExtend(ser, ts) {
     return extendSeries(ser, ts).catch(function (err) {
       if (S.inst) $("veil").hidden = true;
-      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err));
+      toast("Could not load more " + ser.inst.symbol + " bars: " + (err && err.message ? err.message : err), "warn");
       return false;
     });
   }
@@ -723,20 +732,20 @@
   async function openSession(dateStr, chartSym, at, restart, clk) {
     if (checkStale()) { restoreInputs(); return false; }
     if (restart && propStarted()) {
-      toast(NO_PROP_RESTART);
+      toast(NO_PROP_RESTART, "warn");
       restoreInputs();
       return false;
     }
     if (restart) {
       var live = state();
       if (live.open.length || live.pending.length) {
-        toast("Close or cancel open orders before loading another date.");
+        toast("Close or cancel open orders before loading another date.", "warn");
         restoreInputs();
         return false;
       }
     }
     var bad = validSymbol(chartSym, dateStr);
-    if (bad) { toast(bad); restoreInputs(); return false; }
+    if (bad) { toast(bad, "warn"); restoreInputs(); return false; }
 
     stopAuto();
     // Drop the shown drawings, their history and any armed tool before waiting, so
@@ -784,12 +793,12 @@
     if (fatal) {
       if (S.inst) $("veil").hidden = true;
       else $("veil").textContent = "could not load bars";
-      toast(fatal.message);
+      toast(fatal.message, "warn");
       restoreInputs();
       if (S.inst) panes.forEach(mountAll);
       return false;
     }
-    if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message);
+    if (dropped.length) toast("Removed " + dropped.join(", ") + " from this session: " + results[syms.indexOf(dropped[0])].err.message, "warn");
 
     // A session saved by 0.4.0/0.5.0: its cursor and orders are bar indices into the series
     // of the symbol it was saved on (session.symbol, not necessarily the one charted now).
@@ -811,7 +820,7 @@
       if (need > legacy.bars.length - 1) {
         if (S.inst) $("veil").hidden = true;
         else $("veil").textContent = "could not load bars";
-        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.");
+        toast("Could not load the bars this session needs — it was left unchanged. Reload to try again.", "warn");
         restoreInputs();
         if (S.inst) panes.forEach(mountAll);
         return false;
@@ -897,7 +906,7 @@
     tick();
     applyVol();
     renderWatch();
-    if (otherClock) toast("That link was made on the other clock — open it in a new session.");
+    if (otherClock) toast("That link was made on the other clock — open it in a new session.", "warn");
     syncRef();   // not awaited: the session is usable while the dollar index loads
     return true;
   }
@@ -946,7 +955,7 @@
       var clock = session.clock === "m1" && D.hasM1(inst.symbol, loadedStart) ? "m1" : "m5";
       try { ser = await loadSeries(inst.symbol, loadedStart, session.clockTs, clock); }
       catch (err) {
-        if (job === refJob && my === epoch) toast("Could not load " + inst.symbol + ": " + (err && err.message ? err.message : err));
+        if (job === refJob && my === epoch) toast("Could not load " + inst.symbol + ": " + (err && err.message ? err.message : err), "warn");
         return;
       }
       // Superseded: another session was opened, or the settings changed again while it loaded.
@@ -964,9 +973,9 @@
     if (SER[sym]) return true;
     if (loading()) return false;   // a session or another symbol is still loading
     var bad = validSymbol(sym, loadedStart);
-    if (bad) { toast(bad); return false; }
+    if (bad) { toast(bad, "warn"); return false; }
     if (session.clock === "m1" && !D.hasM1(sym, loadedStart)) {
-      toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.");
+      toast(sym + " has no 1-minute bars for this date, and this session runs on the 1-minute clock.", "warn");
       return false;
     }
     var my = epoch;
@@ -975,7 +984,7 @@
     $("veil").textContent = "loading " + sym + "…";
     var ser;
     try { ser = await loadSeries(sym, loadedStart, session.clockTs, session.clock); }
-    catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message); return false; } return null; }
+    catch (err) { if (my === epoch) { $("veil").hidden = true; toast(err.message, "warn"); return false; } return null; }
     if (my !== epoch) return null;
     if (!SER[sym]) SER[sym] = ser;
     if (session.symbols.indexOf(sym) === -1) session.symbols.push(sym);
@@ -1026,8 +1035,8 @@
     if (newSym) { ticket.resetDefaults(); applyVol(); renderWatch(); }
   }
   function removeSymbol(sym) {
-    if (panes.some(function (p) { return p.view.inst && p.view.inst.symbol === sym; })) return toast("Chart another symbol first.");
-    if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.");
+    if (panes.some(function (p) { return p.view.inst && p.view.inst.symbol === sym; })) return toast("Chart another symbol first.", "warn");
+    if (session.book.orders.some(function (o) { return o.symbol === sym; })) return toast(sym + " still has orders in this session.", "warn");
     delete SER[sym];
     session.symbols = session.symbols.filter(function (s) { return s !== sym; });
     save(); renderWatch();
@@ -1326,7 +1335,7 @@
     });
     if (!lag) return false;
     stopAuto();
-    toast("Still loading " + lag + " bars — try again in a moment.");
+    toast("Still loading " + lag + " bars — try again in a moment.", "warn");
     if (SER[lag]) safeExtend(SER[lag], ts).then(function () { refresh(); });
     return true;
   }
@@ -1403,7 +1412,7 @@
       toast(session.prop ? "Step back is off in a session with prop rules." : lastState && (lastState.open.length || lastState.pending.length)
         ? "Step back is off while an order is open or pending."
         : backBars() > 0 ? "You can't rewind past your last order \u2014 those bars are already traded."
-        : "There is no earlier candle in this session.");
+        : "There is no earlier candle in this session.", "warn");
       return;
     }
     S.cursor -= backBars();
@@ -1426,7 +1435,7 @@
     var more;
     try { more = await D.loadChunk(sym, nm, D.tfOf(session.clock)); }
     catch (err) {   // a month that would not load: said once, and the clock stops at the bars it has
-      if (my === epoch) toast("Could not load more " + sym + " bars: " + err.message);
+      if (my === epoch) toast("Could not load more " + sym + " bars: " + err.message, "warn");
       return false;
     }
     if (S.bars !== bars || my !== epoch) return false;
@@ -1446,7 +1455,7 @@
     var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, toTs, excludeId);
     var stopAt = ev > 0 && ev < toTs ? O.idxAt(S.bars, ev - 1) + 1 : to;
     next(stopAt - S.cursor);
-    if (stopAt < to) toast("Stopped: an order changed on the way.");
+    if (stopAt < to) toast("Stopped: an order changed on the way.", "warn");
   }
   async function jump(kind) {
     var bars = S.bars;
@@ -1456,7 +1465,7 @@
       if (S.bars !== bars) return;
       if (more) at = K.nextJump(bars, S.cursor, kind);
     }
-    if (at < 0) { toast("No more data ahead."); return; }
+    if (at < 0) { toast("No more data ahead.", "warn"); return; }
     await advanceTo(at, null);
   }
   /* Run the clock to the bar a position closes on (on its own symbol), stopping
@@ -1475,7 +1484,7 @@
         var ev = O.nextEventTs(session.book, barsMap(), session.clockTs, exitTs, id);
         if (ev > 0 && ev < exitTs) {
           await advanceTo(O.idxAt(S.bars, ev - 1) + 1, id);
-          if (S.bars === bars && my === epoch) toast("Stopped early: another order changed first.");
+          if (S.bars === bars && my === epoch) toast("Stopped early: another order changed first.", "warn");
           return;
         }
         return advanceTo(O.idxAt(S.bars, exitTs - 1) + 1, id);
@@ -1484,7 +1493,7 @@
       if (S.bars !== bars || my !== epoch) return;
       if (!more) break;
     }
-    toast("That position is still open at the end of the data.");
+    toast("That position is still open at the end of the data.", "warn");
   }
 
   function stopAuto() {
@@ -1518,7 +1527,7 @@
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
       var cashCls = t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg";
       // MFE and Costs stay in the row (the dialog and the specs read the row); the panel hides them.
-      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + (i + 1) + (t.notes ? " ✎" : "") + "</td><td class='l'>" + esc(t.symbol) +
+      return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + noteCell(i, t) + "</td><td class='l'>" + esc(t.symbol) +
         "</td><td class='l'><span class='tag " + (t.dir === "short" ? "dn" : "up") + "'>" + esc(t.dir) + "</span></td><td class='" + cls + "'>" +
         (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cashCls + "'>" + cash +
         "</td><td class='xc'>" + (t.mfeR || 0).toFixed(1) + "</td><td class='xc'>" + esc(t.costs || "research") +
@@ -1606,11 +1615,11 @@
           save();
           toast("Sent to Notion.");
         } else {
-          toast("Notion: " + notionWhy(x.r, x.j));
+          toast("Notion: " + notionWhy(x.r, x.j), "warn");
         }
         done();
       }, function (err) {
-        toast("Notion: " + String((err && err.message) || err));
+        toast("Notion: " + String((err && err.message) || err), "warn");
         done();
       });
   };
@@ -1677,7 +1686,7 @@
     t.notes = this.value.slice(0, 4000);
     save();
     var cell = $("tradelog").querySelector("tr[data-i='" + shotFor + "'] td");
-    if (cell) cell.textContent = (shotFor + 1) + (t.notes ? " ✎" : "");
+    if (cell) cell.innerHTML = noteCell(shotFor, t);
   });
   /* Commit the tags field to the row on screen. Runs on change and again on close, so Esc
      in the field keeps what was typed. */
@@ -1706,7 +1715,7 @@
 
   function exportCsv() {
     var rows = session.journal;
-    if (!rows.length) { toast("Nothing to export yet."); return; }
+    if (!rows.length) { toast("Nothing to export yet.", "warn"); return; }
     var head = ["n", "symbol", "direction", "order_type", "placed_time_utc", "fill_time_utc", "entry", "stop", "target",
       "exit_time_utc", "exit_reason", "r_multiple", "risk_pct", "planned_rr",
       "lots", "cash_usd", "costs", "mfe_r", "mae_r", "legs", "tags", "notes"];
@@ -1900,7 +1909,7 @@
       show(keep, session.start);
       await openSession(session.start, keep, null, false);
       ticket.drawChecklist();
-      toast(NO_PROP_RESTART);
+      toast(NO_PROP_RESTART, "warn");
       return;
     }
     /* A link or default that points at another date must not discard live orders
@@ -1912,7 +1921,7 @@
       var live = state();
       if (live.open.length || live.pending.length) {
         toast("You have open orders in " + session.symbol + " " + session.start +
-          " — close or cancel them before opening another session.");
+          " — close or cancel them before opening another session.", "warn");
         return;
       }
     }
@@ -2484,8 +2493,8 @@
     if (checkStale()) return;
     // The balance is the start plus the journal: clearing it would hand a started prop
     // session its losses back while the rules keep running.
-    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started."); return; }
-    if (!session.journal.length) { toast("The journal is already empty."); return; }
+    if (propStarted()) { toast("The journal cannot be cleared in a prop session that has started.", "warn"); return; }
+    if (!session.journal.length) { toast("The journal is already empty.", "warn"); return; }
     var n = session.journal.length;
     UI.confirm({ title: "Clear all " + n + " logged " + (n === 1 ? "trade" : "trades") + "?", text: "The journal, its notes and its snapshots go with them. This cannot be undone.", ok: "Clear journal", cancel: "Keep the journal", danger: true }).then(function (yes) {
       if (!yes || checkStale() || propStarted()) return;   // another tab can change the session while the question is open
@@ -2893,9 +2902,11 @@
     var items = below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
                       : [["short", "Sell limit", false], ["long", "Buy stop", true]];
     var m = $("ctxmenu");
-    m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only
-      return "<button role='menuitem' data-k='" + k + "'>" + it[1] + " @ " + fmt(price) + "</button>";
-    }).join("") + "<hr /><button role='menuitem' data-settings='1'>Chart settings…</button>";
+    m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only: "Buy limit at 1.06120", the side as a tag
+      var w = it[1].split(" ");
+      return "<button class='mi' role='menuitem' data-k='" + k + "'><span class='tag " + (it[0] === "long" ? "up" : "dn") + "'>" + w[0] + "</span> " +
+        "<span class='ctx-l'>" + w[1] + " at " + fmt(price) + "</span></button>";
+    }).join("") + "<hr /><button class='mi' role='menuitem' data-settings='1'>" + Icons.svg("sliders") + "Chart settings…</button>";
     var off = chartOffset();
     m.style.left = (off.x + e.clientX - rect.left) + "px";
     m.style.top = (off.y + e.clientY - rect.top) + "px";

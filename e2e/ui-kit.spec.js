@@ -2605,3 +2605,160 @@ test("the indicators chip counts only indicators that draw: one switched on but 
   await expect(page.locator("#indVwap")).toBeDisabled();
   await expect(page.locator("#indCount")).toHaveText("1");
 });
+
+/* --- menus and bars: the chart's menu, the tool flyout, the drawing bar, toasts ------------------- */
+const inBox = (a, b) => a.x >= b.x - 0.5 && a.y >= b.y - 0.5 && a.x + a.width <= b.x + b.width + 0.5 && a.y + a.height <= b.y + b.height + 0.5;
+// A horizontal line through the middle of the chart, selected (its toolbar shows).
+async function oneLine(page) {
+  await arm(page, "horizontalStraightLine");
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.45);
+  await expect.poll(() => R(page, () => window.__replay.drawings().length)).toBe(1);
+}
+
+test("the chart's menu: each order item is a side tag and its type at the price, then Chart settings… with its icon, in the kit's rows", async ({ page }) => {
+  await open(page);
+  const box = await page.locator("#chart").boundingBox();
+  const menu = page.locator("#ctxmenu");
+  for (const [fy, words] of [[0.85, ["Buy limit", "Sell stop"]], [0.12, ["Sell limit", "Buy stop"]]]) {
+    await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * fy, { button: "right" });
+    await expect(menu).toBeVisible();
+    const items = menu.locator("button[data-k]");
+    await expect(items).toHaveCount(2);
+    for (let k = 0; k < 2; k++) {
+      const it = items.nth(k), side = words[k].split(" ")[0];
+      await expect(it).toHaveClass(/\bmi\b/);
+      await expect(it.locator(".tag")).toHaveCount(1);
+      await expect(it.locator(".tag")).toHaveText(side);
+      await expect(it.locator(".tag")).toHaveClass(side === "Buy" ? /\bup\b/ : /\bdn\b/);
+      await expect(it).toContainText(words[k]);                       // the words the order specs match
+      expect((await it.textContent()).trim()).toMatch(/ at \d+\.\d{5}$/);   // and the price
+    }
+    await expect(menu.locator("button[data-settings]")).toHaveClass(/\bmi\b/);
+    await expect(menu.locator("button[data-settings] svg.ic")).toHaveCount(1);
+    await expect(menu.locator("button[data-settings]")).toHaveText("Chart settings…");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+});
+
+test("the tool flyout: captions, and on each row a star that is an icon button saying whether it is pressed; a rail group's more control holds no character", async ({ page }) => {
+  await open(page);
+  const more = page.locator('.rail button[data-flyout="lines"]');
+  expect(await more.textContent()).toBe("");
+  expect(await R(page, () => getComputedStyle(document.querySelector('.rail button[data-flyout="lines"]'), "::after").content)).not.toBe("none");   // the corner mark, drawn
+  await more.click();
+  const fly = page.locator("#flyout");
+  await expect(fly.locator(".mh").first()).toBeVisible();
+  const star = fly.locator('button[data-star="segment"]');
+  await expect(star.locator("svg.ic")).toHaveCount(1);
+  expect((await star.textContent()).trim()).toBe("");
+  await expect(star).toHaveAttribute("aria-pressed", "false");
+  const fill = () => R(page, () => getComputedStyle(document.querySelector('#flyout button[data-star="segment"] svg')).fill);
+  expect(await fill()).toBe("none");
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  expect(await fill()).toBe(await token(page, "--am"));   // a favourite's star is filled amber
+  await expect(page.locator('#favbar button[data-fav="segment"] svg')).toHaveCount(1);
+});
+
+test("the drawing bar sits inside the chart and its palette inside the window, swatches in the kit's look with the current colour marked", async ({ page }) => {
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(vp);
+    await open(page);
+    await arm(page, "rectBox");
+    const box = await page.locator("#chart").boundingBox();
+    for (const [fx, fy] of [[0.3, 0.4], [0.5, 0.6]]) { await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy); await page.waitForTimeout(200); }
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.4);   // on its top edge
+    const bar = page.locator(".drawbar");
+    await expect(bar).toBeVisible();
+    expect(inBox(await bar.boundingBox(), await page.locator("#chart").boundingBox()), JSON.stringify(vp)).toBe(true);
+    for (const f of ["color", "backgroundColor"]) {
+      await bar.locator('button[data-pal="' + f + '"]').click();
+      const pal = bar.locator(".dpal");
+      await expect(pal).toBeVisible();
+      expect(inBox(await pal.boundingBox(), { x: 0, y: 0, width: vp.width, height: vp.height }), f).toBe(true);
+      await expect(pal.locator("button[data-c].ui-sw")).toHaveCount(16);
+      await pal.locator('button[data-c="#f23645"]').click();
+      await expect(pal).toHaveCount(0);
+      await bar.locator('button[data-pal="' + f + '"]').click();
+      await expect(pal.locator(".ui-sw.is-on")).toHaveCount(1);
+      await expect(pal.locator(".ui-sw.is-on")).toHaveAttribute("data-c", "#f23645");
+      await bar.locator('button[data-pal="' + f + '"]').click();   // its own button closes it
+      await expect(pal).toHaveCount(0);
+    }
+    await R(page, () => sessionStorage.removeItem("e2e"));   // the next open starts clean
+  }
+});
+
+test("a toast is the kit's surface with a leading icon: a green check for news, an amber warning for a refusal; its text reads as before", async ({ page }) => {
+  await open(page);
+  await oneLine(page);
+  await page.click("#clearDrawings");
+  const t = page.locator("#toast");
+  await expect(t).toHaveClass(/\bshow\b/);
+  await expect(t).toHaveText("Removed 1 drawing. ⌘Z brings them back one at a time.");
+  await expect(t.locator("svg.ic")).toHaveCount(1);
+  await expect(t).not.toHaveClass(/\bwarn\b/);
+  const look = () => R(page, () => { const el = document.getElementById("toast"), s = el.querySelector("svg");
+    return { bg: getComputedStyle(el).backgroundColor, ic: getComputedStyle(s).color, d: s.querySelector("path").getAttribute("d") }; });
+  let g = await look();
+  expect(g.bg).toBe(await R(page, () => { const s = document.createElement("span"); s.style.background = "var(--pop)"; document.body.appendChild(s); const c = getComputedStyle(s).backgroundColor; s.remove(); return c; }));
+  expect(g.ic).toBe(await token(page, "--up"));
+  expect(g.d).toBe(await R(page, () => Icons.PATHS.check));
+  await dockBtn(page, "journal").click();
+  await page.click("#export");
+  await expect(t).toHaveText("Nothing to export yet.");
+  await expect(t).toHaveClass(/\bwarn\b/);
+  await expect(t.locator("svg.ic")).toHaveCount(1);
+  g = await look();
+  expect(g.ic).toBe(await token(page, "--am"));
+  expect(g.d).toBe(await R(page, () => Icons.PATHS.warn));
+});
+
+test("no text character stands in for an icon in the workspace: with a drawing selected, a trade with notes and the flyout open", async ({ page }) => {
+  await open(page);
+  await bookTrade(page);
+  await dockBtn(page, "journal").click();
+  await page.locator("#tradelog tr.jrow").first().click();
+  await page.fill("#tdNotes", "a note");
+  await page.click("#tdClose");
+  await expect(page.locator("#tradelog tr.jrow").first().locator("svg.ic")).toHaveCount(1);   // the notes mark
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#tradelog tr.jrow").first().locator("svg.ic")).toHaveCount(1);   // and when the row is drawn again
+  await oneLine(page);
+  await expect(page.locator(".drawbar")).toBeVisible();
+  await page.click('.rail button[data-flyout="lines"]');
+  await expect(page.locator("#flyout")).toBeVisible();
+  const found = await R(page, () => {
+    const bad = /[☆★▸◉◐◀▶✎]|🔒|🔓/u, out = [], w = document.createTreeWalker(document.querySelector("main.appmain"), NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) if (bad.test(n.nodeValue)) out.push(n.parentElement.tagName + ": " + n.nodeValue.trim().slice(0, 40));
+    return out;
+  });
+  expect(found).toEqual([]);
+});
+
+test("the trade entry at 1280×720 with a snapshot: the notes and the tags are in view when it opens, no scroll inside", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  await bookTrade(page);
+  await expect.poll(() => R(page, async () => { const r = window.__replay; return !!(await r.shots.get(r.shots.key(r.session.id, r.session.journal[0]))); })).toBe(true);
+  await dockBtn(page, "journal").click();
+  await page.locator("#tradelog tr.jrow").first().click();
+  await expect(page.locator("#tdShot")).toBeVisible();
+  await page.waitForFunction(() => { const i = document.getElementById("tdShot"); return i.complete && i.naturalWidth > 0; });
+  const g = await R(page, () => {
+    const body = document.querySelector("#tradeDlg > .dlg-body"), r = (id) => document.getElementById(id).getBoundingClientRect();
+    return { body: body.getBoundingClientRect(), notes: r("tdNotes"), tags: r("tdTags"), shot: r("tdShot"), scrollTop: body.scrollTop };
+  });
+  expect(g.scrollTop).toBe(0);
+  for (const k of ["notes", "tags"]) {
+    expect(g[k].top, k).toBeGreaterThanOrEqual(g.body.top);
+    expect(g[k].bottom, k).toBeLessThanOrEqual(g.body.bottom);
+  }
+  expect(g.shot.height).toBeGreaterThanOrEqual(120);   // the snapshot is still there to read
+  expect(g.shot.top).toBeGreaterThanOrEqual(g.body.top);
+  expect(g.shot.bottom).toBeLessThanOrEqual(g.notes.top);
+});

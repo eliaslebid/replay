@@ -55,7 +55,8 @@
     l2: "M3.5 4.5h13v11h-13zM10 4.5v11",
     l4: "M3.5 4.5h13v11h-13zM10 4.5v11M3.5 10h13",
     goto: "M4 10h9M9.5 6l4 4-4 4M16.5 4.5v11",
-    half: "M4.5 4.5h11v11h-11zM10 4.5v11"
+    half: "M4.5 4.5h11v11h-11zM10 4.5v11",
+    warn: "M10 3.5l7.5 13h-15zM10 8.5v3.5M10 14.5h.01"
   };
   var has = Object.prototype.hasOwnProperty;
   function svg(name) {

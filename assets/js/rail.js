@@ -75,7 +75,7 @@
           '<button data-tool="' + esc(n) + '" aria-pressed="' + (armed === n) + '" class="' + (fav.indexOf(n) >= 0 ? "fav" : "") +
           '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + face(n) + "</button>" +
           (solo ? "" : '<button class="rmore" data-flyout="' + g.id + '" aria-haspopup="menu" aria-expanded="' + (open === g.id) +
-            '" title="' + esc(g.label) + '" aria-label="' + esc(g.label) + '">▸</button>') + "</div>";
+            '" title="' + esc(g.label) + '" aria-label="' + esc(g.label) + '"></button>') + "</div>";
       }).join("");
       cursor.setAttribute("aria-pressed", String(armed == null));
       var again = focus ? box.querySelector(focus) : null;
@@ -95,12 +95,12 @@
       if (!open) { fly.hidden = true; fly.innerHTML = ""; return; }
       var g = Tools.GROUPS.filter(function (x) { return x.id === open; })[0], fav = favs();
       fly.innerHTML = g.sections.map(function (s) {
-        return "<h4>" + esc(s[0]) + "</h4>" + s[1].map(function (n) {
+        return '<h4 class="mh">' + esc(s[0]) + "</h4>" + s[1].map(function (n) {
           var label = Tools.label(n), on = fav.indexOf(n) >= 0;
           return '<div class="frow"><button role="menuitem" data-pick="' + esc(n) + '"' + (held[g.id] === n ? ' aria-current="true"' : "") + ">" +
             '<span class="fface">' + face(n) + "</span>" + esc(label) + "</button>" +
             '<button data-star="' + esc(n) + '" aria-pressed="' + on + '" title="' + (on ? "Remove from favourites" : "Add to favourites") +
-            '" aria-label="' + (on ? "Remove " : "Add ") + esc(label) + (on ? " from favourites" : " to favourites") + '">' + (on ? "★" : "☆") + "</button></div>";
+            '" aria-label="' + (on ? "Remove " : "Add ") + esc(label) + (on ? " from favourites" : " to favourites") + '">' + root.Icons.svg("star") + "</button></div>";
         }).join("");
       }).join("");
       fly.hidden = false;
