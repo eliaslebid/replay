@@ -734,6 +734,14 @@ tbody tr:hover { background: var(--ink-3); }
   font: 600 9px/14px var(--ff); text-align: center; pointer-events: none; box-shadow: 0 0 0 2px var(--c1); }
 .indcount[hidden] { display: none; }
 
+/* --- main 0.8.x in the indicators panel (merge; replaced by the panel's own rows) --- */
+.ui-ind .ind-main { padding: 0 14px 8px; }
+.ui-ind .ind-main .indhead { margin: 8px 0 0; font-size: 11px; color: var(--t3); }
+.ui-ind .ind-main .chk { margin-top: 5px; display: flex; align-items: center; gap: 6px; color: var(--t2); }
+.ui-ind .ind-main .tvrow { justify-content: space-between; }
+.ui-ind .ind-main .tvgear { display: inline-flex; padding: 2px; border: 0; background: transparent; color: var(--t2); cursor: pointer; border-radius: 3px; }
+.tree .tref { margin-left: 4px; padding: 0 4px; border: 1px solid var(--ln); border-radius: 3px; font-size: 10px; color: var(--t3); }
+
 /* --- object tree ------------------------------------------------------------ */
 
 .rail button.fav { box-shadow: inset 2px 0 0 var(--amber); }
@@ -995,6 +1003,29 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .styledlg input[type="color"]:disabled { opacity: .35; cursor: not-allowed; }
 .styledlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .styledlg .actions button { flex: 0 0 auto; }
+/* --- TradingView indicator settings (tvsettings.js) -------------------------- */
+.tvdlg { width: min(420px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + 16px) auto auto; max-height: calc(100dvh - 76px); overflow: hidden; }
+.tvdlg[open] { display: flex; flex-direction: column; }
+.tvdlg::backdrop { background: transparent; }
+@media (max-width: 900px) { .tvdlg { margin: auto; } }
+.tvdlg h2 { margin-bottom: 4px; }
+.tvdlg .tvcredit { margin: 0 0 6px; }
+.tvdlg .tvcredit a { color: var(--text-2); }
+.tvdlg .tvcredit a:hover { color: var(--amber); }
+.tvdlg .tvbody { max-height: calc(100vh - 160px); min-height: 0; flex: 1 1 auto; overflow: auto; }
+.tvdlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
+.tvdlg .srow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: .78rem; }
+.tvdlg .srow .chk { margin: 0; font-size: .78rem; color: var(--text); }
+.tvdlg .tvset { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.tvdlg .tvset:has(> input[type="text"]) { flex: 1 1 10rem; min-width: 0; }
+.tvdlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.tvdlg select, .tvdlg input[type="number"], .tvdlg input[type="text"] { padding: 4px 6px; }
+.tvdlg input.tvalpha { width: 3.2rem; }
+.tvdlg input[type="number"]:not(.tvalpha) { width: 4.2rem; }
+.tvdlg input[type="text"] { flex: 1 1 10rem; min-width: 0; }
+.tvdlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.tvdlg .actions div { display: flex; gap: 8px; }
+.tvdlg .actions button { white-space: nowrap; padding: 6px 8px; }
 .ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
 
 /* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */

@@ -17,6 +17,7 @@ test("step back works while flat and is blocked with an open order", async ({ pa
 });
 
 test("step back never crosses a resolved trade", async ({ page }) => {
+  test.slow();   // some 300 steps back, each a full redraw: about 5 s alone, past the usual limit on a busy machine
   await open(page);
   const px = await R(page, () => window.__replay.S.bars[window.__replay.S.cursor].close);
   await R(page, (p) => window.__replay.place({ dir: "long", type: "market", entry: p, sl: p - 0.0004, targets: [{ price: p + 0.0004, pct: 1 }], lots: 1 }), px);

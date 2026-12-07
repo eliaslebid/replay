@@ -2,7 +2,8 @@
    Drawings: the persisted shape of a chart drawing and an undo/redo stack of
    create / modify / remove commands. Pure — app.js applies commands to the chart.
    A point is { timestamp (ms, real UTC), value }; a point right of the last bar is
-   an ordinary later time, which chartkit.js places by the bar length.
+   an ordinary later time, which chartkit.js places by the bar length. A drawing made on
+   the reference pane says `ref: true`; its values are prices of the reference.
    ========================================================================== */
 (function (root) {
   "use strict";
@@ -15,7 +16,7 @@
   /* `madeAt` is the replay bar time (seconds) the drawing was made at: it is only
      shown from that bar on, so an earlier date never shows a level drawn later. */
   function serialize(ov) {
-    return {
+    var out = {
       id: ov.id,
       name: ov.name,
       points: (ov.points || []).map(function (p) { return { timestamp: p.timestamp, value: p.value }; }),
@@ -25,6 +26,8 @@
       extendData: ov.extendData == null ? null : clone(ov.extendData),
       madeAt: finite(ov.madeAt) ? ov.madeAt : null,
     };
+    if (ov.ref === true) out.ref = true;   // made on the reference (dollar index) pane, not on the candles
+    return out;
   }
 
   function apply(list, cmd) {
@@ -57,6 +60,11 @@
     var cash = Math.abs(pips) * pipValue1Lot;
     return (pips >= 0 ? "+" : "−") + Math.abs(pips).toFixed(1) + " pips · $" + cash.toFixed(2) + " /lot";
   }
+  /* A price range where there are no pips or lots (an index): the move in points and percent. */
+  function pointRangeText(v0, v1, digits) {
+    var d = v1 - v0, sign = d >= 0 ? "+" : "\u2212";
+    return sign + Math.abs(d).toFixed(digits) + " (" + sign + (v0 ? Math.abs(d / v0 * 100) : 0).toFixed(2) + "%)";
+  }
   /* `bars` overrides the nominal count (D1/W1/MN candles are not a fixed length). */
   function dateRangeText(t0, t1, tfSec, bars) {
     var secs = Math.abs(t1 - t0);
@@ -83,7 +91,7 @@
   }
 
   var api = { serialize: serialize, apply: apply, createStack: createStack, newId: newId,
-    priceRangeText: priceRangeText, dateRangeText: dateRangeText, countCandles: countCandles };
+    priceRangeText: priceRangeText, pointRangeText: pointRangeText, dateRangeText: dateRangeText, countCandles: countCandles };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayDrawings = api;
 })(this);

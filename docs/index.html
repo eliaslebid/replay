@@ -239,8 +239,16 @@
           <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
               for each instrument of each <a href="#sessions">session</a>, and come back after a reload. A drawing appears only from the bar it
               was made on, so replaying an earlier date never shows levels drawn later.</li>
+          <li><strong>On the dollar index.</strong> With the <a href="#smt">DXY pane</a> open, a tool
+              draws on whichever pane you press: the candles or the index. A drawing stays in the pane
+              it was started in. One made on the index is kept with the index, so it is on that pane
+              under every pair and on every timeframe, from the bar it was made on; it goes when the pane
+              is switched off and comes back with it. Selecting, styling, undo and the magnet (which
+              snaps to the index's candles) work the same. A range there is labelled in index points
+              and percent, and a position tool only measures: there is nothing to place.</li>
           <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
-              instrument. Each can be hidden, locked against edits, or removed.</li>
+              instrument, and those on the index pane with a <em>DXY</em> tag. Each can be hidden,
+              locked against edits, or removed.</li>
           <li><strong>Undo and redo.</strong> <kbd>⌘Z</kbd> undoes the last drawing change and
               <kbd>⇧⌘Z</kbd> redoes it (<kbd>Ctrl</kbd> on Windows and Linux).</li>
           <li><strong>Magnet.</strong> The magnet button cycles off, weak and strong. It pulls a
@@ -249,7 +257,8 @@
           <li><strong>Keep drawing.</strong> The ∞ button keeps the tool selected after each
               drawing; <kbd>Esc</kbd> stops it.</li>
           <li><strong>Remove all.</strong> The bin button at the foot of the rail removes every
-              drawing on the current instrument. <kbd>⌘Z</kbd> brings them back one at a time.</li>
+              drawing on the chart, the index pane's included. <kbd>⌘Z</kbd> brings them back one at
+              a time.</li>
           <li><strong>Favourites.</strong> The star beside a tool in its group's list, or a
               right-click on a rail button, adds the tool to the favourites strip over the chart, or
               takes it off.</li>
@@ -259,11 +268,14 @@
         </ul>
         
         <h2 id="indicators">Indicators</h2>
-        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays and
-        <a href="#smt">SMT divergence</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
+        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays,
+        <a href="#smt">SMT divergence</a> and five <a href="#tradingview">indicators from
+        TradingView</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
-        Stepping forward never changes what an indicator drew at an earlier time, and a swing appears
-        only once the bars that confirm it have printed. On a higher timeframe the newest candle is
+        Stepping forward never changes what one of the app's own indicators drew at an earlier time, and a swing
+        appears only once the bars that confirm it have printed. The TradingView ports follow their
+        scripts' own rules instead, which can replace or remove an earlier drawing: a range with history
+        off, prioritization, Friday's ranges once Sunday trades, and a 5-bar fractal on the forming candle. On a higher timeframe the newest candle is
         still forming, so anything that rests on it can change until it closes.</p>
         <table>
           <thead><tr><th>Indicator</th><th>What it draws</th></tr></thead>
@@ -284,6 +296,18 @@
                 at the swing, <em>MSS</em> when it goes against it. A swing is a candle whose high (or
                 low) is strictly beyond the candles on each side; the number of candles is the
                 <strong>swing strength</strong>, 1 to 5, 2 to begin with.</td></tr>
+            <tr><td><strong>Term levels (ITH / LTH)</strong></td><td>ICT's short-, intermediate- and
+                long-term highs and lows, on top of the swings (it is set under them, and needs them on).
+                Every swing is short term. A high becomes an <em>ITH</em> when it has a lower swing high
+                on each side, or when it trades into a bearish gap of the chart that nothing had entered
+                since the gap formed (ICT's "rebalance"). It becomes an <em>LTH</em> when it does that to
+                a gap of a longer timeframe, the <strong>LTH anchor</strong>: D1 up to the 1-hour chart,
+                W1 up to 4 hours, MN on D1 (Auto), or the one you pick. Lows are the mirror. An ITH that
+                rebalanced but is not above the swing high on one side is marked <em>w</em>, weak, in a
+                muted colour. A level runs from each ITH or LTH that still stands to the newest bar; a
+                BOS or MSS through one names it (<em>MSS · ITL</em>). The nested kind is labelled only
+                once the next swing on that side has confirmed it, so an ITH can appear a few candles
+                after its swing.</td></tr>
             <tr><td><strong>EMA</strong></td><td>An exponential moving average of the close, length 2
                 to 400, 20 to begin with.</td></tr>
             <tr><td><strong>VWAP</strong></td><td>The volume-weighted average of the typical price
@@ -319,8 +343,8 @@
         and the low under it in the index are on one vertical line, and it is folded to the chart's
         timeframe from the same clock: a step reveals the same minutes in both. The pane's legend shows
         the index candle under the crosshair. The index is there to be read against; it cannot be
-        charted on its own, traded or added to a session, and the drawing tools stay on the price
-        pane.</p>
+        charted on its own, traded or added to a session. The <a href="#drawing">drawing tools</a>
+        work on it: press on the index pane to mark a level there.</p>
         <p><strong>SMT divergence</strong> (under <em>Intermarket</em> in the Indicators panel) marks the
         moment the pair and the index stop mirroring each other. A pair quoted in dollars should make a
         higher high when the index makes a lower low. The rule, on the chart's own candles:</p>
@@ -332,21 +356,44 @@
           <li>The index's matching level is its lowest low over the candles around the swing (the swing
               strength either side).</li>
           <li>If the index has not traded below that level by the close of the candle that took the
-              high, the two have diverged: a bearish SMT. A line labelled <em>SMT</em> runs along the
-              taken high from the swing to that candle, and in the index pane along the low that held.</li>
+              high, the two have diverged: a bearish SMT. A line labelled <em>SMT · high taken</em> runs
+              along the taken high from the swing to that candle, and in the index pane a line labelled
+              <em>low not taken</em> runs along the low that held.</li>
         </ol>
+        <p>The mark also shows how the index stood to its level, and what became of it:</p>
+        <ul>
+          <li><strong>The gap.</strong> A band in the index pane between the held level and the closest
+              the index came to it before the pair's sweep, with the distance in the label:
+              <em>low not taken · missed by 0.026</em>.</li>
+          <li><strong>The level stays live.</strong> From the sweep candle a dashed line follows the held
+              level to the newest candle, ending in a ring, for as long as the index has not traded
+              through it. When it does, the line ends at that candle with a cross, the label becomes
+              <em>low taken 13:00</em> (in the chart's time zone, with the day when it is a later one)
+              and the whole mark fades on both panes. A level is not followed across one of the index's
+              reopen jumps: its line stops there, without a cross, and fades.</li>
+          <li><strong>The link.</strong> A dotted vertical runs through both panes at the candle that
+              took the pair's level.</li>
+        </ul>
+        <p>All of this is read from candles at or before the clock, so stepping back before a take shows
+        the level live again. <em>Follow held levels until taken</em>, under the SMT checkbox, switches
+        the live line and the fading off: the marks then say only what was true on their own candle. On
+        EURUSD M15 from 1 September to 2 December 2026, 30% of the held levels were taken by the index
+        on the very next candle, about half within four, and 3% were still untouched 400 candles later.</p>
         <p>Lows are the mirror: the pair takes a swing low, the index does not take its matching high,
         a bullish SMT. For USDCAD and USDJPY, where the dollar is the base, the index is compared on the
         same side: the pair's high against the index's high. Touching a level exactly is not taking
         it.</p>
-        <p>The mark is made on the candle that takes the swing and reads nothing after it. While that
-        candle is still forming it can appear and go; once it has closed it stays, also when the index
-        takes its level later, which the pane then shows. Only the pair leads: the case where the index
+        <p>The mark is made on the candle that takes the swing: whether there is one, and its two
+        levels, reads nothing after that candle. While the candle is still forming the mark can appear
+        and go; once it has closed it stays, also when the index takes its level later, which fades
+        it. Only the pair leads: the case where the index
         takes a level and the pair holds is not marked. There is no minimum size for a sweep, so on M5
         and below many marks are sweeps by a fraction of a pip. Switching SMT on shows the index pane
         with it; the pane can be switched off again while the marks stay on the candles. On EURUSD M15
         on 30 November 2026 the 09:00 candle takes the 04:45 high of 1.09248 while the index holds
-        104.039; a test keeps that mark where it is.</p>
+        104.039, having come no nearer than 104.065, and it was still holding two days later; the
+        12:45 candle takes the 11:15 low while the index holds 104.275, which it takes one candle
+        later. Tests keep both where they are.</p>
         <p><strong>The index's data.</strong> It is Dukascopy's dollar index (<em>DOLLAR.IDX/USD</em>),
         bid candles like everything else here, from 2 January 2020. It is shut for about three hours
         after the New York close (17:00 to 20:00 New York), so the pane is empty there and a swing in
@@ -356,6 +403,149 @@
         reopens (29 since 2020, by comparing each break with EURUSD) and SMT never compares a level
         from before one with prices after it. Unlike the other indicators, SMT has no research detector
         behind it; its tests are its definition.</p>
+        
+        <h3 id="tradingview">Indicators from TradingView</h3>
+        <p>Five TradingView community indicators are rebuilt in the app under their original names,
+        with the same inputs and defaults, drawn by the scripts' rules as far as they could be read or
+        observed. They are under
+        <em>TradingView</em> in the Indicators panel, and like the overlays above they are drawn on
+        every chart of a layout, kept with the session, and computed from the bars revealed so far and
+        nothing else.</p>
+        <table>
+          <thead><tr><th>Indicator</th><th>Author</th><th>What it draws</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://www.tradingview.com/script/1n1Zab32-AG-FX-Watermark/"><strong>AG FX - Watermark</strong></a></td>
+                <td>AGFXTRADING</td><td>A title and a subtitle in a text block on the chart, and, in a
+                second block, the date and <em>symbol | timeframe</em>. Every timeframe.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/script/2o70sh19-WICK-ED-Fractals/"><strong>WICK.ED Fractals</strong></a></td>
+                <td>mit-wick</td><td>Bill Williams fractals: a triangle above a swing high and below a
+                swing low. Every timeframe.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts"><strong>BTA Trading Indicies AM / PM</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>Boxes over the parts of the New York day (AM, AM OTT,
+                Lunch, PM, PM OTT), and the same opens as Sessions / Opens.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/script/tZy3045w-bta-trading-sessions-opens/"><strong>BTA Trading Sessions / Opens</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>Boxes over the Asia, Frankfurt, London and New York
+                sessions, and lines at the daily, weekly and monthly opens, the New York midnight open and
+                the previous day's high and low.</td></tr>
+            <tr><td><a href="https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts"><strong>BTA Trading Ranges</strong></a></td>
+                <td>beyondtechnicalanalysis</td><td>The CBDR, Asia and Flout ranges of each New York
+                evening, their size, and deviation lines above and below them.</td></tr>
+          </tbody>
+        </table>
+        <p>The watermark and the fractals are ports of their scripts' published source. The three BTA
+        scripts are closed-source, so they are rebuilt from how they behave on TradingView and from their
+        public list of inputs; they contain none of the author's code. The names keep the scripts' own
+        spellings (<em>Indicies</em>, and the watermark's <em>Tittle</em> field). The credits are in
+        <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</p>
+        <p><strong>Settings.</strong> The tick box beside a name switches the indicator on; the gear
+        beside it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
+        controls: the same fields, in the same order and groups, with a colour field and an opacity in
+        percent wherever the script has a colour. Every change shows on the chart at once, also for an
+        indicator that is switched off, and nothing is saved until <strong>Ok</strong>.
+        <strong>Ok</strong> keeps the changes and switches the indicator on; <strong>Cancel</strong> or
+        <kbd>Esc</kbd> puts back the values the dialog opened with. <strong>Reset settings</strong>
+        restores the script's own defaults, and <strong>Apply site preset</strong> loads the values this
+        site's author uses on TradingView (AM / PM has none, so it has no such button). Both apply like
+        any other change, so Cancel still undoes them.</p>
+        <p><strong>Sessions.</strong> Each session follows its own city's clock, so its hours in UTC move
+        with that city's daylight saving and not with New York's:</p>
+        <table>
+          <thead><tr><th>Indicator</th><th>Group in the settings</th><th>Label</th><th>Hours</th></tr></thead>
+          <tbody>
+            <tr><td>Sessions / Opens</td><td>Asia</td><td>Asia</td><td>08:00–16:00 Tokyo (23:00–07:00 UTC all
+                year)</td></tr>
+            <tr><td>Sessions / Opens</td><td>Pre-London Frankfurt</td><td>Frankfurt</td><td>08:00–09:00
+                Frankfurt (its label is transparent to begin with)</td></tr>
+            <tr><td>Sessions / Opens</td><td>Pre-New York London</td><td>London</td><td>08:00 London to
+                08:00 New York</td></tr>
+            <tr><td>Sessions / Opens</td><td>London</td><td>London</td><td>08:00–16:00 London (off to begin
+                with)</td></tr>
+            <tr><td>Sessions / Opens</td><td>New York</td><td>NY</td><td>08:00–16:00 New York</td></tr>
+            <tr><td>AM / PM</td><td>AM, AM OTT, Lunch, PM, PM OTT</td><td>the same</td><td>08:30–12:00,
+                10:00–11:00, 12:00–13:00, 13:00–16:00 and 13:30–15:00 New York</td></tr>
+          </tbody>
+        </table>
+        <p>A session is drawn on every day that has at least one candle inside its hours. The box appears
+        with the session's first candle and already reaches to the session's end; its top and bottom
+        are the highest high and lowest low of the candles so far, so stepping forward only widens it.
+        Each session's mode chooses a box (<em>Border</em>), two lines at the high and the low
+        (<em>Highs &amp; Lows</em>) or both (<em>All</em>); the label sits over the middle of the
+        session in every mode. With <em>History › Sessions</em> on, every session on the chart is drawn;
+        off, only the latest of each. Sessions are drawn up to H4 and not on D1, W1 or MN.</p>
+        <p><strong>Opens.</strong> These follow the FX day, which starts at 17:00 New York, and are read
+        from the revealed 1- or 5-minute bars rather than from the chart's candles, so their prices are
+        the same on every timeframe:</p>
+        <ul>
+          <li><strong>DO</strong>, the open of the current day; <strong>WO</strong>, the open of the week,
+              which starts on Sunday at 17:00 New York; <strong>MO</strong>, the open of the first day of
+              the month, which can be the evening before the 1st (Monday 30 November 2026, 17:00 New York,
+              opens December).</li>
+          <li><strong>NYM</strong>, the open of the bar at 00:00 New York, until the next one (Friday's
+              runs on to Monday's). It is not drawn on D1.</li>
+          <li><strong>PDH</strong> and <strong>PDL</strong>, the high and low of the previous day, drawn
+              from the start of the current one.</li>
+        </ul>
+        <p>Each is a thin solid line with its name at the right-hand end, one candle past the newest.
+        With <em>History › Opens</em> on, earlier periods on the chart keep their lines too, each ending
+        at the last candle before the next period begins. Opens are drawn on every intraday timeframe
+        and on D1, and not on W1 or MN.</p>
+        <p><strong>Ranges.</strong> Each evening in New York time has three ranges: <strong>CBDR</strong>
+        from 16:00 to 20:00, <strong>Asia</strong> from 20:00 to midnight and <strong>Flout</strong>
+        from 16:00 to midnight. A range runs over the highs and lows of its candles (<em>Wicks</em>) or
+        their opens and closes (<em>Bodies</em>). Its label gives its size: in pips on a currency pair
+        (<em>Asia (13.4)</em> for 1.08174 to 1.08040 on EURUSD) and in price ticks on gold
+        (<em>25105</em> for a 25.105 range). A range is drawn while it is forming and once the market has
+        traded past its end; one the market closed on before its end (Friday's CBDR and Flout) is left
+        off when Sunday's first bar arrives.</p>
+        <p><strong>Deviations.</strong> <em>Level</em> sets how many range widths are drawn on each side.
+        With <em>0.5 Deviations</em> on, lines at half a width, one and a half, two and a half and so on
+        above the high and below the low; with <em>1.0 Deviations</em> on, lines at one, two, three
+        widths. Each line is labelled at its right end (<em>0.5</em>, <em>1</em>, <em>1.5</em> above;
+        <em>-0.5</em>, <em>-1</em> below) and spans the range's own hours.</p>
+        <p><strong>Prioritization.</strong> With <em>History › Show</em> off only the latest of each
+        range is kept; on, every range on the chart. With <em>Prioritization</em> enabled, every evening
+        whose midnight has passed gets exactly one range, whatever the ranges' own <em>Show</em> boxes
+        say: CBDR if its size is within the CBDR limits (15 to 40 to begin with), otherwise Asia if
+        within the Asia limits (20 to 40), otherwise Flout if it is at least the Flout limit (40),
+        otherwise none. The evening still before midnight is drawn by the <em>Show</em> boxes as usual.
+        The history rule comes first, so with history off and prioritization on only the latest
+        evening's chosen range can show. Ranges are drawn up to H1 and not above.</p>
+        <p><strong>Fractals.</strong> With <em>3 or 5 Bar Fractal</em> at 3, a candle whose high is
+        above the highs of the candle on each side is a swing high, marked with a triangle above it, and
+        a low below the lows on each side a swing low, marked below; at 5, two candles on each side.
+        The script compares the candle <em>Periods</em> back from each new candle but always places the
+        triangle two candles back, so at the default of 2 the mark is on the swing and at any other
+        value it is beside it, as on TradingView. A comparison with a candle that is not there yet
+        fails, so a mark never rests on an unrevealed candle; at the default 3-bar setting it appears
+        two candles after the swing. With the 5-bar setting at 2 periods the newest candle is one of
+        the neighbours, so on a timeframe above the clock a mark can come and go while that candle
+        forms.</p>
+        <p><strong>Watermark.</strong> The title and subtitle (at the top to begin with) and the symbol
+        block (at the bottom, switched by <em>Show Symbol Info</em>) each sit where their
+        <em>Vertical</em> and <em>Horizontal Position</em> put them, over the candles of the price
+        pane. The date is the day of the newest candle's close in New York; when that close
+        falls in the weekend (Friday 17:00 to Sunday 17:00 New York) it is the Sunday on which the market
+        reopens, as TradingView shows it. The timeframe is written the script's way: <em>5M</em>,
+        <em>60M</em>, <em>240M</em>, and <em>D</em>, <em>W</em>, <em>M</em>.</p>
+        <p><strong>Known differences from TradingView.</strong></p>
+        <ul>
+          <li>History reaches back over the chart's newest 1,500 candles, the same window as the other
+              indicators; on timeframes under M5 the ports read five days of candles instead, because
+              1,500 candles are only about a day on M1 (two on M2, three on M3). A session or range that
+              only partly lies inside that window is left out rather than drawn from part of its bars.
+              TradingView keeps about the last 500 boxes, lines and labels of each script, so with history
+              on the app can show older sessions and ranges than TradingView does.</li>
+          <li>The scripts' default colours were made for TradingView's light chart and are kept as they
+              are, so on the dark theme the black labels and opens are hard to read. The colour fields
+              or the site preset change them.</li>
+          <li>The ranges' <em>Level</em> is limited to 0–10 (TradingView takes any number, but its
+              500-line limit leaves larger values unusable).</li>
+          <li>Some details could not be measured on TradingView and are this app's choice: whether the
+              prioritization limits include their ends (they do here), how the evening still in progress
+              is drawn under prioritization (as above), opens on W1 and MN (not drawn), the
+              <em>auto</em> text size (the same as <em>normal</em>), and the watermark's padding and the
+              size of the fractal triangles, which were read off a screenshot.</li>
+        </ul>
         
         <h2 id="layouts">Layouts: one, two or four charts</h2>
         <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
@@ -913,6 +1103,9 @@
               through the research validation battery, it marks sweeps of any size, and the index it
               reads is a futures-based contract with its own hours and quarterly steps
               (see <a href="#smt">the index's data</a>).</li>
+          <li><strong>Term levels are generous on low timeframes.</strong> Three-bar gaps are common on
+              M5 and M15, so many swings rebalance one: about half of all M5 swings are ITHs or ITLs.
+              Like SMT, the rule has not yet been through the validation battery.</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a
         setup only works with the tightest assumptions here, it does not work.</p>

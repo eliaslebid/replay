@@ -207,28 +207,69 @@
   }
   var LEVEL_TONE = { "Asia H": "asia", "Asia L": "asia", PDH: "pdhl", PDL: "pdhl", "00:00": "midnight" };
   /* The specs of ReplayIndicators.run (real UTC seconds) as what the chart draws, in keys:
-     rects (boxes and gaps), segments (levels, breaks and SMT levels), labels (swings, above a high and
-     below a low) and lines (EMA, VWAP). `toKey` is the chart's key mapping and `times` the
-     keys of the charted candles; every time is drawn at the candle that contains it. */
-  function layoutComputed(specs, toKey, times) {
-    var out = { rects: [], segments: [], labels: [], lines: [] };
+     rects (boxes, gaps and SMT gaps), segments (levels, breaks and SMT levels), labels
+     (swings, above a high and below a low), lines (EMA, VWAP) and links (the vertical at an
+     SMT sweep candle). `toKey` is the chart's key mapping and `times` the keys of the charted
+     candles; every time is drawn at the candle that contains it.
+     The TradingView kinds (tvbox, tvline, tvtext, tvmark) go into `tv`, placed at
+     { key, ahead }: the candle at or after the time (TradingView's snap to the next bar), or,
+     past the last candle, the last one and the whole candles beyond it (`step` = the key
+     distance of one candle; by default that of the last two keys, or 1).
+     `clockText(key, withDay)` writes a time for a label that names one (an SMT level's take),
+     with its day when the take is on another day than the mark. */
+  function layoutComputed(specs, toKey, times, step, clockText) {
+    var out = { rects: [], segments: [], labels: [], lines: [], links: [], tv: { boxes: [], lines: [], texts: [], marks: [] } };
     if (!times.length) return out;
+    var lastKey = times[times.length - 1];
+    if (!(step > 0)) step = times.length > 1 ? lastKey - times[times.length - 2] : 1;
     function at(t) { return snapKey(times, toKey(t)); }
+    function ahead(t) {
+      var key = toKey(t);
+      if (key > lastKey) return { key: lastKey, ahead: Math.max(1, Math.round((key - lastKey) / step)) };
+      var lo = 0, hi = times.length - 1;   // the first candle at or after `key`
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (times[mid] >= key) hi = mid; else lo = mid + 1;
+      }
+      return { key: times[lo], ahead: 0 };
+    }
     (specs || []).forEach(function (s) {
-      if (s.k === "box" || s.k === "gap") {
+      if (s.k === "tvbox") {
+        out.tv.boxes.push({ id: s.id, from: ahead(s.from), to: ahead(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
+          fill: s.fill, stroke: s.stroke, width: s.width, dash: s.dash });
+      } else if (s.k === "tvline") {
+        out.tv.lines.push({ id: s.id, from: ahead(s.from), to: ahead(s.to), price: s.price, color: s.color, width: s.width, dash: s.dash });
+      } else if (s.k === "tvtext") {
+        out.tv.texts.push({ id: s.id, time: ahead(s.time), price: s.price, text: s.text, color: s.color, size: s.size });
+      } else if (s.k === "tvmark") {
+        out.tv.marks.push({ id: s.id, time: { key: at(s.time), ahead: 0 }, price: s.price, side: s.side, shape: s.shape, color: s.color });
+      } else if (s.k === "box" || s.k === "gap") {
         out.rects.push({ id: s.id, from: at(s.from), to: at(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
           tone: s.k === "box" ? s.tag : s.dir === "bull" ? "up" : "down", open: s.k === "gap" ? !!s.open : true,
           text: s.k === "box" && s.tag === "asia" ? "Asia" : "" });
       } else if (s.k === "level" || s.k === "break") {
         out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
-          tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : LEVEL_TONE[s.text] || "midnight",
+          tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : s.tone || LEVEL_TONE[s.text] || "midnight",
           place: s.k === "break" && s.dir === "bear" ? "below" : "above", mid: s.k === "break" });
       } else if (s.k === "smt") {
-        // The swept (or held) level, labelled above for a bearish divergence and below for a bullish one.
-        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
-          tone: s.dir === "bull" ? "up" : "down", place: s.dir === "bull" ? "below" : "above", mid: true });
+        // The swept (or held) level. Its label sits where the spec says, else above for a bearish
+        // divergence and below for a bullish one; a spec with a `clock` has that time after its text.
+        var ck = s.clock != null && clockText ? toKey(s.clock) : null;
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price,
+          text: (s.text || "") + (ck != null ? " " + clockText(ck, Math.floor(ck / 86400) !== Math.floor(toKey(s.to) / 86400)) : ""),
+          tone: s.dir === "bull" ? "up" : "down", place: s.place || (s.dir === "bull" ? "below" : "above"), mid: true, faded: !!s.faded });
+      } else if (s.k === "smtlive") {
+        // The held level after its mark: dashed, ending in a ring while it holds or a cross where it was taken.
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: "",
+          tone: s.dir === "bull" ? "up" : "down", place: "above", mid: true, dash: true, cap: s.cap || null, faded: !!s.faded });
+      } else if (s.k === "smtgap") {
+        out.rects.push({ id: s.id, from: at(s.from), to: at(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
+          tone: s.dir === "bull" ? "up" : "down", open: true, text: "", mid: true, faded: !!s.faded });
+      } else if (s.k === "smtlink") {
+        out.links.push({ id: s.id, time: at(s.time), tone: s.dir === "bull" ? "up" : "down", faded: !!s.faded });
       } else if (s.k === "swing") {
-        out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below" });
+        out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below",
+          tone: s.tone || null });
       } else if (s.k === "line") {
         var pts = [];
         (s.points || []).forEach(function (p) {
@@ -240,6 +281,49 @@
       }
     });
     return out;
+  }
+
+  /* How far past the pane a mark's or a text's anchor may sit and still reach into it:
+     half a mark (at most 12 px wide), half a centred label of about 20 characters. */
+  var MARK_MARGIN = 12, TEXT_MARGIN = 160;
+  /* The font of TradingView's labels and tables. */
+  var TV_FONT = "-apple-system, BlinkMacSystemFont, \"Trebuchet MS\", Roboto, Ubuntu, sans-serif";
+  /* False for no colour and a fully transparent one (alpha 0 in rgba(), #rrggbb00, #rgb0). */
+  function visible(color) {
+    if (typeof color !== "string" || !color || color === "transparent") return false;
+    var m = /^rgba\([^,]+,[^,]+,[^,]+,\s*([0-9.]+)\s*\)$/.exec(color);
+    if (m) return parseFloat(m[1]) > 0;
+    return !/^#([0-9a-f]{6}00|[0-9a-f]{3}0)$/i.test(color);
+  }
+  /* True when the x extent [x0, x1] (either order) lies wholly left of 0 or right of the
+     pane's width, `margin` px included: paintTv skips such a shape. */
+  function offPane(x0, x1, width, margin) {
+    return Math.max(x0, x1) < -margin || Math.min(x0, x1) > width + margin;
+  }
+  /* A watermark table ({ pos, cells }, cells stacked top to bottom) in pane pixels. A cell is
+     `widthPct` % of the pane wide or its text + 8 px (`measure(text, size)` -> px), and
+     `heightPct` % high or its size + 9 px; every cell is as wide as the widest. The table sits
+     9 px from the edges `pos` ("top_center", "bottom_right" …) anchors it to, centred otherwise.
+     `tx` is where the text is anchored for its `align`, `ty` its vertical centre. */
+  function tableLayout(table, paneW, paneH, measure) {
+    var parts = String(table.pos || "top_center").split("_"), w = 0, h = 0;
+    var sized = (table.cells || []).map(function (c) {
+      var cw = c.widthPct > 0 ? paneW * c.widthPct / 100 : measure(c.text, c.size) + 8;
+      var ch = c.heightPct > 0 ? paneH * c.heightPct / 100 : c.size + 9;
+      w = Math.max(w, cw);
+      h += ch;
+      return ch;
+    });
+    var x = parts[1] === "left" ? 9 : parts[1] === "right" ? paneW - 9 - w : (paneW - w) / 2;
+    var y = parts[0] === "top" ? 9 : parts[0] === "bottom" ? paneH - 9 - h : (paneH - h) / 2;
+    var top = y;
+    var cells = (table.cells || []).map(function (c, i) {
+      var cy = top;
+      top += sized[i];
+      return { x: x, y: cy, w: w, h: sized[i], tx: c.align === "left" ? x + 4 : c.align === "right" ? x + w - 4 : x + w / 2,
+        ty: cy + sized[i] / 2, align: c.align, text: c.text, color: c.color, size: c.size, bg: c.bg };
+    });
+    return { x: x, y: y, w: w, h: h, cells: cells };
   }
 
   /* --- the chart -------------------------------------------------------------- */
@@ -256,7 +340,8 @@
     // The reference series (the dollar index) in its own pane: as given, and keyed for the chart.
     var ref = null, refOn = false, refRaw = [], refKeyed = [], refOpts = { title: "", digits: 3 };
     var marks = [], zones = [], lastZone = null, lines = {}, lineSeq = 0, drag = null;
-    var handlers = {}, muted = 0, pending = null, gesture = {}, justAdded = null;
+    var handlers = {}, muted = 0, pending = null;   // the app's drawing handlers; events muted; the armed tool { name }
+    var refGridCache = null;                      // the reference bars on the candles' times (see refGrid)
     var interactive = true;                       // off: drawings and order lines take no input
 
     var chart = L.createChart(el, {
@@ -340,8 +425,9 @@
        is made by adding a series one index past the last, so when volume comes or goes while
        the reference is charted, the reference is taken out and added again below it. */
     function syncSubPanes() {
-      var hadRef = !!ref, hadVol = !!vol, madeVol = false, madeRef = false;
+      var hadRef = !!ref, hadVol = !!vol, madeVol = false, madeRef = false, held = null;
       if (ref && (!refOn || volOn !== !!vol)) {
+        held = closeRefLayer();   // its drawings, put back below when the series is only moved
         ref.detachPrimitive(refPrimitive);
         chart.removeSeries(ref);
         ref = null;
@@ -360,6 +446,7 @@
         ref = chart.addSeries(L.CandlestickSeries, opts, vol ? 2 : 1);
         ref.attachPrimitive(refPrimitive);
         ref.setData(refKeyed);
+        openRefLayer(held);
         madeRef = true;
       }
       // Nothing came or went: the panes keep the sizes they have (the user may have dragged them).
@@ -394,6 +481,7 @@
     function keyRefBar(b) { return { time: k.toKey(b.time), open: b.open, high: b.high, low: b.low, close: b.close }; }
     function keyRef() {
       refKeyed = [];
+      refGridCache = null;
       for (var i = 0; i < refRaw.length; i++) {
         var kb = keyRefBar(refRaw[i]), last = refKeyed[refKeyed.length - 1];
         if (hasKey(kb.time) && (!last || kb.time > last.time)) refKeyed.push(kb);
@@ -423,6 +511,7 @@
       else return;
       var kb = keyRefBar(bar), lk = refKeyed[refKeyed.length - 1];
       if (!hasKey(kb.time)) return;
+      refGridCache = null;
       if (lk && lk.time === kb.time) refKeyed[refKeyed.length - 1] = kb;
       else if (!lk || kb.time > lk.time) refKeyed.push(kb);
       else return;
@@ -450,6 +539,7 @@
     }
     function setData(list) {
       stale += 1;
+      refGridCache = null;
       raw = list.slice();
       k = keys(unit, zone);
       rekey();
@@ -469,7 +559,7 @@
       // Only when the zone's clocks go back on this very bar: rebuild in UTC, drawings and bands with it.
       if (last && kb.time < last.time) { rebuild(function () { setData(raw.concat([bar])); }); return; }
       if (last && kb.time === last.time) { raw[raw.length - 1] = bar; keyed[keyed.length - 1] = kb; }
-      else { raw.push(bar); keyed.push(kb); }
+      else { raw.push(bar); keyed.push(kb); refGridCache = null; }
       candle.update(candleItem(keyed.length - 1));
       if (alt) alt.update(altPoint(kb));
       if (vol) vol.update(volPoint(kb, keyed.length - 1));
@@ -584,6 +674,7 @@
     chart.timeScale().subscribeSizeChange(function () {
       stale += 1;
       if (requestZones) requestZones();   // make sure a paint follows
+      if (requestMark) requestMark();     // the watermark is laid out against the pane's size
       if (wanted) applyCrosshair();
     });
     function ready() {
@@ -620,6 +711,10 @@
         asia: light ? ["rgba(46,104,186,.75)", "rgba(46,104,186,.08)", "#2e68ba"] : ["rgba(98,152,226,.7)", "rgba(98,152,226,.08)", "#7eaae6"],
         pdhl: light ? ["rgba(168,116,26,.85)", null, "#8a5e12"] : ["rgba(217,164,65,.8)", null, "#d9a441"],
         midnight: light ? ["rgba(75,83,97,.7)", null, "#4b5361"] : ["rgba(152,160,173,.65)", null, "#a6adb9"],
+        // Swing terms: ITH / ITL, LTH / LTL, and a weak ITH (muted).
+        term: light ? ["rgba(37,110,178,.8)", null, "#1f63a3"] : ["rgba(102,170,236,.75)", null, "#6aaaea"],
+        termLong: light ? ["rgba(150,52,142,.85)", null, "#8a2f82"] : ["rgba(214,120,206,.8)", null, "#d678ce"],
+        termWeak: light ? ["rgba(110,122,140,.6)", null, "#6e7a8c"] : ["rgba(130,140,156,.55)", null, "#7f8a9a"],
         up: light ? ["rgba(31,157,97,.85)", "rgba(31,157,97,.13)", "#1a7f4f"] : ["rgba(76,194,134,.85)", "rgba(76,194,134,.13)", "#4cc286"],
         down: light ? ["rgba(200,64,79,.85)", "rgba(200,64,79,.12)", "#a8323f"] : ["rgba(224,104,122,.85)", "rgba(224,104,122,.13)", "#e0687a"],
       };
@@ -635,13 +730,26 @@
         ctx.textBaseline = "alphabetic";
         // Text is written last, by rank (session levels, then swings, then breaks); a label
         // that would overlap one already written is left out rather than printed over it.
-        var texts = [];
-        function text(rank, str, x, ty, align, color) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color }); }
+        var texts = [], FADE = 0.5;   // a mark that no longer holds (an SMT level since taken) is drawn at half strength
+        function text(rank, str, x, ty, align, color, alpha) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color, alpha: alpha == null ? 1 : alpha }); }
+        (geo.links || []).forEach(function (l) {
+          var lx = ts.timeToCoordinate(l.time);
+          if (lx == null) return;
+          lx = Math.round(lx) + 0.5;
+          ctx.globalAlpha = (l.faded ? FADE : 1) * 0.6;
+          ctx.strokeStyle = tone(l.tone, light)[0];
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, scope.mediaSize.height); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        });
         geo.rects.forEach(function (r) {
           var x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y0 = y(r.top), y1 = y(r.bottom);
           if (x0 == null || x1 == null || y0 == null || y1 == null) return;
-          var c = tone(r.tone, light), left = x0 - half, w = Math.max(x1 - x0 + 2 * half, 1), h = Math.max(y1 - y0, 1);
-          ctx.globalAlpha = r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
+          // From candle edge to candle edge, or (`mid`) from one candle's middle to the other's.
+          var c = tone(r.tone, light), left = r.mid ? x0 : x0 - half, w = Math.max(x1 - x0 + (r.mid ? 0 : 2 * half), 1), h = Math.max(y1 - y0, 1);
+          ctx.globalAlpha = r.faded ? FADE : r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
           ctx.fillStyle = c[1] || "rgba(0,0,0,0)";
           ctx.fillRect(left, y0, w, h);
           if (r.tone === "asia") { ctx.strokeStyle = c[0]; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, y0 + 0.5, w - 1, h - 1); }
@@ -653,21 +761,36 @@
           if (x0 == null || x1 == null || py == null) return;
           var c = tone(s.tone, light), left = x0 - (s.mid ? 0 : half), right = x1 + (s.mid ? 0 : half);
           py = Math.round(py) + 0.5;
+          var strength = s.faded ? FADE : 1;
+          ctx.globalAlpha = strength;
           ctx.strokeStyle = c[0];
           ctx.lineWidth = 1;
-          ctx.setLineDash(s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
+          ctx.setLineDash(s.dash ? [4, 3] : s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
           ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(Math.max(right, left + 1), py); ctx.stroke();
           ctx.setLineDash([]);
-          if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2]);
+          if (s.cap) {   // how the line ends: a ring while its level holds, a cross where it was taken
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            if (s.cap === "ring") {
+              ctx.arc(right, py, 3, 0, 2 * Math.PI);
+              if (palette && palette.bg) { ctx.fillStyle = palette.bg; ctx.fill(); }
+            } else {
+              ctx.moveTo(right - 3.5, py - 3.5); ctx.lineTo(right + 3.5, py + 3.5);
+              ctx.moveTo(right + 3.5, py - 3.5); ctx.lineTo(right - 3.5, py + 3.5);
+            }
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2], strength);
         });
         var labelInk = light ? "#4b5361" : "#a6adb9";
         geo.labels.forEach(function (l) {
           var x = ts.timeToCoordinate(l.time), py = y(l.price);
           if (x == null || py == null) return;
-          var above = l.place === "above";
-          ctx.fillStyle = labelInk;
-          ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, 1.5, 0, 2 * Math.PI); ctx.fill();
-          if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", labelInk);
+          var above = l.place === "above", ink = l.tone ? tone(l.tone, light)[2] : labelInk;
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, l.tone ? 2 : 1.5, 0, 2 * Math.PI); ctx.fill();
+          if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", ink);
         });
         var taken = [];
         texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {
@@ -675,9 +798,60 @@
           var box = { l: x0 - 1, r: x0 + w + 1, t: t.y - 9, b: t.y + 2 };
           if (taken.some(function (o) { return box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t; })) return;
           taken.push(box);
+          ctx.globalAlpha = t.alpha;
           ctx.fillStyle = t.color;
           ctx.textAlign = t.align;
           ctx.fillText(t.str, t.x, t.y);
+        });
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      });
+    }
+    /* Paint layoutComputed's `tv` overlays with their own colours, widths and dashes. A position
+       is a candle's centre plus whole bar spacings past it; a shape whose candle has no
+       coordinate is skipped, and so is a fully transparent fill or stroke. */
+    function paintTv(target, tv, series) {
+      target.useMediaCoordinateSpace(function (scope) {
+        var ts = chart.timeScale(), bs = ts.options().barSpacing, ctx = scope.context, W = scope.mediaSize.width;
+        function X(pos) { var x = ts.timeToCoordinate(pos.key); return x == null ? null : x + pos.ahead * bs; }
+        function Y(p) { return series.priceToCoordinate(p); }
+        function stroke(color, width, dash) {
+          var w = width || 1;
+          ctx.strokeStyle = color;
+          ctx.lineWidth = w;
+          ctx.setLineDash(dash === "dotted" ? [w, 2 * w] : dash === "dashed" ? [4 * w, 3 * w] : []);
+        }
+        ctx.save();
+        tv.boxes.forEach(function (b) {
+          var x0 = X(b.from), x1 = X(b.to), y0 = Y(b.top), y1 = Y(b.bottom);
+          if (x0 == null || x1 == null || y0 == null || y1 == null || offPane(x0, x1, W, 0)) return;
+          if (visible(b.fill)) { ctx.fillStyle = b.fill; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+          if (visible(b.stroke)) { stroke(b.stroke, b.width, b.dash); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); }
+        });
+        tv.lines.forEach(function (l) {
+          var x0 = X(l.from), x1 = X(l.to), py = Y(l.price);
+          if (x0 == null || x1 == null || py == null || !visible(l.color) || offPane(x0, x1, W, 0)) return;
+          stroke(l.color, l.width, l.dash);
+          ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
+        });
+        ctx.setLineDash([]);
+        tv.marks.forEach(function (m) {
+          var x = X(m.time), py = Y(m.price);
+          if (x == null || py == null || !visible(m.color) || offPane(x, x, W, MARK_MARGIN)) return;
+          // Its near edge 5 px beyond the price: the tip when it points at the price, else the flat side.
+          var w = Math.min(12, Math.max(5, bs)), h = 0.75 * w, s = m.side === "below" ? 1 : -1, tip = py + 5 * s, base = tip + h * s;
+          if ((m.shape === "triangleup") !== (s > 0)) { tip = base; base = py + 5 * s; }
+          ctx.fillStyle = m.color;
+          ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - w / 2, base); ctx.lineTo(x + w / 2, base); ctx.closePath(); ctx.fill();
+        });
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+        tv.texts.forEach(function (t) {
+          var x = X(t.time), py = Y(t.price);
+          if (x == null || py == null || !t.text || !visible(t.color) || offPane(x, x, W, TEXT_MARGIN)) return;
+          ctx.font = t.size + "px " + TV_FONT;
+          ctx.fillStyle = t.color;
+          ctx.fillText(t.text, x, py - 4);
         });
         ctx.restore();
       });
@@ -689,11 +863,58 @@
         return [{
           zOrder: function () { return "bottom"; },
           renderer: function () {
-            return { draw: function (target) { if (computed.length) paintComp(target, comp, candle); } };
+            return { draw: function (target) {
+              if (!computed.length) return;
+              paintComp(target, comp, candle);
+              paintTv(target, comp.tv, candle);
+            } };
           },
         }];
       },
     };
+    /* The watermark (ReplayTvWatermark.model: text tables), over the candles of the price pane. */
+    var watermark = null, wmCells = 0, requestMark = null;
+    var markPrimitive = {
+      attached: function (p) { requestMark = p.requestUpdate; },
+      detached: function () { requestMark = null; },
+      paneViews: function () {
+        return [{
+          zOrder: function () { return "top"; },
+          renderer: function () {
+            return { draw: function (target) {
+              if (!watermark) { wmCells = 0; return; }
+              target.useMediaCoordinateSpace(function (scope) {
+                var ctx = scope.context, size = scope.mediaSize, n = 0;
+                function measure(text, px) { ctx.font = px + "px " + TV_FONT; return ctx.measureText(text).width; }
+                ctx.save();
+                ctx.textBaseline = "middle";
+                (watermark.tables || []).forEach(function (table) {
+                  tableLayout(table, size.width, size.height, measure).cells.forEach(function (c) {
+                    if (visible(c.bg)) { ctx.fillStyle = c.bg; ctx.fillRect(c.x, c.y, c.w, c.h); }
+                    if (c.text && visible(c.color)) {
+                      ctx.font = c.size + "px " + TV_FONT;
+                      ctx.fillStyle = c.color;
+                      ctx.textAlign = c.align === "left" || c.align === "right" ? c.align : "center";
+                      ctx.fillText(c.text, c.tx, c.ty);
+                    }
+                    n += 1;
+                  });
+                });
+                ctx.restore();
+                wmCells = n;
+              });
+            } };
+          },
+        }];
+      },
+    };
+    candle.attachPrimitive(markPrimitive);
+    /* Draw this watermark model in place of the one before; null takes it away. */
+    function setWatermark(model) {
+      watermark = model && Array.isArray(model.tables) ? model : null;
+      if (!watermark) wmCells = 0;
+      if (requestMark) requestMark();
+    }
     /* The reference pane's overlays (the levels SMT marks there) and its legend, over its candles. */
     var refComputed = [], refComp = layoutComputed([], null, []), requestRef = null;
     var refPrimitive = {
@@ -721,8 +942,14 @@
         }];
       },
     };
+    /* A time for a label: the hour and minute on an intraday chart (after the month and day
+       with `withDay`), the day (or month) on D1, W1 and MN. */
+    function clockText(key, withDay) {
+      var full = keyLabel(key, unit);
+      return typeof unit === "number" ? full.slice(withDay ? 5 : 11) : unit === "M" ? full : full.slice(5);
+    }
     function layoutRef() {
-      refComp = refOn && refComputed.length ? layoutComputed(refComputed, k.toKey, keyed.map(function (b) { return b.time; }))
+      refComp = refOn && refComputed.length ? layoutComputed(refComputed, k.toKey, keyed.map(function (b) { return b.time; }), barSec, clockText)
         : layoutComputed([], null, []);
       if (requestRef) requestRef();
     }
@@ -735,10 +962,12 @@
     /* Lay the held specs out against the charted candles, and bring the line series in line. */
     function layoutComp() {
       if (!computed.length && !Object.keys(compLines).length) {   // nothing held: nothing to re-key
-        if (comp.rects.length + comp.segments.length + comp.labels.length) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
+        var tv = comp.tv.boxes.length + comp.tv.lines.length + comp.tv.texts.length + comp.tv.marks.length;
+        if (comp.rects.length + comp.segments.length + comp.labels.length + comp.links.length + tv) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
         return;
       }
-      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }));
+      // One candle is `barSec` past the last: a unit's seconds, or a D1 / W1 / MN candle's nominal length.
+      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }), barSec, clockText);
       var want = {};
       comp.lines.forEach(function (l) {
         want[l.id] = true;
@@ -780,22 +1009,25 @@
 
     /* --- geometry ---------------------------------------------------------------------- */
     var coords = LD.makeCoords(chart, candle, function () { return keyed; });
-    /* A pointer event in pane pixels, or null when it is outside the candle pane. */
-    function panePoint(e) {
-      var paneEl = candle.getPane().getHTMLElement();
+    /* A pointer event in the pixels of a series' pane, or null when it is outside that pane. */
+    function pointIn(series, e) {
+      var pane = series ? series.getPane() : null, paneEl = pane ? pane.getHTMLElement() : null;
       if (!paneEl) return null;
-      var size = chart.paneSize(0), r = paneEl.getBoundingClientRect();
+      var size = chart.paneSize(pane.paneIndex()), r = paneEl.getBoundingClientRect();
       var x = e.clientX - chart.chartElement().getBoundingClientRect().left - chart.priceScale("left").width();
       var y = e.clientY - r.top;
       return x >= 0 && y >= 0 && x <= size.width && y <= size.height ? { x: x, y: y } : null;
     }
+    function panePoint(e) { return pointIn(candle, e); }
     function priceAtY(y) {
       var v = candle.coordinateToPrice(y);
       return v != null && isFinite(v) ? v : null;
     }
-    function convertToPixel(points) {
+    /* Points in the pixels of the candle pane, or with `onRef` of the reference pane (null fields without it). */
+    function convertToPixel(points, onRef) {
+      var c = onRef ? (refL ? refL.coords : null) : coords;
       return (points || []).map(function (p) {
-        return { x: coords.timeToX(k.toKey(p.timestamp / 1000)), y: coords.priceToY(p.value) };
+        return c ? { x: c.timeToX(k.toKey(p.timestamp / 1000)), y: c.priceToY(p.value) } : { x: null, y: null };
       });
     }
 
@@ -834,15 +1066,13 @@
       if (commit && d.line.value !== d.start && d.line.onMoveEnd) d.line.onMoveEnd(d.line.value);
     }
 
-    /* --- drawings -------------------------------------------------------------------------- */
-    var dm = new LD.DrawingManager(chart, candle, {
-      magnet: "off",
-      fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif",   // the library sizes its label boxes for a proportional face
-      keyboard: false,   // app.js owns Escape and Delete, so a removal is always an undoable command
-      bars: function () { return keyed; },
-      timeInfo: function () { return { timeZone: "UTC", intraday: !k.fold }; },
-      formatLabel: formatLabel,
-    });
+    /* --- drawings ----------------------------------------------------------------------
+       Two layers, each a drawing manager bound to one series and so to that series' pane:
+       `main` on the candles, always there, and `refL` on the reference series while its
+       pane is charted. An overlay of the reference layer says `ref: true`; ids are unique
+       across the two. The chart has one armed tool, held by the layer of the pane under the
+       pointer, and one layer at a time holds a selection. */
+    var keep = false, magnet = "off", refL = null;
     function quiet(fn) { muted += 1; try { return fn(); } finally { muted -= 1; } }
     function nameOf(d) { return d.group || Tools.nameOf(d.kind) || d.kind; }
     /* The library's default look of a tool, with the app's own for the three that have one. */
@@ -861,13 +1091,138 @@
       });
       return out;
     }
-    function overlayOf(d) {
+    function overlayOf(layer, d) {
       if (!d) return null;
       var name = nameOf(d);
-      return { id: d.id, name: name, points: fromShape(name, d, k), lock: !!d.locked, visible: !d.hidden,
+      var ov = { id: d.id, name: name, points: fromShape(name, d, k), lock: !!d.locked, visible: !d.hidden,
         extendData: Tools.isText(name) ? (d.text || null) : cleanExtras(d), styles: stylesOf(name, d) };
+      if (layer.ref) ov.ref = true;
+      return ov;
     }
-    function getOverlayById(id) { return overlayOf(dm.get(id)); }
+    function each(fn) { fn(main); if (refL) fn(refL); }
+    function layerOf(id) { return main.dm.get(id) ? main : refL && refL.dm.get(id) ? refL : null; }
+    function getOverlayById(id) { var l = layerOf(id); return l ? overlayOf(l, l.dm.get(id)) : null; }
+    /* The bars a layer's manager snaps to and counts by. They must line up with the time axis,
+       which is the candles': the reference layer gets one bar per candle, the reference bar of
+       that time or, where it has none (the hours it is shut), a flat one at its last close. */
+    function refGrid() {
+      if (refGridCache) return refGridCache;
+      var out = [], j = 0, last = refKeyed.length ? refKeyed[0].open : 0;
+      for (var i = 0; i < keyed.length; i++) {
+        var t = keyed[i].time;
+        while (j < refKeyed.length && refKeyed[j].time < t) j++;
+        if (j < refKeyed.length && refKeyed[j].time === t) { out.push(refKeyed[j]); last = refKeyed[j].close; }
+        else out.push({ time: t, open: last, high: last, low: last, close: last });
+      }
+      return (refGridCache = out);
+    }
+
+    /* Text the library would draw, in the app's words: pips and $ per lot on a price range,
+       bars and time on a date range, pips and R on a position (index points on the reference
+       pane, which has no pips). Anything else keeps its default. */
+    function formatLabel(layer, label) {
+      var pip = env.pip ? env.pip() : 0.0001;
+      if (label.id === "stats-row" && /range$/.test(label.kind)) {
+        var part = label.parts && label.parts[0] ? label.parts[0].id : "";
+        if (part === "volume") return "";
+        var d = label.drawingId === "__preview__" ? null : layer.dm.get(label.drawingId);
+        var text = d && env.rangeText ? env.rangeText(nameOf(d), fromShape(nameOf(d), d, k), !!layer.ref) : null;
+        if (text) return part === "price-range" ? text.price : text.date;
+        return undefined;
+      }
+      function far(v) { return layer.ref ? Number(v).toFixed(refOpts.digits) : (v / pip).toFixed(1) + " pips"; }
+      if (label.id === "position-target") return "Target " + far(label.distance);
+      if (label.id === "position-stop") return "Stop " + far(label.distance);
+      if (label.id === "position-middle") {
+        return (label.kind === "long-position" ? "Long " : "Short ") + Number(label.ratio).toFixed(2) + "R";
+      }
+      return undefined;
+    }
+
+    function makeLayer(series, isRef) {
+      var bars = isRef ? refGrid : function () { return keyed; };
+      var layer = { ref: isRef, series: series, coords: LD.makeCoords(chart, series, bars), dm: null, dead: false };
+      var gesture = {}, justAdded = null;
+      var dm = layer.dm = new LD.DrawingManager(chart, series, {
+        magnet: magnet,
+        fontFamily: "'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif",   // the library sizes its label boxes for a proportional face
+        keyboard: false,   // app.js owns Escape and Delete, so a removal is always an undoable command
+        bars: bars,
+        timeInfo: function () { return { timeZone: "UTC", intraday: !k.fold }; },
+        formatLabel: function (label) { return formatLabel(layer, label); },
+      });
+      dm.setStayInDrawingMode(keep);
+      if (!interactive) dm.setInteractive(false);
+      dm.on("add", function (d) {
+        if (muted) return;
+        // Placed with a tool, or cloned by Ctrl-drag. The name is read now (the tool is disarmed
+        // right after) and written onto the drawing once the library has finished this press:
+        // its own selection, tool and text-editor bookkeeping.
+        var name = pending ? pending.name : nameOf(d), look = pending ? LOOK[name] : null;
+        justAdded = d.id;
+        Promise.resolve().then(function () {
+          justAdded = null;
+          var cur = dm.get(d.id), next = {}, key;
+          if (!cur || layer.dead) return;
+          for (key in cur) next[key] = cur[key];
+          next.group = name;
+          if (look) { next.style = {}; for (key in cur.style) next.style[key] = cur.style[key]; for (key in look) next.style[key] = look[key]; }
+          quiet(function () { dm.update(next); });
+          if (handlers.drawn) handlers.drawn(overlayOf(layer, dm.get(d.id)));
+        });
+      });
+      dm.on("update", function (d, prev) {
+        if (muted || gesture[d.id]) return;
+        gesture[d.id] = true;
+        if (handlers.moveStart) handlers.moveStart(overlayOf(layer, prev));
+      });
+      dm.on("gestureEnd", function () {
+        var ids = Object.keys(gesture);
+        gesture = {};
+        ids.forEach(function (id) { var ov = overlayOf(layer, dm.get(id)); if (ov && handlers.moveEnd) handlers.moveEnd(ov); });
+      });
+      dm.on("remove", function (d) { if (!muted && handlers.removed) handlers.removed(overlayOf(layer, d)); });
+      dm.on("selection", function (ids) {
+        // A selection here ends the one in the other pane.
+        var other = layer === main ? refL : main;
+        if (ids.length && other && other.dm.selection().length) quiet(function () { other.dm.select([]); });
+        if (muted || !handlers.selected) return;
+        handlers.selected(ids.length === 1 ? overlayOf(layer, dm.get(ids[0])) : null);
+      });
+      dm.on("tool", function (kind) {
+        if (muted) return;   // the tool changing hands between the layers, or going with a pane
+        if (!kind) pending = null;
+        if (handlers.tool) handlers.tool(kind ? (pending ? pending.name : Tools.nameOf(kind) || kind) : null);
+      });
+      dm.on("textEdit", function (d) {
+        if (d.id === justAdded || !handlers.textEdit) return;   // a new label is asked for its text in `drawn`
+        var ov = overlayOf(layer, dm.get(d.id));
+        if (ov) handlers.textEdit(ov);
+      });
+      return layer;
+    }
+    var main = makeLayer(candle, false);
+
+    /* The reference layer comes and goes with the reference series. When the series is only
+       taken out to be put back lower (volume came or went), its drawings go with it: `closeRefLayer`
+       hands back what `openRefLayer` mounts again. A tool the layer held goes to the candles. */
+    function closeRefLayer() {
+      var l = refL;
+      if (!l) return null;
+      var held = { list: l.dm.drawings().map(function (d) { return overlayOf(l, d); }), sel: l.dm.selection().slice() };
+      var kind = l.dm.tool();
+      refL = null;
+      l.dead = true;
+      quiet(function () { l.dm.destroy(); if (kind && pending) main.dm.setTool(kind); });
+      return held;
+    }
+    function openRefLayer(held) {
+      refL = makeLayer(ref, true);
+      if (!held) return;
+      held.list.forEach(createOverlay);
+      quiet(function () { refL.dm.select(held.sel); });
+    }
+
     /* The library shape of a stored drawing. `current` is the drawing being changed, whose
        style is kept; without it the style is the tool's own plus the stored changes. */
     function shapeOf(name, spec, current) {
@@ -882,25 +1237,32 @@
       var x = cleanExtras(extendData), key;
       if (x) for (key in x) d[key] = x[key];
     }
-    /* { id, name, points, lock, visible, extendData, styles } */
+    /* { id, name, points, lock, visible, extendData, styles, ref } — `ref` puts it on the
+       reference pane, which must be charted: without it the drawing is not mounted. */
     function createOverlay(spec) {
-      if (!mountable(spec.name, spec.points) || dm.get(spec.id)) return null;
+      var layer = spec.ref ? refL : main;
+      if (!layer || !mountable(spec.name, spec.points) || layerOf(spec.id)) return null;
       var s = shapeOf(spec.name, spec);
       var d = { id: spec.id, kind: s.kind, points: s.points, style: s.style, group: spec.name,
         locked: !!spec.lock, hidden: spec.visible === false };
       putExtras(d, spec.name, spec.extendData);
       if (NEEDS_EXTRA[s.kind] && !d[NEEDS_EXTRA[s.kind]]) return null;
-      quiet(function () { dm.add(d); });
+      quiet(function () { layer.dm.add(d); });
       return spec.id;
     }
-    /* An id, or { groupId: "drawings" } for every drawing. */
-    function removeOverlay(ref) {
-      if (ref && typeof ref === "object") { quiet(function () { dm.setTool(null); dm.clear(); }); pending = null; return; }
-      if (dm.get(ref)) quiet(function () { dm.remove(ref); });
+    /* An id, or { groupId: "drawings" } for every drawing on both panes. */
+    function removeOverlay(what) {
+      if (what && typeof what === "object") {
+        quiet(function () { each(function (l) { l.dm.setTool(null); l.dm.clear(); }); });
+        pending = null;
+        return;
+      }
+      var layer = layerOf(what);
+      if (layer) quiet(function () { layer.dm.remove(what); });
     }
     /* { id, points?, lock?, visible?, extendData?, styles? } — `styles` replaces every stored change of look. */
     function overrideOverlay(patch) {
-      var d = dm.get(patch.id);
+      var layer = layerOf(patch.id), d = layer ? layer.dm.get(patch.id) : null;
       if (!d) return;
       var name = nameOf(d), next = {}, key;
       for (key in d) next[key] = d[key];
@@ -916,118 +1278,82 @@
       if (patch.lock !== undefined) next.locked = !!patch.lock;
       if (patch.visible !== undefined) next.hidden = patch.visible === false;
       if (patch.extendData !== undefined) putExtras(next, name, patch.extendData);
-      quiet(function () { dm.update(next); });
+      quiet(function () { layer.dm.update(next); });
     }
+    /* Which layer holds the armed tool, if any. */
+    function holder() { return main.dm.tool() ? main : refL && refL.dm.tool() ? refL : null; }
     function startTool(name) {
       if (!Tools.known(name)) return;
       pending = { name: name };
-      quiet(function () { dm.select([]); });
-      dm.setTool(Tools.kind(name));
+      quiet(function () { each(function (l) { l.dm.select([]); if (l !== main && l.dm.tool()) l.dm.setTool(null); }); });
+      main.dm.setTool(Tools.kind(name));
     }
-    function cancelTool() { pending = null; if (dm.tool()) dm.setTool(null); }
+    function cancelTool() { pending = null; each(function (l) { if (l.dm.tool()) l.dm.setTool(null); }); }
     var MAGNET = { normal: "off", weak_magnet: "weak", strong_magnet: "strong" };
-
-    /* Text the library would draw, in the app's words: pips and $ per lot on a price range,
-       bars and time on a date range, pips and R on a position. Anything else keeps its default. */
-    function formatLabel(label) {
-      var pip = env.pip ? env.pip() : 0.0001;
-      if (label.id === "stats-row" && /range$/.test(label.kind)) {
-        var part = label.parts && label.parts[0] ? label.parts[0].id : "";
-        if (part === "volume") return "";
-        var d = label.drawingId === "__preview__" ? null : dm.get(label.drawingId);
-        var text = d && env.rangeText ? env.rangeText(nameOf(d), fromShape(nameOf(d), d, k)) : null;
-        if (text) return part === "price-range" ? text.price : text.date;
-        return undefined;
-      }
-      if (label.id === "position-target") return "Target " + (label.distance / pip).toFixed(1) + " pips";
-      if (label.id === "position-stop") return "Stop " + (label.distance / pip).toFixed(1) + " pips";
-      if (label.id === "position-middle") {
-        return (label.kind === "long-position" ? "Long " : "Short ") + Number(label.ratio).toFixed(2) + "R";
-      }
-      return undefined;
-    }
-
-    dm.on("add", function (d) {
-      if (muted) return;
-      // Placed with a tool, or cloned by Ctrl-drag. The name is read now (the tool is disarmed
-      // right after) and written onto the drawing once the library has finished this press:
-      // its own selection, tool and text-editor bookkeeping.
-      var name = pending ? pending.name : nameOf(d), look = pending ? LOOK[name] : null;
-      justAdded = d.id;
-      Promise.resolve().then(function () {
-        justAdded = null;
-        var cur = dm.get(d.id), next = {}, key;
-        if (!cur) return;
-        for (key in cur) next[key] = cur[key];
-        next.group = name;
-        if (look) { next.style = {}; for (key in cur.style) next.style[key] = cur.style[key]; for (key in look) next.style[key] = look[key]; }
-        quiet(function () { dm.update(next); });
-        if (handlers.drawn) handlers.drawn(getOverlayById(d.id));
-      });
-    });
-    dm.on("update", function (d, prev) {
-      if (muted || gesture[d.id]) return;
-      gesture[d.id] = true;
-      if (handlers.moveStart) handlers.moveStart(overlayOf(prev));
-    });
-    dm.on("gestureEnd", function () {
-      var ids = Object.keys(gesture);
-      gesture = {};
-      ids.forEach(function (id) { var ov = getOverlayById(id); if (ov && handlers.moveEnd) handlers.moveEnd(ov); });
-    });
-    dm.on("remove", function (d) { if (!muted && handlers.removed) handlers.removed(overlayOf(d)); });
-    dm.on("selection", function (ids) {
-      if (muted || !handlers.selected) return;
-      handlers.selected(ids.length === 1 ? getOverlayById(ids[0]) : null);
-    });
-    dm.on("tool", function (kind) {
-      if (!kind) pending = null;
-      if (!muted && handlers.tool) handlers.tool(kind ? (pending ? pending.name : Tools.nameOf(kind) || kind) : null);
-    });
-    dm.on("textEdit", function (d) {
-      if (d.id === justAdded || !handlers.textEdit) return;   // a new label is asked for its text in `drawn`
-      var ov = getOverlayById(d.id);
-      if (ov) handlers.textEdit(ov);
-    });
 
     /* Every key changes with the zone. Run `change` (which re-keys the bars) with the drawings
        and the session bands taken off first and put back at their real times after. */
     function rebuild(change) {
-      var saved = dm.drawings().map(overlayOf), sel = dm.selection();
+      var saved = [], selMain = main.dm.selection().slice(), selRef = refL ? refL.dm.selection().slice() : [];
+      each(function (l) { saved = saved.concat(l.dm.drawings().map(function (d) { return overlayOf(l, d); })); });
       var bands = zones.map(function (z) { return { from: k.fromKey(z.from), to: k.fromKey(z.to), session: z.session }; });
-      quiet(function () { dm.clear(); });
+      quiet(function () { each(function (l) { l.dm.clear(); }); });
       change();
       zones = bands.map(function (z) { return { from: k.toKey(z.from), to: k.toKey(z.to), session: z.session }; });
       lastZone = zones[zones.length - 1] || null;
       saved.forEach(createOverlay);
-      quiet(function () { dm.select(sel); });
+      quiet(function () { main.dm.select(selMain); if (refL && selRef.length) refL.dm.select(selRef); });
       if (requestZones) requestZones();
     }
 
-    /* The topmost drawing whose line or handle is under a pane point. */
-    function drawingAt(pt) {
-      var size = chart.paneSize(0), list = dm.drawings(), sel = dm.selection();
+    /* The topmost drawing of a layer whose line or handle is under a point of its pane. */
+    function drawingAt(layer, pt) {
+      var size = chart.paneSize(layer.series.getPane().paneIndex()), list = layer.dm.drawings(), sel = layer.dm.selection();
       for (var i = list.length - 1; i >= 0; i--) {
         var d = list[i], pts = [], ok = !d.hidden && !d.anchored;
         for (var j = 0; ok && j < d.points.length; j++) {
-          var x = coords.timeToX(d.points[j].time), y = coords.priceToY(d.points[j].price);
+          var x = layer.coords.timeToX(d.points[j].time), y = layer.coords.priceToY(d.points[j].price);
           if (x == null || y == null) ok = false; else pts.push({ x: x, y: y });
         }
         if (!ok) continue;
-        var hit = LD.hitTestKind(d, pts, pt, size.width, size.height, coords, sel.indexOf(d.id) >= 0);
+        var hit = LD.hitTestKind(d, pts, pt, size.width, size.height, layer.coords, sel.indexOf(d.id) >= 0);
         if (hit && !hit.background) return d;
       }
       return null;
     }
 
+    /* The armed tool goes to the layer of the pane under the pointer, so the next press
+       draws there. It stays put while a drawing is half placed: a drawing lives in one pane.
+       (`pending` is the manager's own list of the points placed so far; 0.11.2 has no accessor.) */
+    function aim(e) {
+      var from = pending && refL ? holder() : null;
+      if (!from) return;
+      var to = pointIn(ref, e) ? refL : pointIn(candle, e) ? main : null;
+      if (!to || to === from || (from.dm.pending && from.dm.pending.length)) return;
+      var kind = from.dm.tool();
+      quiet(function () { from.dm.setTool(null); to.dm.setTool(kind); });
+    }
+    function onAim(e) { if (interactive && !e.buttons) aim(e); }
+
     /* Runs before the drawing library (which listens on a child element):
+       - with a tool armed, the pane pressed takes it;
+       - a press in one pane ends the selection in the other;
        - a press on a draggable order line starts dragging it and goes no further;
        - a press on an unselected drawing selects it first, so one press-and-drag moves it. */
     function onPointerDown(e) {
       // A press on anything laid over the chart (the legend, the drawing's toolbar) is not a press on it.
-      if (!interactive || e.button !== 0 || dm.tool() || !chart.chartElement().contains(e.target)) return;
-      var pt = panePoint(e);
-      if (!pt) return;
+      if (!interactive || e.button !== 0 || !chart.chartElement().contains(e.target)) return;
+      if (holder()) { aim(e); return; }
+      var pt = panePoint(e), mouse = e.pointerType === "mouse" && !e.shiftKey && !e.ctrlKey && !e.metaKey, d;
+      if (!pt) {
+        var rp = refL ? pointIn(ref, e) : null;
+        if (!rp) return;
+        if (main.dm.selection().length) main.dm.select([]);
+        d = mouse ? drawingAt(refL, rp) : null;
+        if (d && refL.dm.selection().indexOf(d.id) < 0) refL.dm.select([d.id]);
+        return;
+      }
+      if (refL && refL.dm.selection().length) refL.dm.select([]);
       var line = lineAt(pt.y);
       if (line) {
         e.stopPropagation();
@@ -1037,9 +1363,8 @@
         if (line.onMoveStart) line.onMoveStart();
         return;
       }
-      if (e.pointerType !== "mouse" || e.shiftKey || e.ctrlKey || e.metaKey) return;
-      var d = drawingAt(pt);
-      if (d && dm.selection().indexOf(d.id) < 0) dm.select([d.id]);
+      d = mouse ? drawingAt(main, pt) : null;
+      if (d && main.dm.selection().indexOf(d.id) < 0) main.dm.select([d.id]);
     }
     function onDragMove(e) {
       if (!drag) return;
@@ -1051,13 +1376,15 @@
     }
     function onDragUp() { endDrag(true); }
     function onDragCancel() { endDrag(false); }
+    function selection() { return main.dm.selection().concat(refL ? refL.dm.selection() : []); }
     /* A click on the drawing that is already selected changes no selection: say so anyway. */
     function onPointerUp() {
       if (!interactive) return;
-      var ids = dm.selection();
-      if (ids.length === 1 && handlers.selected && !dm.tool()) handlers.selected(getOverlayById(ids[0]));
+      var ids = selection();
+      if (ids.length === 1 && handlers.selected && !holder()) handlers.selected(getOverlayById(ids[0]));
     }
     el.addEventListener("pointerdown", onPointerDown, true);
+    el.addEventListener("pointermove", onAim, true);
     el.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointermove", onDragMove);
     window.addEventListener("pointerup", onDragUp);
@@ -1069,12 +1396,13 @@
       if (destroyed) return;
       destroyed = true;
       el.removeEventListener("pointerdown", onPointerDown, true);
+      el.removeEventListener("pointermove", onAim, true);
       el.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointermove", onDragMove);
       window.removeEventListener("pointerup", onDragUp);
       window.removeEventListener("pointercancel", onDragCancel);
       drag = null; crossFn = null; handlers = {};
-      quiet(function () { dm.destroy(); });
+      quiet(function () { each(function (l) { l.dead = true; l.dm.destroy(); }); });
       chart.remove();
       if (legendEl.parentNode) legendEl.parentNode.removeChild(legendEl);
     }
@@ -1139,8 +1467,14 @@
       setReference: setReference, updateReference: updateReference, setReferenceOverlays: setReferenceOverlays,
       /* The reference candles charted (0 without the pane), the overlays on them, and the pane's legend text. */
       referenceCount: function () { return ref ? refKeyed.length : 0; },
-      referenceOverlayCount: function () { return ref ? refComp.segments.length : 0; },
+      referenceOverlayCount: function () { return ref ? refComp.segments.length + refComp.rects.length + refComp.links.length : 0; },
+      /* The reference pane's overlays as laid out for drawing (see layoutComputed); empty without the pane. */
+      referenceLayout: function () { return ref ? refComp : layoutComputed([], null, []); },
+      computedLayout: function () { return comp; },
       referenceLegend: function () { return ref ? refLegend() : ""; },
+      /* The drawings mounted on the reference pane, and the pane ("ref" or "main") holding the armed tool (null: none). */
+      referenceDrawingCount: function () { return refL ? refL.dm.drawings().length : 0; },
+      toolPane: function () { var l = holder(); return l ? (l.ref ? "ref" : "main") : null; },
       /* What the settings resolve to, in the terms the settings use. */
       getStyles: function () {
         var look = candleLook();
@@ -1164,22 +1498,25 @@
       getIndicatorByPaneId: function (pane, name) { return pane === "vol" && name === "VOL" && vol ? { name: "VOL" } : null; },
       setComputed: setComputed,
       computedCount: function () { return computed.length; },
+      setWatermark: setWatermark,
+      /* The number of watermark cells drawn by the last paint (0 with none). */
+      watermarkCount: function () { return wmCells; },
       shade: shade, clearShade: clearShade, mark: mark, clearMarks: clearMarks,
       addPriceLine: addPriceLine, removePriceLine: removePriceLine,
       createOverlay: createOverlay, removeOverlay: removeOverlay, overrideOverlay: overrideOverlay, getOverlayById: getOverlayById,
       /* The look of a mounted drawing as it is drawn now: { color, width, lineStyle, fill } (`fill` null when the tool has none). */
       styleOf: function (id) {
-        var d = dm.get(id);
+        var layer = layerOf(id), d = layer ? layer.dm.get(id) : null;
         if (!d) return null;
         var st = d.style, filled = st.backgroundColor !== undefined || st.fillBackground !== undefined;
         return { color: st.color, width: st.width, lineStyle: st.lineStyle, fill: filled ? (st.backgroundColor || st.color) : null };
       },
       startTool: startTool, cancelTool: cancelTool,
-      armed: function () { return !!dm.tool(); },
-      setKeepDrawing: function (on) { dm.setStayInDrawingMode(!!on); },
-      setMagnet: function (mode) { dm.setMagnet(MAGNET[mode] || "off"); },
-      selection: function () { return dm.selection().slice(); },
-      clearSelection: function () { dm.select([]); },
+      armed: function () { return !!holder(); },
+      setKeepDrawing: function (on) { keep = !!on; each(function (l) { l.dm.setStayInDrawingMode(keep); }); },
+      setMagnet: function (mode) { magnet = MAGNET[mode] || "off"; each(function (l) { l.dm.setMagnet(magnet); }); },
+      selection: selection,
+      clearSelection: function () { main.dm.select([]); if (refL && refL.dm.selection().length) refL.dm.select([]); },
       on: function (h) { handlers = h || {}; },
       convertToPixel: convertToPixel,
       priceAtY: priceAtY,
@@ -1196,7 +1533,7 @@
         var r = paneEl.getBoundingClientRect();
         return { top: r.top - box.top, height: r.height };
       },
-      redraw: function () { dm.redraw(); },
+      redraw: function () { each(function (l) { l.dm.redraw(); }); },
       /* fn(tsSeconds, price) as the pointer moves over the candles; both null when it leaves. */
       onCrosshair: function (fn) { crossFn = fn || null; },
       setCrosshair: setCrosshair,
@@ -1214,7 +1551,7 @@
         if (on === interactive) return;
         interactive = on;
         if (!on) { cancelTool(); endDrag(false); }
-        quiet(function () { dm.setInteractive(on); });
+        quiet(function () { each(function (l) { l.dm.setInteractive(on); }); });
       },
       destroy: destroy,
     };
@@ -1222,7 +1559,7 @@
 
   var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
     mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras, cleanCandles: cleanCandles, rising: rising, CANDLES: CANDLES,
-    layoutComputed: layoutComputed };
+    layoutComputed: layoutComputed, tableLayout: tableLayout, offPane: offPane };
   if (node) module.exports = api;
   else root.ReplayChart = api;
 })(this);

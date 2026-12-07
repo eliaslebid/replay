@@ -9,6 +9,7 @@
   var INDEX = "smcreplay.sessions.v1", PREFIX = "smcreplay.s.";
   var V1_JOURNAL = "smcreplay.journal.v1", V1_SESSION = "smcreplay.session.v1";
   var LEGACY_ACCOUNT = 100000;
+  var TV = typeof module !== "undefined" && module.exports ? require("./tvschema.js") : root.ReplayTvSchema;
 
   function read(st, key) {
     try { var raw = st.getItem(key); return raw == null ? null : JSON.parse(raw); } catch (e) { return null; }
@@ -25,20 +26,26 @@
       drawings: {},
       prop: null, propState: null, status: null, statusReason: null, strategyId: null,
       prefs: { costs: "research", costsBySymbol: {}, custom: null, sizeMode: "pct", sizeValue: 1, riskBase: "initial", step: "clock",
-        ind: indPrefs(null) },
+        ind: indPrefs(null), tv: TV.prefs(null) },
     };
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
-     is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400. */
-  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "ema", "vwap", "smt"];
+     is `true`, except those kept on unless switched off; the swing strength is a whole
+     number in 1-5, the EMA length one in 2-400; the term levels' anchor is auto, D, W or M
+     (auto when anything else). */
+  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "terms", "ema", "vwap", "smt"];
+  var IND_KEPT_ON = ["smtFollow"];   // on unless switched off
   var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
+  var IND_PICK = { termsAnchor: ["auto", "D", "W", "M"] };
   function indPrefs(x) {
     var src = x && typeof x === "object" ? x : {}, out = {};
     IND_ON.forEach(function (k) { out[k] = src[k] === true; });
+    IND_KEPT_ON.forEach(function (k) { out[k] = src[k] !== false; });
     Object.keys(IND_NUM).forEach(function (k) {
       var r = IND_NUM[k], v = Math.round(Number(src[k]));
       out[k] = src[k] == null || src[k] === "" || !isFinite(v) ? r[2] : Math.min(r[1], Math.max(r[0], v));
     });
+    Object.keys(IND_PICK).forEach(function (k) { out[k] = IND_PICK[k].indexOf(src[k]) >= 0 ? src[k] : IND_PICK[k][0]; });
     return out;
   }
   /* The chart layout: 1, 2 or 4 panes on one clock, each { symbol, tf }; `active` is the
@@ -90,6 +97,7 @@
     if (!s.symbols.length && s.symbol) s.symbols = [s.symbol];
     Object.keys(f.prefs).forEach(function (k) { if (s.prefs[k] === undefined || (k === "costsBySymbol" && !s.prefs[k])) s.prefs[k] = f.prefs[k]; });
     s.prefs.ind = indPrefs(s.prefs.ind);
+    s.prefs.tv = TV.prefs(s.prefs.tv);
     s.layout = layoutOf(layout, s.symbol, s.tf);
     // The clock is fixed when a session starts. One saved before 0.7.0 was traded on M5.
     if (s.clock !== "m1" && s.clock !== "m5") s.clock = s.clockTs != null || s.cursor != null ? "m5" : null;

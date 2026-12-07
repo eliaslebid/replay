@@ -131,3 +131,48 @@ test("indicator overlays stay out of the object tree and cannot be selected", as
   expect(await R(page, () => window.__replay.drawings().length)).toBe(0);
   expect(await R(page, () => window.__replay.chart.selection().length)).toBe(0);
 });
+
+test("term levels: ITH / LTH labels and levels as IND.terms gives them, an anchor setting, remembered", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=1h&from=2025-03-04&at=900");
+  await turnOn(page, ["indStructure", "indTerms"]);
+  const got = await R(page, () => {
+    const r = window.__replay, o = r.ind(), bars = r.S.display.slice(-1500), p = r.session.prefs.ind;
+    const anchor = window.ReplayTransform.fold(r.S.context.concat(r.S.bars.slice(0, r.S.cursor + 1)), "D");
+    const want = window.ReplayIndicators.run("structure", bars, { strength: p.swing, terms: true, anchorBars: anchor });
+    return { same: JSON.stringify(want.map((x) => x.id + x.text).sort()) === JSON.stringify(o.map((x) => x.id + x.text).sort()),
+      labels: o.filter((x) => x.k === "swing").map((x) => x.text), levels: o.filter((x) => x.k === "level").map((x) => x.text) };
+  });
+  expect(got.same).toBe(true);
+  expect(got.labels.some((t) => /^ITH/.test(t))).toBe(true);
+  expect(got.labels.some((t) => /^ITL/.test(t))).toBe(true);
+  expect(got.labels.some((t) => /^LT[HL]/.test(t))).toBe(true);
+  expect(got.levels.length).toBeGreaterThan(0);
+  await page.click("#indBtn");
+  await page.selectOption("#indTermsAnchor", "W");
+  await page.keyboard.press("Escape");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("W");
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await page.click("#indBtn");
+  await expect(page.locator("#indTerms")).toBeChecked();
+  await expect(page.locator("#indTermsAnchor")).toHaveValue("W");
+  await page.uncheck("#indStructure");
+  await expect(page.locator("#indTerms")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect(await R(page, () => window.__replay.ind().some((x) => /^(IT|LT)[HL]/.test(x.text || "")))).toBe(false);
+});
+
+test("term levels are off by default and never ahead of the clock", async ({ page }) => {
+  await open(page);
+  await turnOn(page, ["indStructure"]);
+  expect(await R(page, () => window.__replay.ind().some((x) => /^(IT|LT)[HL]/.test(x.text || "")))).toBe(false);
+  await turnOn(page, ["indTerms"]);
+  for (let k = 0; k < 3; k++) {
+    const late = await R(page, () => {
+      const now = window.__replay.session.clockTs;
+      return window.__replay.ind().filter((o) => [o.from, o.to, o.time].some((t) => t != null && t > now)).length;
+    });
+    expect(late).toBe(0);
+    await page.click("#next10");
+  }
+});

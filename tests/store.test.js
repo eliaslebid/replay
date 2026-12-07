@@ -223,17 +223,41 @@ test("a session saved before 0.7.0 keeps the M5 clock; one never opened has none
 test("indicator settings are backfilled and clamped", () => {
   const f = St.fresh().prefs.ind;
   assert.deepEqual(f, { asia: false, pdhl: false, midnight: false, fvg: false, fvgFilled: false, structure: false,
-    ema: false, vwap: false, smt: false, swing: 2, emaLen: 20 });
+    terms: false, ema: false, vwap: false, smt: false, smtFollow: true, swing: 2, emaLen: 20, termsAnchor: "auto" });
   assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.ind, f);
   const s = St.backfill({ v: 2, id: "b", prefs: { ind: { fvg: true, swing: 99, emaLen: 0 } } });
   assert.equal(s.prefs.ind.fvg, true);
   assert.equal(s.prefs.ind.asia, false);
   assert.equal(s.prefs.ind.swing, 5);
   assert.equal(s.prefs.ind.emaLen, 2);
+  assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: { termsAnchor: "W" } } }).prefs.ind.termsAnchor, "W");
+  assert.equal(St.backfill({ v: 2, id: "d", prefs: { ind: { termsAnchor: "H4" } } }).prefs.ind.termsAnchor, "auto");
   assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: "junk" } }).prefs.ind.swing, 2);
   // A session saved before SMT existed has it off; a stored `true` is kept.
   assert.equal(St.backfill({ v: 2, id: "d", prefs: { ind: { structure: true } } }).prefs.ind.smt, false);
   assert.equal(St.backfill({ v: 2, id: "e", prefs: { ind: { smt: true } } }).prefs.ind.smt, true);
+  // Following held levels is on unless it was switched off.
+  assert.equal(St.backfill({ v: 2, id: "f", prefs: { ind: { smt: true } } }).prefs.ind.smtFollow, true);
+  assert.equal(St.backfill({ v: 2, id: "g", prefs: { ind: { smtFollow: false } } }).prefs.ind.smtFollow, false);
+  assert.equal(St.backfill({ v: 2, id: "h", prefs: { ind: { smtFollow: "no" } } }).prefs.ind.smtFollow, true);
+});
+
+test("TradingView indicator settings: fresh, backfilled, cleaned, kept through a load", () => {
+  const TS = require("../assets/js/tvschema.js");
+  assert.deepEqual(St.fresh().prefs.tv, TS.prefs(null));
+  assert.deepEqual(St.backfill({ v: 2, id: "a" }).prefs.tv, TS.prefs(null));
+  assert.deepEqual(St.backfill({ v: 2, id: "b", prefs: { tv: "junk" } }).prefs.tv, TS.prefs(null));
+  const g = St.backfill({ v: 2, id: "c", prefs: { tv: { ranges: { on: "yes", v: { in_12: "x", bogus: 1 } } } } }).prefs.tv;
+  assert.deepEqual(g, TS.prefs(null));
+  const st = mem();
+  const s = St.load(st);
+  s.prefs.tv.ranges.on = true;
+  s.prefs.tv.ranges.v.in_12 = 1;
+  St.save(st, s);
+  const back = St.load(st, s.id);
+  assert.equal(back.prefs.tv.ranges.on, true);
+  assert.equal(back.prefs.tv.ranges.v.in_12, 1);
+  assert.equal(back.prefs.tv.sessions.on, false);
 });
 
 test("the layout is backfilled from the saved symbol and timeframe, and kept consistent", () => {
