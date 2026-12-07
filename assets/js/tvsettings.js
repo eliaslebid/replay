@@ -71,9 +71,12 @@
       if (aria) c.setAttribute("aria-label", aria);
       if (x.tooltip) c.title = x.tooltip;
       row.appendChild(c);
-      if (x.type === "color") {
-        row.appendChild(el("input", { type: "number", id: id + "-a", min: "0", max: "100", step: "1", "class": "tvalpha",
+      if (x.type === "color") {   // the opacity, with its unit, beside the colour
+        var pct = el("span", { "class": "tvpct" });
+        pct.appendChild(el("input", { type: "number", id: id + "-a", min: "0", max: "100", step: "1", "class": "tvalpha",
           "aria-label": (named ? x.name : base) + " opacity", title: "Opacity, %" }));
+        pct.appendChild(el("span", { "class": "u", "aria-hidden": "true" }, "%"));
+        row.appendChild(pct);
       }
     }
     c.dataset.k = x.id;
@@ -119,7 +122,7 @@
   }
 
   function build() {
-    dlg = el("dialog", { id: "tvDlg", "class": "keys tvdlg", "aria-labelledby": "tvTitle" });
+    dlg = el("dialog", { id: "tvDlg", "class": "dlg tvdlg", "aria-labelledby": "tvTitle" });
     document.body.appendChild(dlg);
     dlg.addEventListener("input", function (e) {
       var c = e.target;
@@ -142,13 +145,18 @@
     var ind = S.byId(opts.id), orig = S.clean(opts.id, opts.values);
     st = { id: opts.id, orig: orig, cur: S.clean(opts.id, orig), onChange: opts.onChange, onDone: opts.onDone };
     dlg.textContent = "";
-    dlg.appendChild(el("h2", { id: "tvTitle" }, ind.name));
-    var credit = el("p", { "class": "hint tvcredit" });
+    var head = el("header"), shut = el("button", { type: "button", "class": "dlg-x", "data-close": "", "aria-label": "Close", title: "Close (Esc)" });
+    shut.appendChild(el("kbd", { "class": "kbd" }, "Esc"));
+    shut.onclick = function () { finish(null); };   // as Cancel
+    head.appendChild(el("h2", { id: "tvTitle" }, ind.name));
+    head.appendChild(shut);
+    dlg.appendChild(head);
+    var credit = el("p", { "class": "tvcredit" });
     credit.appendChild(el("a", { href: ind.url, target: "_blank", rel: "noopener" }, "Port of the TradingView indicator by " + ind.author));
     if (ind.note) credit.appendChild(document.createTextNode(". " + ind.note));
     dlg.appendChild(credit);
 
-    var body = el("div", { "class": "tvbody" }), group = "", byKey = {};
+    var body = el("div", { "class": "dlg-body tvbody" }), group = "", byKey = {};
     ind.inputs.forEach(function (x) { byKey[x.id] = x; });
     rows(opts.id).forEach(function (r) {
       if (r.group && r.group !== group) body.appendChild(el("h3", null, r.group));
@@ -165,7 +173,7 @@
     });
     dlg.appendChild(body);
 
-    var acts = el("div", { "class": "actions" }), left = el("div"), right = el("div");
+    var acts = el("footer"), left = el("div", { "class": "tvleft" }), right = el("div", { "class": "dlg-acts" });
     var reset = el("button", { type: "button", id: "tvReset", "class": "btn-ghost" }, "Reset settings");
     reset.onclick = function () { setAll(S.defaults(st.id)); };
     left.appendChild(reset);

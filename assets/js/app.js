@@ -2015,9 +2015,13 @@
   /* The indicators panel, one row per indicator, in this order and under these group captions.
      A row: `key` (its switch's field in session.prefs.ind), `id` (the switch's checkbox), `name`,
      `dot` (a colour token, shown while it is on) and `params`, the row's own inputs, each with
-     `key` and `id` likewise, `type` "checkbox" or "number" (with `min`, `max`, `step`), `label`
-     (the word on show) and `name` (the full one, for the screen reader). A new indicator is a new
-     entry here: the panel, IND_BOXES and IND_NUMS follow. */
+     `key` and `id` likewise, `type` "checkbox", "number" (with `min`, `max`, `step`) or "select"
+     (with `options`, [value, text] pairs, and `ui`, the kit's look: "seg" draws every option),
+     `label` (the word on show), `name` (the full one, for the screen reader) and an optional
+     `title`. A TradingView port's row says `tv` (its id in ReplayTvSchema) in place of `key`: its
+     switch is session.prefs.tv[tv].on and a gear before the switch opens its settings. A new
+     indicator is a new entry here: the panel, IND_BOXES, IND_NUMS and IND_SELS follow. */
+  var TVS = window.ReplayTvSchema;
   var IND_ROWS = [
     { group: "Sessions", key: "asia", id: "indAsia", name: "Asia range", dot: "--bl" },
     { group: "Sessions", key: "pdhl", id: "indPdhl", name: "Prior day high / low", dot: "--am" },
@@ -2025,19 +2029,23 @@
     { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--am",
       params: [{ key: "fvgFilled", id: "indFvgFilled", type: "checkbox", label: "filled", name: "Include filled gaps" }] },
     { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t2",
-      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength" }] },
+      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength" },
+        { key: "terms", id: "indTerms", type: "checkbox", label: "terms", name: "Term levels (ITH / LTH)" },
+        { key: "termsAnchor", id: "indTermsAnchor", type: "select", ui: "seg", label: "LTH", name: "LTH anchor",
+          title: "The timeframe whose gaps make a long-term high or low", options: [["auto", "Auto"], ["D", "D1"], ["W", "W1"], ["M", "MN"]] }] },
     { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--bl",
       params: [{ key: "emaLen", id: "indEmaLen", type: "number", min: 2, max: 400, step: 1, label: "length", name: "EMA length" }] },
     { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--up" },
-    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--dn" }
-  ];
-  var IND_BOXES = {}, IND_NUMS = {};   // pref field -> input id, for the switches and sub-options, and for the numbers
+    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--dn",
+      params: [{ key: "smtFollow", id: "indSmtFollow", type: "checkbox", label: "follow", name: "Follow held levels until taken" }] }
+  ].concat(TVS.LIST.map(function (x) {   // each draws in colours of its own settings: a neutral dot
+    return { group: "TradingView", tv: x.id, id: "tvOn-" + x.id, name: x.name, dot: "--t3" };
+  }));
+  var IND_BOXES = {}, IND_NUMS = {}, IND_SELS = {};   // pref field -> input id: switches and sub-options, numbers, choices
   IND_ROWS.forEach(function (r) {
-    IND_BOXES[r.key] = r.id;
-    (r.params || []).forEach(function (q) { (q.type === "number" ? IND_NUMS : IND_BOXES)[q.key] = q.id; });
+    if (r.key) IND_BOXES[r.key] = r.id;
+    (r.params || []).forEach(function (q) { (q.type === "number" ? IND_NUMS : q.type === "select" ? IND_SELS : IND_BOXES)[q.key] = q.id; });
   });
-  IND_BOXES.terms = "indTerms";   // main's sub-options, in main's markup for now
-  IND_BOXES.smtFollow = "indSmtFollow";
   /* The rows into #indList, once at boot: the inputs are in the document from the start, open or not. */
   (function renderIndRows() {
     var list = $("indList"), group = null;
@@ -2045,7 +2053,7 @@
     IND_ROWS.forEach(function (r) {
       if (r.group !== group) { group = r.group; list.appendChild(node("div", "mh", group)); }
       var row = node("div", "irow"), name = node("label", "irow-name"), sw = node("input", "ui-switch"), dot = node("span", "dot");
-      row.setAttribute("data-key", r.key);
+      row.setAttribute("data-key", r.key || r.tv);
       row.setAttribute("data-group", r.group);
       row.style.setProperty("--dot", "var(" + r.dot + ")");
       dot.setAttribute("aria-hidden", "true");
@@ -2053,23 +2061,50 @@
       name.appendChild(dot);
       name.appendChild(node("span", "irow-text", r.name));
       row.appendChild(name);
-      (r.params || []).forEach(function (q) {
-        var box = node("span", "irow-param"), inp = node("input"), lab = node("label", null, q.label);
-        inp.type = q.type;
-        inp.id = q.id;
-        inp.setAttribute("aria-label", q.name);
-        if (q.type === "number") { inp.min = q.min; inp.max = q.max; inp.step = q.step; }
-        lab.htmlFor = q.id;
-        lab.title = q.name;
-        if (q.type === "checkbox") { box.appendChild(inp); box.appendChild(lab); } else { box.appendChild(lab); box.appendChild(inp); }
-        row.appendChild(box);
-      });
+      if (r.params) {
+        var params = node("span", "irow-params");
+        r.params.forEach(function (q) {
+          var box = node("span", "irow-param"), inp = node(q.type === "select" ? "select" : "input"), lab = node("label", null, q.label);
+          if (q.type === "select") {
+            q.options.forEach(function (o) { var op = node("option", null, o[1]); op.value = o[0]; inp.appendChild(op); });
+            if (q.ui) inp.setAttribute("data-ui", q.ui);
+          } else inp.type = q.type;
+          inp.id = q.id;
+          inp.setAttribute("aria-label", q.name);
+          if (q.title) inp.title = q.title;
+          if (q.type === "number") { inp.min = q.min; inp.max = q.max; inp.step = q.step; }
+          lab.htmlFor = q.id;
+          lab.title = q.name;
+          if (q.type === "checkbox") { box.appendChild(inp); box.appendChild(lab); } else { box.appendChild(lab); box.appendChild(inp); }
+          params.appendChild(box);
+        });
+        row.appendChild(params);
+      }
+      if (r.tv) {   // the port's settings, before its switch
+        var gear = node("button", "tvgear");
+        gear.type = "button";
+        gear.id = "tvSet-" + r.tv;
+        gear.title = "Settings";
+        gear.setAttribute("aria-label", "Settings of " + r.name);
+        gear.innerHTML = Icons.svg("settings");
+        row.appendChild(gear);
+      }
       sw.type = "checkbox";
       sw.id = r.id;
       row.appendChild(sw);
       list.appendChild(row);
     });
   })();
+  /* A row whose parameters leave its name too little room takes them onto a second line under the
+     name (its switch stays on the name's line). Measured on open, when the panel is laid out. */
+  function wrapIndRows() {
+    IND_ROWS.forEach(function (r) {
+      var row = $(r.id).parentNode, text = row.querySelector(".irow-text");
+      if (!r.params || row.hidden) return;
+      row.classList.remove("is-wrap");
+      if (text.scrollWidth > text.clientWidth || row.scrollWidth > row.clientWidth) row.classList.add("is-wrap");
+    });
+  }
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
   function recentBase(v) {
@@ -2134,7 +2169,7 @@
       { follow: session.prefs.ind.smtFollow !== false, now: candles[candles.length - 1].time, digits: v.ref.inst.digits });
   }
   /* --- the TradingView ports (ReplayTvInd): the same candles, plus every revealed base bar --- */
-  var TVI = window.ReplayTvInd, TVS = window.ReplayTvSchema;
+  var TVI = window.ReplayTvInd;
   /* The pane's revealed base bars (context, then the clock's bars up to the cursor), kept per
      pane: extended as the cursor moves on, rebuilt when the series changes or the cursor goes back. */
   function tvBase(p) {
@@ -2184,7 +2219,7 @@
     TVS.LIST.forEach(function (x) { $("tvOn-" + x.id).checked = session.prefs.tv[x.id].on; });
     Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
-    $("indTermsAnchor").value = on.termsAnchor;
+    Object.keys(IND_SELS).forEach(function (k) { $(IND_SELS[k]).value = on[k]; });
     $("indTermsAnchor").disabled = $("indTerms").disabled = !on.structure;
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
@@ -2205,9 +2240,14 @@
     $("indCount").textContent = n ? String(n) : "";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
-  $("indTermsAnchor").addEventListener("change", function () {
-    session.prefs.ind = St.indPrefs(Object.assign({}, session.prefs.ind, { termsAnchor: this.value }));
-    indChanged();
+  Object.keys(IND_SELS).forEach(function (k) {
+    $(IND_SELS[k]).addEventListener("change", function () {
+      var next = {}, v = this.value;
+      Object.keys(session.prefs.ind).forEach(function (x) { next[x] = session.prefs.ind[x]; });
+      next[k] = v;
+      session.prefs.ind = St.indPrefs(next);
+      indChanged();
+    });
   });
   /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
      pane can be switched off again); either way the index is loaded or dropped to match. */
@@ -2234,19 +2274,11 @@
     });
     el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
   });
-  /* One row per TradingView port: its switch and the gear that opens its settings. While the
+  /* One row per TradingView port (in IND_ROWS): its switch and the gear that opens its settings. While the
      dialog is open the port is drawn with its values (tvDraft), on or not; Ok stores and saves
      them and switches the port on, Cancel drops them and leaves the stored settings as they were. */
   TVS.LIST.forEach(function (x) {
-    var row = document.createElement("div");
-    row.className = "chk tvrow";
-    row.innerHTML = '<label><input type="checkbox" id="tvOn-' + x.id + '" /> </label>' +
-      '<button type="button" class="tvgear" id="tvSet-' + x.id + '" title="Settings"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">' +
-      '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>';
-    row.querySelector("label").appendChild(document.createTextNode(x.name));
-    row.querySelector("button").setAttribute("aria-label", "Settings of " + x.name);
-    $("tvRows").appendChild(row);
-    $("tvOn-" + x.id).addEventListener("change", function () { session.prefs.tv[x.id].on = this.checked; indChanged(); });
+    $("tvOn-" + x.id).addEventListener("change", function () { session.prefs.tv[x.id].on = this.checked; paintIndRows(); indChanged(); });
     $("tvSet-" + x.id).addEventListener("click", function () {
       closeIndMenu();
       tvDraft = { id: x.id, v: session.prefs.tv[x.id].v };
@@ -2287,6 +2319,7 @@
     $("indSearch").value = "";
     filterInd("");
     UI.popover($("indBtn"), $("indMenu"), { keep: true, cls: "ui-ind" });
+    wrapIndRows();
     $("indSearch").focus();
   };
   $("indBtn").addEventListener("keydown", function (e) {
@@ -2946,10 +2979,12 @@
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
-      var where = d.ref ? " <span class='tref'>" + esc(refSym()) + "</span>" : "";   // made on the dollar-index pane
+      var label = esc(Tools.label(d.name)) + " " + (i + 1);
+      // made on the dollar-index pane: the name, then the index's symbol as a tag
+      var name = d.ref ? "<span class='tlabel'>" + label + "</span><span class='tref'>" + esc(refSym()) + "</span>" : label;
       var face = window.ReplayRail && Tools.known(d.name) ? ReplayRail.face(d.name) : "";   // fixed pictures, keyed by a known name
       return "<li data-id='" + esc(d.id) + "'" + (d.ref ? " data-ref='1'" : "") + (visible ? "" : " class='off'") + "><span class='ticon'>" + (face || Icons.svg("pencil")) + "</span>" +
-        "<span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + where + "</span>" +
+        "<span class='tname'>" + name + "</span>" +
         "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + Icons.svg(visible ? "eye" : "eyeoff") + "</button>" +
         "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + Icons.svg(lock ? "lock" : "unlock") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>" + Icons.svg("trash") + "</button></li>";
