@@ -2389,3 +2389,62 @@ test("the count chip on the indicators button adds no width to the toolbar", asy
     await R(page, () => localStorage.clear());
   }
 });
+
+/* ---- the indicators panel: the review's follow-ups ---------------------------------- */
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return "rgb(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ")"; };
+const dotOf = (page, id) => R(page, (i) => getComputedStyle(document.getElementById(i).closest(".irow").querySelector(".dot")).backgroundColor, id);
+
+test("a line's dot in the indicators panel is the colour the chart draws the line in, in both themes", async ({ page }) => {
+  // chartkit.js draws EMA and VWAP with LINE_COLOR = { ema: "#a98be0", vwap: "#4fb3c8" }, the same on either theme;
+  // nothing exposes that constant, so its values are written here.
+  const LINE_COLOR = { indEma: "#a98be0", indVwap: "#4fb3c8" };
+  await open(page);
+  await page.click("#indBtn");
+  for (const id of Object.keys(LINE_COLOR)) await page.check("#" + id);
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") { await page.keyboard.press("Escape"); await page.click("#themeBtn"); await page.click("#indBtn"); }
+    for (const [id, hex] of Object.entries(LINE_COLOR)) expect(await dotOf(page, id), theme + " " + id).toBe(rgb(hex));
+  }
+  // a row the chart draws in up and down colours (gaps, structure, SMT) has a neutral dot
+  await page.check("#indFvg");
+  expect(await dotOf(page, "indFvg")).toBe(await R(page, () => getComputedStyle(document.documentElement).getPropertyValue("--t3").trim()).then(rgb));
+});
+
+test("the count chip hides again when the last indicator goes off", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  await page.check("#indFvg");
+  await expect(page.locator("#indCount")).toHaveText("1");
+  await expect(page.locator("#indCount")).toBeVisible();
+  await page.uncheck("#indFvg");
+  await expect(page.locator("#indCount")).toBeHidden();
+  await expect(page.locator("#indCount")).toHaveText("");
+});
+
+test("without the dollar index the SMT row is off and says why on the whole row", async ({ page }) => {
+  await page.route("**/data/manifest.json", async (route) => {
+    const res = await route.fetch(), m = await res.json();
+    delete m.reference;
+    await route.fulfill({ response: res, json: m });
+  });
+  await open(page);
+  await page.click("#indBtn");
+  const row = page.locator("#indMenu .irow", { has: page.locator("#indSmt") });
+  await expect(page.locator("#indSmt")).toBeDisabled();
+  await expect(row).toHaveClass(/is-off/);
+  await expect(row.locator(".irow-name")).toHaveAttribute("title", "This data set has no dollar index.");
+  expect(await tipOf(row.locator(".irow-name"))).toBe("This data set has no dollar index.");
+});
+
+test("Escape with the indicators panel open closes the panel and leaves an armed tool armed; a second Escape lets the tool go", async ({ page }) => {
+  await open(page);
+  await require("./arm").arm(page, "rectBox");
+  expect(await R(page, () => window.__replay.chart.armed())).toBeTruthy();
+  await page.click("#indBtn");
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#indMenu")).toBeHidden();
+  expect(await R(page, () => window.__replay.chart.armed())).toBeTruthy();
+  await page.keyboard.press("Escape");
+  expect(await R(page, () => window.__replay.chart.armed())).toBeFalsy();
+});

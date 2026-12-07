@@ -13,6 +13,11 @@
   --bl: #74aceb; --bl-bg: rgba(116, 172, 235, .12);
   --sh: 0 18px 48px -12px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .4);
   --ff: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  /* Indicator colours: they mirror what the chart draws, so a dot in the indicators panel keys its
+     row to the chart. chartkit.js LINE_COLOR (EMA, VWAP: the same on both themes) and the text colour
+     of chartkit.js tone() for "asia", "pdhl" and "midnight" (one per theme). */
+  --ind-ema: #a98be0; --ind-vwap: #4fb3c8;
+  --ind-asia: #7eaae6; --ind-pdhl: #d9a441; --ind-midnight: #a6adb9;
 }
 :root[data-theme="light"] {
   --c0: #fcfbf8; --c1: #f4f3ee; --c2: #eceae3; --c3: #e1dfd6; --pop: #ffffff;
@@ -23,6 +28,7 @@
   --dn: #bf3347; --dn-ink: #ffffff; --dn-bg: rgba(191, 51, 71, .10);
   --bl: #2b6cb8; --bl-bg: rgba(43, 108, 184, .10);
   --sh: 0 18px 48px -14px rgba(30, 25, 10, .28), 0 2px 6px rgba(30, 25, 10, .1);
+  --ind-asia: #2e68ba; --ind-pdhl: #8a5e12; --ind-midnight: #4b5361;   /* chartkit.js tone(), light */
 }
 /* The app's type scale: every rem in app.css follows this. A console face is wider than the
    sans it replaces, so the scale steps down with it. */

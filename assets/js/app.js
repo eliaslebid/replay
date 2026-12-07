@@ -2004,22 +2004,23 @@
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
   /* The indicators panel, one row per indicator, in this order and under these group captions.
      A row: `key` (its switch's field in session.prefs.ind), `id` (the switch's checkbox), `name`,
-     `dot` (a colour token, shown while it is on) and `params`, the row's own inputs, each with
+     `dot` (a colour token, shown while it is on: the colour the chart draws it in, an --ind-* token
+     of ui.css, or --t3 for an indicator drawn in up and down colours) and `params`, the row's own inputs, each with
      `key` and `id` likewise, `type` "checkbox" or "number" (with `min`, `max`, `step`), `label`
      (the word on show) and `name` (the full one, for the screen reader). A new indicator is a new
      entry here: the panel, IND_BOXES and IND_NUMS follow. */
   var IND_ROWS = [
-    { group: "Sessions", key: "asia", id: "indAsia", name: "Asia range", dot: "--bl" },
-    { group: "Sessions", key: "pdhl", id: "indPdhl", name: "Prior day high / low", dot: "--am" },
-    { group: "Sessions", key: "midnight", id: "indMidnight", name: "Midnight open", dot: "--t2" },
-    { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--am",
+    { group: "Sessions", key: "asia", id: "indAsia", name: "Asia range", dot: "--ind-asia" },
+    { group: "Sessions", key: "pdhl", id: "indPdhl", name: "Prior day high / low", dot: "--ind-pdhl" },
+    { group: "Sessions", key: "midnight", id: "indMidnight", name: "Midnight open", dot: "--ind-midnight" },
+    { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--t3",
       params: [{ key: "fvgFilled", id: "indFvgFilled", type: "checkbox", label: "filled", name: "Include filled gaps" }] },
-    { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t2",
+    { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t3",
       params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength" }] },
-    { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--bl",
+    { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--ind-ema",
       params: [{ key: "emaLen", id: "indEmaLen", type: "number", min: 2, max: 400, step: 1, label: "length", name: "EMA length" }] },
-    { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--up" },
-    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--dn" }
+    { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--ind-vwap" },
+    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--t3" }
   ];
   var IND_BOXES = {}, IND_NUMS = {};   // pref field -> input id, for the switches and sub-options, and for the numbers
   IND_ROWS.forEach(function (r) {
