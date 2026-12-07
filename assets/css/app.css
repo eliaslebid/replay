@@ -576,7 +576,7 @@ tbody tr:hover { background: var(--c2); }
 .jtbl .tag.dn { background: var(--dn-bg); color: var(--dn); }
 .jtbl tbody tr.jrow { cursor: pointer; }
 .jtbl tbody tr.jrow:hover { background: var(--c2); }
-.jtbl tbody tr.jrow:focus-visible { outline: 2px solid var(--am); outline-offset: -2px; }
+.jtbl tbody tr.jrow:focus-visible { background: var(--c2); outline: 2px solid var(--am); outline-offset: -2px; }
 .jtbl:has(#tradelog:empty) { display: none; }
 .jacts { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .jacts button { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }

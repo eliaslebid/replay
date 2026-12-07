@@ -143,6 +143,9 @@
         place(host);
       },
       hide: function () { closePalette(); el.hidden = true; shown = null; },
+      /* Placed again where it is: the page calls it when the chart's top changes under it (the
+         favourites strip, the layout). */
+      place: function () { if (!el.hidden && el.parentNode) place(el.parentNode); },
       visible: function () { return !el.hidden; },
     };
   }

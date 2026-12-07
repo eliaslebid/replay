@@ -3374,6 +3374,9 @@ for (const vp of [{ width: 800, height: 900 }, { width: 390, height: 844 }]) {
         await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
         expect(await R(page, () => document.documentElement.scrollWidth - window.innerWidth), (path || "/app/") + " " + theme).toBeLessThanOrEqual(0);
         expect(await R(page, () => document.body.scrollWidth - window.innerWidth), (path || "/app/") + " " + theme).toBeLessThanOrEqual(0);
+        // and no bar spills inside itself (a bar with a scroll of its own is not caught by the page's width)
+        expect(await R(page, () => [...document.querySelectorAll(".topbar, .rangebar, #replaybar, .panel, .pagemain")]
+          .filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className + " " + n.scrollWidth + ">" + n.clientWidth)), (path || "/app/") + " " + theme + " bars").toEqual([]);
       }
     }
   });
@@ -3401,6 +3404,11 @@ test("release: every text colour token meets 4.5:1 on every surface it sits on, 
       }
       // --c3 is a hovered row or a pressed segment: the text on it is --t1 or --t2 (a muted --t3 hint goes --t2 there)
       for (const t of ["--t1", "--t2"]) { const r = ratio(t, "--c3"); if (r < 4.5) out.push(t + " on --c3: " + r.toFixed(2)); }
+      // amber as a fill and its lift: the ink on both, and the lift as text (a link under the pointer, the strong magnet)
+      for (const [t, s] of [["--am-ink", "--am"], ["--am-ink", "--am-lift"], ["--am-lift", "--c0"], ["--am-lift", "--c1"]]) {
+        const r = ratio(t, s);
+        if (r < 4.5) out.push(t + " on " + s + ": " + r.toFixed(2));
+      }
       probe.remove();
       return out;
     });
@@ -3929,4 +3937,60 @@ test("the symbol search closes on a primary press on the backdrop only: not on a
   await expect(dlg, "drag out").toBeVisible();
   await page.mouse.click(p.x, p.y);
   await expect(dlg, "backdrop").toBeHidden();
+});
+
+/* ---- small items from the sweep's review ---------------------------------------------- */
+test("a journal row focused from the keyboard has the hovered row's tint as well as its outline", async ({ page }) => {
+  await open(page);
+  await bookTrade(page);
+  await dockBtn(page, "journal").click();
+  const row = page.locator("#tradelog tr.jrow").first();
+  await row.hover();
+  await page.waitForTimeout(200);
+  const hovered = await row.evaluate((n) => getComputedStyle(n).backgroundColor);
+  await page.mouse.move(700, 400);
+  await page.keyboard.press("Shift");
+  await row.evaluate((n) => n.focus());
+  expect(await row.evaluate((n) => n.matches(":focus-visible"))).toBe(true);
+  await page.waitForTimeout(200);
+  expect(await row.evaluate((n) => getComputedStyle(n).backgroundColor)).toBe(hovered);
+  expect(hovered).toBe(await token(page, "--c2"));
+});
+
+test("the drawing bar is placed again when the favourites strip comes and goes and when the layout changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await arm(page, "rectBox");
+  const box = await page.locator("#panes .pane.active > div:first-child").boundingBox();
+  for (const [fx, fy] of [[0.45, 0.5], [0.6, 0.7]]) { await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy); await page.waitForTimeout(150); }
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);   // on its top edge
+  await expect(page.locator(".drawbar")).toBeVisible();
+  const geo = () => R(page, () => {
+    const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+    const bar = document.querySelector(".drawbar"), host = bar.parentNode, fav = document.getElementById("favbar");
+    return { bar: r(bar), legend: r(host.querySelector(".chartlegend")), fav: fav.hidden ? null : r(fav), host: r(host), pane: r(host.closest(".pane") || host) };
+  });
+  for (const on of [true, false]) {   // the strip on, then off again
+    await page.locator('.rail button[data-flyout="lines"]').click();
+    await page.locator('#flyout button[data-star="segment"]').click();
+    await page.locator('.rail button[data-flyout="lines"]').click();   // the flyout shut by its button: Escape would also drop the selection
+    await expect(page.locator("#flyout")).toBeHidden();
+    await expect(page.locator("#favbar")).toBeVisible({ visible: on });
+    await expect(page.locator(".drawbar")).toBeVisible();
+    await page.waitForTimeout(150);
+    const g = await geo();
+    expect(meets(g.bar, g.legend), "legend, favourites " + on).toBe(false);
+    if (g.fav) expect(meets(g.bar, g.fav), "favourites strip").toBe(false);
+    expect(inside(g.bar, g.host), "inside its chart, favourites " + on).toBe(true);
+  }
+  await page.selectOption("#layoutSel", "2");
+  await expect(page.locator("#panes.n2 .pane")).toHaveCount(2);
+  await page.waitForTimeout(300);
+  // the layout change mounts the drawings again and drops the selection: the bar goes rather than stay where it was;
+  // if it is on show, it is inside its pane and clear of the legend
+  if (await page.locator(".drawbar").isVisible()) {
+    const g = await geo();
+    expect(inside(g.bar, g.pane), "inside its pane after 1 → 2 charts").toBe(true);
+    expect(meets(g.bar, g.legend), "legend after 1 → 2 charts").toBe(false);
+  } else expect(await R(page, () => window.__replay.chart.selection())).toEqual([]);
 });

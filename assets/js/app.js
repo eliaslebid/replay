@@ -1190,6 +1190,7 @@
     }
     mountAll(activePane());
     layoutChrome();
+    if (bar) bar.place();   // the panes changed size: the drawing bar finds its place again
   }
   $("layoutSel").onchange = function () { setLayout(parseInt(this.value, 10)); };
   /* The layout picker: the tiles and the sync switches in a popover that keeps its content (and
@@ -2977,7 +2978,10 @@
       rail.setArmed(name);
       chart.startTool(name);
     },
-    onFavs: function (count) { $("chart").classList.toggle("hasfav", count > 0); },   // the chart legend moves under the strip
+    onFavs: function (count) {
+      $("chart").classList.toggle("hasfav", count > 0);   // the chart legend moves under the strip
+      if (bar) bar.place();                               // and the drawing bar with it
+    },
   });
 
   /* The toolbar of the one selected drawing, on the active chart. Every change is a command. */
