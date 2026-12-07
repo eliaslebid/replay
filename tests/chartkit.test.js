@@ -132,6 +132,37 @@ test("an SMT level is a labelled segment: red above for a bearish divergence, gr
   ]);
 });
 
+test("the SMT specs of a held level: where its label sits, the gap as a mid-to-mid rect, the live line with its end, the links", () => {
+  const k = C.keys(900, "UTC"), times = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => u("2026-11-30T04:00Z") + i * 900);
+  const g = C.layoutComputed([
+    { k: "smtgap", id: "a:gap", dir: "bear", from: times[1], to: times[4], top: 104.065, bottom: 104.039, faded: false },
+    { k: "smt", id: "a", dir: "bear", price: 104.039, from: times[1], to: times[4], text: "low not taken \u00b7 missed by 0.026", clock: null, place: "below", faded: false },
+    { k: "smtlive", id: "a:live", dir: "bear", price: 104.039, from: times[4], to: times[7] + 60, cap: "ring", faded: false },
+    { k: "smtlink", id: "a:link", dir: "bear", time: times[4] + 300, faded: false },
+  ], k.toKey, times, 900, (key) => "at " + key);
+  assert.deepEqual(g.rects, [{ id: "a:gap", from: times[1], to: times[4], top: 104.065, bottom: 104.039, tone: "down", open: true, text: "", mid: true, faded: false }]);
+  assert.deepEqual(g.segments, [
+    { id: "a", from: times[1], to: times[4], price: 104.039, text: "low not taken \u00b7 missed by 0.026", tone: "down", place: "below", mid: true, faded: false },
+    { id: "a:live", from: times[4], to: times[7], price: 104.039, text: "", tone: "down", place: "above", mid: true, dash: true, cap: "ring", faded: false },
+  ]);
+  assert.deepEqual(g.links, [{ id: "a:link", time: times[4], tone: "down", faded: false }]);
+});
+
+test("an SMT level that was taken names the time in the chart's zone, and is faded", () => {
+  const times = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => u("2026-11-30T12:00Z") + i * 900);
+  const spec = [{ k: "smt", id: "a", dir: "bull", price: 104.275, from: times[0], to: times[3], text: "high taken", clock: times[4], place: "above", faded: true }];
+  const hhmm = (key, withDay) => C.keyLabel(key, 900).slice(withDay ? 5 : 11);
+  const utc = C.layoutComputed(spec, C.keys(900, "UTC").toKey, times, 900, hhmm);
+  assert.deepEqual([utc.segments[0].text, utc.segments[0].faded, utc.segments[0].tone], ["high taken 13:00", true, "up"]);
+  const ny = C.keys(900, "America/New_York"), nyTimes = times.map(ny.toKey);
+  assert.equal(C.layoutComputed(spec, ny.toKey, nyTimes, 900, hhmm).segments[0].text, "high taken 08:00");
+  // A take on a later day than the mark says which day.
+  const next = [Object.assign({}, spec[0], { clock: times[4] + 86400 })];
+  assert.equal(C.layoutComputed(next, C.keys(900, "UTC").toKey, times, 900, hhmm).segments[0].text, "high taken 12-01 13:00");
+  // Without a way to write the time the label goes without it.
+  assert.equal(C.layoutComputed(spec, C.keys(900, "UTC").toKey, times).segments[0].text, "high taken");
+});
+
 test("a swing label sits above a high and below a low", () => {
   const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
   const g = C.layoutComputed([
@@ -155,6 +186,83 @@ test("after a unit change the same specs are re-keyed to the candles of the new 
   const d1 = C.layoutComputed(specs, d.toKey, [day]);
   assert.deepEqual([iso(d1.segments[0].from), iso(d1.segments[0].to)], ["2025-03-04T00:00", "2025-03-04T00:00"]);
   assert.equal(d1.lines[0].points.length, 1);
+});
+
+/* --- the TradingView overlays: positions may lie past the last candle ------------- */
+const TV_TIMES = [100, 200, 300, 400], id = (t) => t;
+
+test("a tv box snaps each end to the candle at or after it, and runs past the last candle by whole candles", () => {
+  const box = (from, to) => ({ k: "tvbox", id: "b", from, to, top: 1, bottom: 2, fill: "rgba(1,2,3,0.5)", stroke: "rgba(4,5,6,1)", width: 2, dash: "dotted" });
+  const g = C.layoutComputed([box(150, 300), box(150, 650), box(150, 401), box(50, 100)], id, TV_TIMES, 100);
+  assert.equal(g.tv.boxes.length, 4);
+  assert.deepEqual(g.tv.boxes[0], { id: "b", from: { key: 200, ahead: 0 }, to: { key: 300, ahead: 0 }, top: 2, bottom: 1,
+    fill: "rgba(1,2,3,0.5)", stroke: "rgba(4,5,6,1)", width: 2, dash: "dotted" });
+  assert.deepEqual(g.tv.boxes[1].to, { key: 400, ahead: 3 });   // 2.5 candles rounds to 3
+  assert.deepEqual(g.tv.boxes[2].to, { key: 400, ahead: 1 });   // any time past the last candle is at least one ahead
+  assert.deepEqual(g.tv.boxes[3].from, { key: 100, ahead: 0 }); // before the first candle: the first
+  assert.deepEqual(g.tv.boxes[3].to, { key: 100, ahead: 0 });
+});
+
+test("tv lines and texts are placed by the same rule; a tv mark goes on the candle at or before its time", () => {
+  const g = C.layoutComputed([
+    { k: "tvline", id: "l", from: 250, to: 500, price: 1.5, color: "rgba(0,0,0,1)", width: 3, dash: "dashed" },
+    { k: "tvtext", id: "t", time: 250, price: 1.6, text: "DO", color: "rgba(9,9,9,1)", size: 14 },
+    { k: "tvtext", id: "t2", time: 500, price: 1.6, text: "PDH", color: "rgba(9,9,9,1)", size: 10 },
+    { k: "tvmark", id: "m", time: 250, price: 1.7, side: "above", shape: "triangledown", color: "rgba(255,255,255,0.75)" },
+  ], id, TV_TIMES, 100);
+  assert.deepEqual(g.tv.lines, [{ id: "l", from: { key: 300, ahead: 0 }, to: { key: 400, ahead: 1 }, price: 1.5, color: "rgba(0,0,0,1)", width: 3, dash: "dashed" }]);
+  assert.deepEqual(g.tv.texts, [
+    { id: "t", time: { key: 300, ahead: 0 }, price: 1.6, text: "DO", color: "rgba(9,9,9,1)", size: 14 },
+    { id: "t2", time: { key: 400, ahead: 1 }, price: 1.6, text: "PDH", color: "rgba(9,9,9,1)", size: 10 },
+  ]);
+  assert.deepEqual(g.tv.marks, [{ id: "m", time: { key: 200, ahead: 0 }, price: 1.7, side: "above", shape: "triangledown", color: "rgba(255,255,255,0.75)" }]);
+});
+
+test("without a step, one candle is the distance of the last two keys", () => {
+  const g = C.layoutComputed([{ k: "tvline", id: "l", from: 100, to: 700, price: 1, color: "red", width: 1, dash: "solid" }], id, TV_TIMES);
+  assert.deepEqual(g.tv.lines[0].to, { key: 400, ahead: 3 });
+  const one = C.layoutComputed([{ k: "tvline", id: "l", from: 100, to: 103, price: 1, color: "red", width: 1, dash: "solid" }], id, [100]);
+  assert.deepEqual(one.tv.lines[0].to, { key: 100, ahead: 3 });   // a single candle: a step of 1
+});
+
+test("tv specs leave the old kinds as they were, and a call without them has four empty tv lists", () => {
+  const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
+  const old = [
+    { k: "box", id: "asia:1", tag: "asia", from: times[1], to: times[4], top: 1.05, bottom: 1.04 },
+    { k: "level", id: "pdh:1", text: "PDH", from: times[0], to: times[9], price: 1.0512 },
+    { k: "swing", id: "a", side: "high", time: times[3], price: 1.06, text: "HH" },
+    { k: "line", id: "ema", name: "EMA 20", points: times.map((t, i) => [t, 1 + i / 1000]) },
+  ];
+  const alone = C.layoutComputed(old, k.toKey, times);
+  assert.deepEqual(alone.tv, { boxes: [], lines: [], texts: [], marks: [] });
+  const mixed = C.layoutComputed(old.concat([{ k: "tvbox", id: "x", from: times[2], to: times[9] + 900, top: 1, bottom: 0, fill: "red", stroke: "red", width: 1, dash: "solid" }]),
+    k.toKey, times, 300);
+  for (const f of ["rects", "segments", "labels", "lines"]) assert.deepEqual(mixed[f], alone[f]);
+  assert.equal(mixed.tv.boxes.length, 1);
+  assert.deepEqual(C.layoutComputed([], null, []).tv, { boxes: [], lines: [], texts: [], marks: [] });
+});
+
+/* --- the watermark's tables ------------------------------------------------------- */
+const tenPerChar = (text) => 10 * text.length;
+const cell = (o) => Object.assign({ text: "AB", color: "rgba(0,0,0,1)", size: 20, align: "center", bg: "rgba(0,0,0,0)", widthPct: 0, heightPct: 0 }, o);
+
+test("a table fits its text, sits 9 px from the edges it is anchored to, and is centred otherwise", () => {
+  const top = C.tableLayout({ pos: "top_center", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([top.x, top.y, top.w, top.h], [386, 9, 28, 29]);
+  assert.deepEqual(top.cells[0], { x: 386, y: 9, w: 28, h: 29, tx: 400, ty: 23.5, align: "center", text: "AB", color: "rgba(0,0,0,1)", size: 20, bg: "rgba(0,0,0,0)" });
+  const br = C.tableLayout({ pos: "bottom_right", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([br.x, br.y], [800 - 9 - 28, 400 - 9 - 29]);
+  const ml = C.tableLayout({ pos: "middle_left", cells: [cell({})] }, 800, 400, tenPerChar);
+  assert.deepEqual([ml.x, ml.y], [9, (400 - 29) / 2]);
+});
+
+test("stacked cells share the widest width, align their text, and may take a share of the pane", () => {
+  const t = C.tableLayout({ pos: "top_left", cells: [cell({ text: "ABCD", align: "right" }), cell({ text: "A", size: 10, align: "left" })] }, 800, 400, tenPerChar);
+  assert.equal(t.w, 48);
+  assert.equal(t.h, 29 + 19);
+  assert.deepEqual(t.cells.map((c) => [c.x, c.y, c.w, c.h, c.tx, c.ty]), [[9, 9, 48, 29, 9 + 48 - 4, 23.5], [9, 38, 48, 19, 13, 47.5]]);
+  const pct = C.tableLayout({ pos: "top_left", cells: [cell({ widthPct: 50, heightPct: 10 })] }, 800, 400, tenPerChar);
+  assert.deepEqual([pct.w, pct.h, pct.cells[0].w, pct.cells[0].h], [400, 40, 400, 40]);
 });
 
 test("only the changeable look of a drawing is kept, and only well-formed values of it", () => {
@@ -221,4 +329,31 @@ test("rising is the bar's own open, or the previous close when the style says so
   assert.equal(C.rising({ prevClose: true }, gapDownUp, prev), false);
   assert.equal(C.rising({ prevClose: true }, gapDownUp, undefined), true);          // the first bar has no previous close
   assert.equal(C.rising({ prevClose: true }, { open: 1.3, close: 1.2 }, prev), true);  // equal to the previous close counts as rising
+});
+
+test("offPane: a tv shape is culled only when its whole x extent is outside the pane", () => {
+  const W = 800;
+  assert.equal(C.offPane(-300, -10, W, 0), true);      // entirely left
+  assert.equal(C.offPane(810, 1200, W, 0), true);      // entirely right
+  assert.equal(C.offPane(-300, 5, W, 0), false);       // reaches into the pane
+  assert.equal(C.offPane(-50, 900, W, 0), false);      // spans the pane
+  assert.equal(C.offPane(795, 2000, W, 0), false);
+  assert.equal(C.offPane(1200, 810, W, 0), true);      // either order
+  // a point (mark, text) with a margin: kept while it could still reach the edge
+  assert.equal(C.offPane(-8, -8, W, 12), false);
+  assert.equal(C.offPane(-20, -20, W, 12), true);
+  assert.equal(C.offPane(W + 8, W + 8, W, 12), false);
+  assert.equal(C.offPane(W + 20, W + 20, W, 12), true);
+});
+
+test("swing labels and levels carry a term tone through the layout", () => {
+  const times = [100, 200, 300];
+  const g = C.layoutComputed([
+    { k: "swing", id: "a", side: "high", time: 200, price: 1.2, text: "ITH", tone: "term" },
+    { k: "swing", id: "b", side: "low", time: 300, price: 1.1, text: "LL" },
+    { k: "level", id: "c", text: "LTH", tone: "termLong", from: 100, to: 300, price: 1.3 },
+    { k: "level", id: "d", text: "PDH", from: 100, to: 300, price: 1.4 },
+  ], (t) => t, times);
+  assert.deepEqual(g.labels.map((l) => l.tone), ["term", null]);
+  assert.deepEqual(g.segments.map((s) => s.tone), ["termLong", "pdhl"]);
 });

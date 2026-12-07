@@ -4,7 +4,8 @@
    Each one is a port of a research detector and is held to it by
    tests/fixtures/indicators.json (written by ascm/scripts/replay_indicator_fixtures.py):
    session levels from sweep_fade.session_levels, fair value gaps from the SIBI / BISI
-   detectors, swings and BOS / MSS from MarketStructureDetector. The trading day here is
+   detectors, swings and BOS / MSS from MarketStructureDetector, swing terms (STH / ITH /
+   LTH) from detection.terms. The trading day here is
    the research one: it rolls at 18:00 New York, an hour after the chart's D1 candle.
 
    SMT divergence is the exception: it reads a second series (the dollar index) and has
@@ -112,6 +113,113 @@
     return { swings: swings, breaks: breaks };
   }
 
+  /* --- swing terms: STH / ITH / LTH --------------------------------------------------
+     A port of ascm detection/terms.py (spec: ascm docs/superpowers/specs/2026-12-07-swing-
+     terms-design.md). Every fractal swing is short term; an ITH also has a lower STH on each
+     side (nested, known when the next STH is) or trades into a gap of the chart that nothing
+     had entered since it formed (rebalance, known with the swing); an LTH does the same to a
+     gap of the anchor candles (`anchorBars`, folded from a longer unit). Highs are computed
+     as they are; lows as the same computation on -low. */
+  function rawGaps(H, L) {
+    var out = [];
+    for (var g = 1; g < H.length - 1; g++) {
+      if (L[g + 1] > H[g - 1]) out.push({ g: g, dir: "bull", bottom: H[g - 1], top: L[g + 1], known: g + 1 });
+      else if (L[g - 1] > H[g + 1]) out.push({ g: g, dir: "bear", bottom: H[g + 1], top: L[g - 1], known: g + 1 });
+    }
+    return out;
+  }
+  function firstHit(x, start, v, strict) {
+    for (var j = Math.max(start, 0); j < x.length; j++) if (strict ? x[j] > v : x[j] >= v) return j;
+    return -1;
+  }
+  // First index with a[i] >= v (`after`: > v), as numpy's searchsorted left (right).
+  function bound(a, v, after) {
+    var lo = 0, hi = a.length;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (after ? a[mid] <= v : a[mid] < v) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  function depthOf(p, c) {
+    var ce = (c.bottom + c.top) / 2;
+    return p < ce ? "touch" : p < c.top ? "ce" : "full";
+  }
+  // Gap of record for swing bar s: entered first within [s - n, s], known by bar s - 1, formed last.
+  function creditOf(cands, n) {
+    var byEntry = Object.create(null);
+    cands.forEach(function (c) { if (c.entry >= 0) (byEntry[c.entry] = byEntry[c.entry] || []).push(c); });
+    return function (s) {
+      var best = null;
+      for (var e = s - n; e <= s; e++) {
+        (byEntry[e] || []).forEach(function (c) { if (c.known <= s - 1 && (!best || c.g > best.g)) best = c; });
+      }
+      return best;
+    };
+  }
+  function terms(bars, params) {
+    var p = params || {}, n = p.strength || 1, A = p.anchorBars || null, i;
+    var H = [], L = [], NL = [], times = [];
+    for (i = 0; i < bars.length; i++) { H.push(bars[i].high); L.push(bars[i].low); NL.push(-bars[i].low); times.push(bars[i].time); }
+    var gaps = rawGaps(H, L), aGaps = null, aTimes = null, aH = null, aNL = null;
+    if (A) {
+      aTimes = A.map(function (b) { return b.time; });
+      aH = A.map(function (b) { return b.high; });
+      aNL = A.map(function (b) { return -b.low; });
+      aGaps = rawGaps(aH, A.map(function (b) { return b.low; }));
+    }
+    var swings = [], breaks = [];
+    [["high", H, "bear", 1, aH], ["low", NL, "bull", -1, aNL]].forEach(function (S) {
+      var side = S[0], x = S[1], want = S[2], sign = S[3], ax = S[4];
+      function span(gp) { return sign > 0 ? [gp.bottom, gp.top] : [-gp.top, -gp.bottom]; }
+      var chart = [];
+      gaps.forEach(function (gp) {
+        if (gp.dir !== want) return;
+        var bt = span(gp);
+        chart.push({ g: gp.g, bottom: bt[0], top: bt[1], known: gp.known, entry: firstHit(x, gp.known + 1, bt[0]) });
+      });
+      var anchor = [];
+      (aGaps || []).forEach(function (gp) {
+        if (gp.dir !== want || gp.g + 2 >= aTimes.length) return;
+        var bt = span(gp), known = bound(times, aTimes[gp.g + 2], false) - 1;
+        if (known < 0 && times.length) {
+          // Known before the first chart bar: entered on an anchor candle closed by then?
+          var last = bound(aTimes, times[0], true) - 2, hit = false;
+          for (var j = gp.g + 2; j <= last; j++) if (ax[j] >= bt[0]) { hit = true; break; }
+          if (hit) { anchor.push({ g: gp.g, bottom: bt[0], top: bt[1], known: known, entry: -2 }); return; }
+        }
+        anchor.push({ g: gp.g, bottom: bt[0], top: bt[1], known: known, entry: firstHit(x, known + 1, bt[0]) });
+      });
+      var idx = [];
+      for (i = n; i < x.length - n; i++) {
+        var top = true;
+        for (var k = 1; k <= n && top; k++) if (!(x[i] > x[i - k] && x[i] > x[i + k])) top = false;
+        if (top) idx.push(i);
+      }
+      var chartOf = creditOf(chart, n), anchorOf = creditOf(anchor, n);
+      idx.forEach(function (s, k) {
+        var pr = x[s], prev = k > 0 ? x[idx[k - 1]] : null, nxt = k + 1 < idx.length ? x[idx[k + 1]] : null;
+        var nested = prev !== null && nxt !== null && prev < pr && nxt < pr;
+        var gap = chartOf(s), agap = anchorOf(s), nextAt = nxt !== null ? idx[k + 1] + n : null;
+        var ith = nested && gap ? "both" : nested ? "nested" : gap ? "rebalance" : null;
+        var r = { idx: s, side: side, price: pr * sign, term: "short", reason: null, ithReason: ith, depth: null,
+          weakLeft: null, weakRight: null, confirm: s + n, nextAt: nextAt, gap: gap ? gap.g : null,
+          anchorGap: agap ? aTimes[agap.g] : null };
+        if (agap) { r.term = "long"; r.reason = "htf_rebalance"; r.depth = depthOf(pr, agap); }
+        else if (ith) { r.term = "intermediate"; r.reason = ith; r.depth = gap ? depthOf(pr, gap) : null; r.confirm = gap ? s + n : nextAt; }
+        if (agap || gap) {
+          r.weakLeft = prev === null ? null : !(pr > prev);
+          if (nxt !== null) r.weakRight = !(pr > nxt);
+        }
+        swings.push(r);
+        if (r.term !== "short") {
+          var hit = firstHit(x, r.confirm + 1, pr, true);
+          if (hit >= 0) breaks.push({ swing: s, term: r.term, side: side, idx: hit });
+        }
+      });
+    });
+    swings.sort(function (a, b) { return a.idx - b.idx || (a.side === "high" ? -1 : 1); });
+    breaks.sort(function (a, b) { return a.idx - b.idx || a.swing - b.swing || (a.side < b.side ? -1 : a.side > b.side ? 1 : 0); });
+    return { swings: swings, breaks: breaks };
+  }
+
   function ema(bars, n) {
     var a = 2 / (n + 1), out = new Array(bars.length), prev = null;
     for (var i = 0; i < bars.length; i++) {
@@ -142,8 +250,16 @@
      candle, the two have diverged: bearish for the pair when a high was swept, bullish when a
      low was. Touching the level is not taking it.
 
-     An event reads nothing after its sweep candle, so it never changes once that candle has
-     closed. No event when the index has no candle at the sweep or around the swing (it is shut
+     Whether there is an event, and its levels, is read up to its sweep candle and nothing
+     after, so that never changes once the candle has closed. Each event also says how the
+     index stood to its level: `refSide` ("low" or "high", the side of the index that held),
+     `near` and `nearTime` (the closest the index came to the level between the swing's
+     window and the sweep candle), and what became of the level afterwards, which later
+     candles can still fill in: `takenAt` (the first index candle after the sweep that trades
+     through it) or `lostAt` (the first candle past a jump: the level is not followed across a
+     roll). Both are null while the level still holds.
+
+     No event when the index has no candle at the sweep or around the swing (it is shut
      three hours a day), or when one of `jumps` (times the index reopened on another futures
      contract; `seconds` is the candle length) falls between the swing's window and the end of
      the sweep candle: a level from before a roll says nothing about prices after it. */
@@ -152,7 +268,7 @@
     var jumps = p.jumps || [], len = p.seconds || 0, at = {}, out = [], i, j;
     for (i = 0; i < follow.length; i++) at[follow[i].time] = follow[i];
     function sweep(a, side) {
-      var up = side === "high", price = up ? lead[a].high : lead[a].low, t = -1, k, f;
+      var up = side === "high", price = up ? lead[a].high : lead[a].low, t = -1, k, f, v;
       for (k = a + 1; k < lead.length && k <= a + span; k++) {
         if (up ? lead[k].high > price : lead[k].low < price) { t = k; break; }
       }
@@ -162,16 +278,29 @@
       for (k = a - n; k <= a + n; k++) {
         f = at[lead[k].time];
         if (!f) continue;
-        var v = wantLow ? f.low : f.high;
+        v = wantLow ? f.low : f.high;
         if (level === null || (wantLow ? v < level : v > level)) { level = v; levelTime = f.time; }
       }
       if (level === null) return;
+      var near = null, nearTime = null;
       for (k = a + n + 1; k <= t; k++) {
         f = at[lead[k].time];
-        if (f && (wantLow ? f.low < level : f.high > level)) return;   // the index took its level too
+        if (!f) continue;
+        v = wantLow ? f.low : f.high;
+        if (wantLow ? v < level : v > level) return;   // the index took its level too
+        if (near === null || (wantLow ? v < near : v > near)) { near = v; nearTime = f.time; }
+      }
+      // After the mark: the level is followed until an index candle trades through it, or to the next roll.
+      var takenAt = null, lostAt = null, roll = null;
+      for (k = 0; k < jumps.length; k++) if (jumps[k] >= lead[t].time + len && (roll === null || jumps[k] < roll)) roll = jumps[k];
+      for (k = t + 1; k < lead.length; k++) {
+        if (roll !== null && lead[k].time + len > roll) { lostAt = lead[k].time; break; }
+        f = at[lead[k].time];
+        if (f && (wantLow ? f.low < level : f.high > level)) { takenAt = f.time; break; }
       }
       out.push({ idx: t, swing: a, side: side, dir: up ? "bear" : "bull", price: price, time: lead[a].time,
-        at: lead[t].time, level: level, levelTime: levelTime });
+        at: lead[t].time, level: level, levelTime: levelTime, refSide: wantLow ? "low" : "high",
+        near: near, nearTime: nearTime, takenAt: takenAt, lostAt: lostAt });
     }
     for (i = n; i < lead.length - n; i++) {
       var hi = true, lo = true;
@@ -184,14 +313,39 @@
     }
     return out.sort(function (x, y) { return x.idx - y.idx || x.swing - y.swing; });
   }
-  /* What to draw for smt() events: on the price pane the swept level from the swing to the
-     sweep candle, on the index pane the level it held, from the candle that set it. */
-  function smtSpecs(events) {
-    var main = [], ref = [];
+  /* What to draw for smt() events. `opts`: { follow (default true), now (the time of the
+     newest candle), digits (the index's decimals, default 3) }.
+
+     On the price pane: the swept level from the swing to the sweep candle, labelled with the
+     side that was taken, and a vertical link at the sweep candle. On the index pane: the level
+     that held, from the candle that set it, labelled with the side and by how much the index
+     missed it; the gap between the level and the index's closest approach; and the same link.
+     With `follow`, the held level runs on from the sweep candle to `now` for as long as it
+     holds; once the index takes it the line ends there, the label gives the time (`clock`,
+     which the chart writes in its own zone) and every part of the mark is `faded`. A level
+     lost to a roll ends at that candle and fades too. Labels sit on the outer side of their
+     level: above a high, below a low. */
+  function smtSpecs(events, opts) {
+    var o = opts || {}, follow = o.follow !== false, digits = o.digits == null ? 3 : o.digits, main = [], ref = [];
     events.forEach(function (e) {
-      var id = "smt:" + e.time + ":" + e.side;
-      main.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.price, from: e.time, to: e.at });
-      ref.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.level, from: e.levelTime, to: e.at });
+      var id = "smt:" + e.time + ":" + e.side, taken = follow && e.takenAt != null, lost = follow && !taken && e.lostAt != null;
+      var faded = taken || lost, gap = Math.abs(e.near - e.level);
+      main.push({ k: "smt", id: id, text: "SMT \u00b7 " + e.side + " taken", dir: e.dir, price: e.price, from: e.time, to: e.at,
+        place: e.side === "high" ? "above" : "below", faded: faded });
+      main.push({ k: "smtlink", id: id + ":link", dir: e.dir, time: e.at, faded: faded });
+      if (gap > 0) {
+        ref.push({ k: "smtgap", id: id + ":gap", dir: e.dir, from: e.levelTime, to: e.at,
+          top: Math.max(e.near, e.level), bottom: Math.min(e.near, e.level), faded: faded });
+      }
+      ref.push({ k: "smt", id: id, dir: e.dir, price: e.level, from: e.levelTime, to: e.at,
+        text: taken ? e.refSide + " taken" : e.refSide + " not taken \u00b7 " + (gap > 0 ? "missed by " + gap.toFixed(digits) : "touched"),
+        clock: taken ? e.takenAt : null, place: e.refSide === "low" ? "below" : "above", faded: faded });
+      var end = taken ? e.takenAt : lost ? e.lostAt : o.now;
+      if (follow && end != null && end >= e.at) {
+        ref.push({ k: "smtlive", id: id + ":live", dir: e.dir, price: e.level, from: e.at, to: end,
+          cap: taken ? "cross" : lost ? null : "ring", faded: faded });
+      }
+      ref.push({ k: "smtlink", id: id + ":link", dir: e.dir, time: e.at, faded: faded });
     });
     return { main: main, ref: ref };
   }
@@ -235,14 +389,57 @@
       return out;
     }
     if (name === "structure") {
-      var s = structure(bars, p.strength || 2);
+      var s = structure(bars, p.strength || 2), held = Object.create(null), gone = Object.create(null);
+      if (p.terms) {
+        var tm = terms(bars, { strength: p.strength || 2, anchorBars: p.anchorBars });
+        tm.swings.forEach(function (r) { if (r.term !== "short") held[r.idx + ":" + r.side] = r; });
+        tm.breaks.forEach(function (b) { gone[b.swing + ":" + b.side] = b; });
+      }
+      // ITH / ITL / LTH / LTL; "w" when the swing that rebalanced is not beyond a neighbouring STH.
+      var code = function (r) { return (r.term === "long" ? "LT" : "IT") + (r.side === "high" ? "H" : "L"); };
+      var weak = function (r) { return !!(r.weakLeft || r.weakRight); };
+      var toneOf = function (r) { return r.term === "long" ? "termLong" : weak(r) ? "termWeak" : "term"; };
+      // `termsOnly`: the term levels without the swings indicator — no HH / LH labels, no BOS / MSS.
+      var only = !!p.termsOnly;
       s.swings.forEach(function (x) {
-        out.push({ k: "swing", id: "sw:" + bars[x.idx].time + ":" + x.type, side: x.type, time: bars[x.idx].time,
-          price: x.price, text: x.label || "" });
+        var r = held[x.idx + ":" + x.type];
+        if (only && !r) return;
+        var spec = { k: "swing", id: "sw:" + bars[x.idx].time + ":" + x.type, side: x.type, time: bars[x.idx].time,
+          price: x.price, text: x.label || "" };
+        if (r) {
+          spec.text = code(r) + (weak(r) ? " w" : "") + (x.label && !only ? " · " + x.label : "");
+          spec.tone = toneOf(r);
+        }
+        out.push(spec);
       });
-      s.breaks.forEach(function (b) {
-        out.push({ k: "break", id: "br:" + bars[b.swing].time + ":" + b.dir, text: b.kind, dir: b.dir, price: b.price,
+      var shown = Object.create(null);
+      (only ? [] : s.breaks).forEach(function (b) {
+        var key = b.swing + ":" + (b.dir === "bull" ? "high" : "low"), r = held[key], t = gone[key];
+        var text = b.kind;
+        if (r && t && t.idx === b.idx) { text += " · " + code(r); shown[key] = true; }   // e.g. "MSS · ITL"
+        out.push({ k: "break", id: "br:" + bars[b.swing].time + ":" + b.dir, text: text, dir: b.dir, price: b.price,
           from: bars[b.swing].time, to: bars[b.idx].time });
+      });
+      // A term break that is not also a BOS / MSS of the swing, and the levels still standing:
+      // every LTH / LTL, and the last six ITHs and ITLs on each side.
+      var standing = { high: [], low: [] };
+      Object.keys(held).forEach(function (key) {
+        var r = held[key], t = gone[key], from = bars[r.idx].time;
+        if (t) {
+          if (!shown[key]) {
+            out.push({ k: "break", id: "tb:" + from + ":" + r.side, text: code(r) + " \u2715", dir: r.side === "high" ? "bull" : "bear",
+              price: r.price, from: from, to: bars[t.idx].time });
+          }
+        } else standing[r.side].push(r);
+      });
+      ["high", "low"].forEach(function (side) {
+        var list = standing[side].sort(function (a, b) { return a.idx - b.idx; }), its = 0;
+        for (var j = list.length - 1; j >= 0; j--) {
+          var r = list[j];
+          if (r.term !== "long" && ++its > 6) continue;
+          out.push({ k: "level", id: "tl:" + bars[r.idx].time + ":" + side, text: code(r), tone: toneOf(r),
+            from: bars[r.idx].time, to: end, price: r.price });
+        }
       });
       return out;
     }
@@ -253,7 +450,7 @@
   }
 
   var api = { tradingDay: tradingDay, sessionDays: sessionDays, dayIndex: dayIndex, levelsAtClose: levelsAtClose,
-    fvgs: fvgs, structure: structure, ema: ema, vwap: vwap, smt: smt, smtSpecs: smtSpecs, NAMES: NAMES, run: run };
+    fvgs: fvgs, structure: structure, terms: terms, ema: ema, vwap: vwap, smt: smt, smtSpecs: smtSpecs, NAMES: NAMES, run: run };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ReplayIndicators = api;
 })(this);

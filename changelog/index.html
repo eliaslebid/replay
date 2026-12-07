@@ -38,6 +38,57 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.8.5 — 7 December 2026</h2>
+        <p>Term levels on every timeframe, and on their own.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>Term levels no longer need <em>Swings, BOS and MSS</em>.</strong> They have their own switch; on their own they draw only the ITH / ITL / LTH / LTL labels, the levels still standing and the breaks through them (<em>ITH ✕</em>), without the HH / LH labels or BOS / MSS. With both on, the chart is as before.</li>
+          <li><strong>The LTH anchor can be any longer timeframe</strong>, from M5 to MN, not only D1, W1 or MN: H4 gaps can make the LTHs of an H1 chart. Timeframes not longer than the chart are greyed out, and <em>Auto</em> says what it picks on the chart in front of you. A pick that is too short for one chart of a layout falls back to Auto on that chart only.</li>
+          <li><em>Auto</em> now covers the weekly chart (its LTHs come from monthly gaps) and the 12-hour chart (weekly gaps). Only an MN chart, with nothing longer, has no LTHs.</li>
+        </ul>
+        
+        <h2>0.8.4 — 7 December 2026</h2>
+        <p>An SMT mark says what was taken, shows what was not, and whether it still holds.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>The labels say which side.</strong> On the candles an SMT mark reads <em>SMT · high taken</em> (or <em>low taken</em>); on the index pane the held level reads <em>low not taken · missed by 0.026</em>, with the distance the index stayed away. Labels sit on the outer side of their level.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>The gap is drawn</strong>: a band in the index pane between the held level and the closest the index came to it before the pair's sweep.</li>
+          <li><strong>A held level is followed until it is taken.</strong> A dashed line runs from the sweep candle to the newest candle, ending in a ring, while the index has not traded through the level. When it does, the line ends there with a cross, the label gives the time (<em>low taken 13:00</em>) and the mark fades on both panes. Stepping back before the take shows the level live again; a level is not followed across one of the index's reopen jumps. <em>Follow held levels until taken</em> under the SMT checkbox switches this off.</li>
+          <li><strong>A link between the panes</strong>: a dotted vertical through both at the candle that took the pair's level.</li>
+        </ul>
+        
+        <h2>0.8.3 — 7 December 2026</h2>
+        <p>Five indicators from TradingView, with their settings.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Five TradingView indicators</strong> in the Indicators panel, under <em>TradingView</em>: <em>AG FX - Watermark</em>, <em>WICK.ED Fractals</em>, <em>BTA Trading Indicies AM / PM</em>, <em>BTA Trading Sessions / Opens</em> and <em>BTA Trading Ranges</em>, under the scripts' own spellings. Each has the inputs of the original, input for input, with the same defaults. Like the other indicators they are computed from the revealed bars only. See <a href="../docs/#tradingview">Indicators from TradingView</a>.</li>
+          <li><strong>A settings dialog for each</strong>, behind the gear beside its name: the script's inputs in its own order and groups. A change shows on the chart at once; <strong>Ok</strong> keeps it and switches the indicator on, <strong>Cancel</strong> or <kbd>Esc</kbd> puts the values back. <strong>Reset settings</strong> restores the script's defaults, and <strong>Apply site preset</strong> loads the values the site's author uses (AM / PM has none).</li>
+          <li>What they draw: the watermark's title and subtitle and its date and <em>symbol | timeframe</em> line; the fractals' triangles over swing highs and under swing lows; session boxes on each city's own clock, and the <em>DO</em>, <em>WO</em>, <em>MO</em>, <em>NYM</em>, <em>PDH</em> and <em>PDL</em> opens; the CBDR, Asia and Flout ranges of each New York evening with their size (in pips on a currency pair, in price ticks on gold), deviation levels and prioritization.</li>
+          <li>The watermark and the fractals are ports of their published source; the fractals port is under the Mozilla Public License 2.0, as its original is. The three BTA scripts by beyondtechnicalanalysis are closed-source and were rebuilt from how they behave on TradingView and their public list of inputs, with none of the author's code. The credits are in <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</li>
+        </ul>
+        
+        <h2>0.8.2 — 7 December 2026</h2>
+        <p>Term levels: ICT's intermediate- and long-term highs and lows.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Term levels (ITH / LTH)</strong>, under <em>Swings, BOS and MSS</em> in the Indicators panel. A swing high becomes an <em>ITH</em> when it has a lower swing high on each side, or when it trades into a bearish gap that nothing had entered since it formed; an <em>LTH</em> when it does that to a gap of a longer timeframe, the <em>LTH anchor</em> (Auto: D1 up to the 1-hour chart, W1 up to 4 hours, MN on D1). Lows are the mirror. A weak one, a rebalance that is not above its neighbour, is marked <em>w</em> in a muted colour; the ones still standing run to the newest bar as levels; a BOS or MSS through one names it, as in <em>MSS · ITL</em>. Every label appears only once the candles that make it have printed. See <a href="../docs/#indicators">the indicators table</a>.</li>
+        </ul>
+        
+        <h2>0.8.1 — 7 December 2026</h2>
+        <p>Drawing on the dollar index.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>The drawing tools work on the DXY pane.</strong> With a tool in hand, the pane you press is the pane it draws on, and a drawing stays in the pane it was started in. A drawing made on the index is kept with the index: it is on that pane under every pair and on every timeframe, from the bar it was made on, and follows the drawing sync of a layout. Undo, the style toolbar, lock, hide, Delete, the bin and the Drawings box (where it carries a <em>DXY</em> tag) cover it, the magnet snaps to the index's candles, and it goes and comes back with the pane.</li>
+          <li>On the index pane a range is labelled in index points and percent, and a long or short position only measures: it has no <em>Place order</em> button.</li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+          <li>A right-click under the candles (on the volume or the index pane) opened the limit and stop order menu at a price read off the wrong pane. Orders are now offered over the candles only; under them the menu holds the chart settings.</li>
+        </ul>
+        
         <h2>0.8.0 — 6 December 2026</h2>
         <p>The dollar index under the chart, and SMT divergence.</p>
         <h3>Added</h3>

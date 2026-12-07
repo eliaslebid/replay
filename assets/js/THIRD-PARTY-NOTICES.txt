@@ -43,3 +43,39 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 
 Licensed under the SIL Open Font License, Version 1.1. The licence text is in
 ../fonts/OFL-JetBrainsMono.txt.
+
+================================================================================
+TradingView indicators ported or reimplemented in this folder.
+
+--------------------------------------------------------------------------------
+tvfractals.js — WICK.ED Fractals ("Williams Fractals")
+Original by Mit Nayi (mit-wick), open source on TradingView:
+https://www.tradingview.com/script/2o70sh19-WICK-ED-Fractals/
+
+The original is subject to the terms of the Mozilla Public License 2.0, and so is
+tvfractals.js, which is a port of it and contains nothing else:
+
+  This Source Code Form is subject to the terms of the Mozilla Public License,
+  v. 2.0. If a copy of the MPL was not distributed with this file, You can
+  obtain one at https://mozilla.org/MPL/2.0/.
+
+--------------------------------------------------------------------------------
+tvwatermark.js — AG FX - Watermark
+Original by AGFXTRADING, open source on TradingView:
+https://www.tradingview.com/script/1n1Zab32-AG-FX-Watermark/
+
+tvwatermark.js rebuilds the script's two text tables (title and subtitle; date,
+symbol and timeframe) from its published source, with the same inputs and
+defaults. The source carries no licence header of its own.
+
+--------------------------------------------------------------------------------
+BTA Trading Indicies AM / PM, BTA Trading Sessions / Opens, BTA Trading Ranges
+By beyondtechnicalanalysis on TradingView:
+https://www.tradingview.com/u/beyondtechnicalanalysis/#published-scripts
+https://www.tradingview.com/script/tZy3045w-bta-trading-sessions-opens/
+
+These three scripts are closed-source (protected). tvsessions.js (Sessions /
+Opens and AM / PM) and tvranges.js (Ranges) reimplement their observed
+behaviour and their public input lists (copied into tvschema.js); they contain
+none of the author's code. The names are kept so that the indicators can be
+recognised and credited.

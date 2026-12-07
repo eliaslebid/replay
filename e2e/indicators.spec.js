@@ -131,3 +131,89 @@ test("indicator overlays stay out of the object tree and cannot be selected", as
   expect(await R(page, () => window.__replay.drawings().length)).toBe(0);
   expect(await R(page, () => window.__replay.chart.selection().length)).toBe(0);
 });
+
+test("term levels: ITH / LTH labels and levels as IND.terms gives them, an anchor setting, remembered", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=1h&from=2025-03-04&at=900");
+  await turnOn(page, ["indStructure", "indTerms"]);
+  const got = await R(page, () => {
+    const r = window.__replay, o = r.ind(), bars = r.S.display.slice(-1500), p = r.session.prefs.ind;
+    const anchor = window.ReplayTransform.fold(r.S.context.concat(r.S.bars.slice(0, r.S.cursor + 1)), "D");
+    const want = window.ReplayIndicators.run("structure", bars, { strength: p.swing, terms: true, anchorBars: anchor });
+    return { same: JSON.stringify(want.map((x) => x.id + x.text).sort()) === JSON.stringify(o.map((x) => x.id + x.text).sort()),
+      labels: o.filter((x) => x.k === "swing").map((x) => x.text), levels: o.filter((x) => x.k === "level").map((x) => x.text) };
+  });
+  expect(got.same).toBe(true);
+  expect(got.labels.some((t) => /^ITH/.test(t))).toBe(true);
+  expect(got.labels.some((t) => /^ITL/.test(t))).toBe(true);
+  expect(got.labels.some((t) => /^LT[HL]/.test(t))).toBe(true);
+  expect(got.levels.length).toBeGreaterThan(0);
+  await page.click("#indBtn");
+  await page.selectOption("#indTermsAnchor", "1w");
+  await page.keyboard.press("Escape");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("1w");
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await page.click("#indBtn");
+  await expect(page.locator("#indTerms")).toBeChecked();
+  await expect(page.locator("#indTermsAnchor")).toHaveValue("1w");
+  // Term levels stand alone: with the swings off, only the term labels, levels and breaks remain.
+  await page.uncheck("#indStructure");
+  await expect(page.locator("#indTerms")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  const alone = await R(page, () => window.__replay.ind().map((x) => x.k + ":" + (x.text || "")));
+  expect(alone.some((t) => /^swing:(IT|LT)[HL]( w)?$/.test(t))).toBe(true);
+  expect(alone.some((t) => /HH|HL|LH|LL|BOS|MSS/.test(t))).toBe(false);
+  await page.click("#indBtn");
+  await page.uncheck("#indTerms");
+  await expect(page.locator("#indTermsAnchor")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect(await R(page, () => window.__replay.ind().length)).toBe(0);
+});
+
+test("term levels are off by default and never ahead of the clock", async ({ page }) => {
+  await open(page);
+  await turnOn(page, ["indStructure"]);
+  expect(await R(page, () => window.__replay.ind().some((x) => /^(IT|LT)[HL]/.test(x.text || "")))).toBe(false);
+  await turnOn(page, ["indTerms"]);
+  for (let k = 0; k < 3; k++) {
+    const late = await R(page, () => {
+      const now = window.__replay.session.clockTs;
+      return window.__replay.ind().filter((o) => [o.from, o.to, o.time].some((t) => t != null && t > now)).length;
+    });
+    expect(late).toBe(0);
+    await page.click("#next10");
+  }
+});
+
+test("term levels work on every timeframe: any longer anchor, Auto where the pick is too short", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=1h&from=2025-03-04&at=900");
+  await turnOn(page, ["indStructure", "indTerms"]);
+  const menu = () => R(page, () => {
+    const sel = document.getElementById("indTermsAnchor");
+    return { value: sel.value, auto: sel.options[0].textContent,
+      enabled: Array.from(sel.options).filter((o) => !o.disabled).map((o) => o.value) };
+  });
+  const terms = () => R(page, () => window.__replay.ind().filter((o) => /^(IT|LT)[HL]/.test(o.text || "")).map((o) => o.text.slice(0, 3)));
+  let m = await menu();
+  expect(m.auto).toBe("Auto (D1)");
+  expect(m.enabled).toEqual(["auto", "2h", "3h", "4h", "12h", "1d", "1w", "1M"]);
+  // An intraday anchor: H4 gaps make the LTHs of an H1 chart.
+  await page.click("#indBtn");
+  await page.selectOption("#indTermsAnchor", "4h");
+  await page.keyboard.press("Escape");
+  expect((await terms()).some((t) => t.startsWith("LT"))).toBe(true);
+  // Every chart timeframe draws ITHs; an H4 pick is too short for H4, D1 and W1, so Auto is used.
+  for (const [tf, auto] of [["5m", "D1"], ["15m", "D1"], ["4h", "W1"], ["1d", "MN"], ["1w", "MN"]]) {
+    await page.selectOption("#tf", tf);
+    await page.click("#indBtn");
+    m = await menu();
+    await page.keyboard.press("Escape");
+    expect(m.auto, tf).toBe("Auto (" + auto + ")");
+    // W1 has only the ~10 candles of the loaded history, too few to be sure of an ITH.
+    if (tf !== "1w") expect((await terms()).some((x) => x.startsWith("IT")), tf).toBe(true);
+    if (tf === "1d" || tf === "1w") expect(m.value, tf).toBe("auto");
+  }
+  await page.selectOption("#tf", "1M");
+  await page.click("#indBtn");
+  expect((await menu()).auto).toBe("Auto (none)");
+});

@@ -2258,7 +2258,8 @@ const IND_INPUTS = { indAsia: "checkbox", indPdhl: "checkbox", indMidnight: "che
 const indRows = (page) => R(page, () => [...document.querySelectorAll("#indMenu .irow")].filter((r) => r.offsetWidth > 0)
   .map((r) => r.querySelector(".irow-name").textContent.trim()));
 const indHeads = (page) => R(page, () => [...document.querySelectorAll("#indMenu .mh")].filter((h) => h.offsetWidth > 0).map((h) => h.textContent.trim()));
-const ALL_ROWS = ["Asia range", "Prior day high / low", "Midnight open", "Fair value gaps", "Swings, BOS and MSS", "EMA", "VWAP", "SMT divergence (DXY)"];
+const TV_ROWS = ["AG FX - Watermark", "WICK.ED Fractals", "BTA Trading Indicies AM / PM", "BTA Trading Sessions / Opens", "BTA Trading Ranges"];
+const ALL_ROWS = ["Asia range", "Prior day high / low", "Midnight open", "Fair value gaps", "Swings, BOS and MSS", "Term levels (ITH / LTH)", "EMA", "VWAP", "SMT divergence (DXY)"].concat(TV_ROWS);
 
 test("the indicators panel: its eleven inputs are there before it opens; it opens under its button with groups, rows and switches; a switch draws and the chip counts", async ({ page }) => {
   await open(page);
@@ -2281,7 +2282,7 @@ test("the indicators panel: its eleven inputs are there before it opens; it open
   expect(g.right).toBeLessThanOrEqual(g.vw);
   expect(g.bottom).toBeLessThanOrEqual(g.vh);
   // the groups, the rows in today's order, each a dot, a name and its checkbox drawn as a switch at the right
-  expect(await indHeads(page)).toEqual(["Sessions", "Price action", "Lines", "Intermarket"]);
+  expect(await indHeads(page)).toEqual(["Sessions", "Price action", "Lines", "Intermarket", "TradingView"]);
   expect(await indRows(page)).toEqual(ALL_ROWS);
   const shape = await R(page, () => [...document.querySelectorAll("#indMenu .irow")].map((r) => {
     const sw = r.lastElementChild;
@@ -2878,4 +2879,349 @@ test("the trade entry's figures carry their full text as a title; a stored trade
   await page.keyboard.press("Escape");
   await R(page, () => window.__replay.openTrade(1));
   await expect(fig("MFE / MAE")).toHaveText("0.0R / 0.0R");
+});
+
+/* ---- main 0.8.1–0.8.4 in the redesign: term levels, held SMT levels, the TradingView ports ---- */
+const rowOf = (page, id) => page.locator("#indMenu .irow", { has: page.locator("#" + id) });
+
+test("the indicators panel holds term levels, held SMT levels and the five TradingView ports: switches at the right, searchable, counted", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  expect(await R(page, () => window.ReplayTvSchema.LIST.map((x) => x.name))).toEqual(TV_ROWS);
+  // the sub-options are parameters of their rows, with their full names for the screen reader
+  await expect(rowOf(page, "indTerms").locator('.ui-select[data-for="indTermsAnchor"]')).toBeVisible();
+  await expect(rowOf(page, "indStructure").locator(".irow-param")).toHaveCount(1);
+  await expect(rowOf(page, "indStructure").locator("#indSwing")).toHaveAttribute("title", "Also the swings the term levels are made of");
+  await expect(rowOf(page, "indSmt").locator("#indSmtFollow")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Term levels (ITH / LTH)" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^LTH anchor: / })).toHaveCount(1);
+  await expect(page.getByRole("checkbox", { name: "Follow held levels until taken" })).toHaveCount(1);
+  await expect(rowOf(page, "indTerms").locator("label[for=indTermsAnchor]")).toHaveText("LTH");
+  await expect(rowOf(page, "indSmt").locator("label[for=indSmtFollow]")).toHaveText("follow");
+  // one TradingView row per port in main's order: dot, name, gear, switch at the right
+  const tv = await R(page, () => window.ReplayTvSchema.LIST.map((x) => {
+    const sw = document.getElementById("tvOn-" + x.id), row = sw.closest(".irow"), gear = document.getElementById("tvSet-" + x.id);
+    const r = row.getBoundingClientRect(), s = sw.getBoundingClientRect(), g = gear.getBoundingClientRect();
+    return { last: row.lastElementChild === sw, sw: sw.classList.contains("ui-switch"), right: r.right - s.right < 16, gearBefore: g.right <= s.left,
+      inRow: row.contains(gear) && gear.classList.contains("tvgear"), title: gear.getAttribute("title"), label: gear.getAttribute("aria-label"),
+      icon: gear.querySelectorAll("svg.ic").length, dot: row.style.getPropertyValue("--dot"), fits: r.right <= row.parentNode.getBoundingClientRect().right + 0.5 }; }));
+  for (const [i, x] of tv.entries()) {
+    expect(x).toEqual({ last: true, sw: true, right: true, gearBefore: true, inRow: true, title: "Settings", label: "Settings of " + TV_ROWS[i], icon: 1, dot: "var(--t3)", fits: true });
+  }
+  // nothing runs sideways in the panel
+  expect(await R(page, () => { const l = document.getElementById("indList"); return l.scrollWidth - l.clientWidth; })).toBeLessThanOrEqual(0);
+  // searchable by name, under its caption
+  await page.fill("#indSearch", "fractals");
+  expect(await indRows(page)).toEqual(["WICK.ED Fractals"]);
+  expect(await indHeads(page)).toEqual(["TradingView"]);
+  await page.fill("#indSearch", "bta");
+  expect(await indRows(page)).toEqual(TV_ROWS.slice(2));
+  await page.fill("#indSearch", "");
+  // counted by the chip, with the panel's own switches; a parameter is not an indicator
+  await page.check("#tvOn-fractals");
+  expect(await R(page, () => window.__replay.session.prefs.tv.fractals.on)).toBe(true);
+  await expect(page.locator("#indCount")).toHaveText(/^1\b/);
+  await expect(rowOf(page, "tvOn-fractals")).toHaveClass(/is-on/);
+  await page.check("#indSmt");
+  await expect(page.locator("#indCount")).toHaveText(/^2\b/);
+  await page.uncheck("#indSmtFollow");
+  expect(await R(page, () => window.__replay.session.prefs.ind.smtFollow)).toBe(false);
+  await expect(page.locator("#indCount")).toHaveText(/^2\b/);
+  await page.keyboard.press("Escape");
+  // reloaded, the chip counts what was stored
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator("#indCount")).toHaveText(/^2\b/);
+});
+
+test("the LTH anchor is a kit dropdown in the Term levels row that follows selectOption and upstream's option list; off while Term levels is off; a crowded row wraps its parameter under the name", async ({ page }) => {
+  await open(page, "/app/?sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#indBtn");
+  const btn = page.locator('#indMenu .ui-select[data-for="indTermsAnchor"]');
+  await expect(btn).toHaveText("Auto (W1)");
+  // Term levels is off: the anchor is disabled; Swings has no say any more
+  await expect(page.locator("#indTerms")).not.toBeChecked();
+  await expect(page.locator("#indTerms")).toBeEnabled();
+  await expect(btn).toBeDisabled();
+  await page.check("#indTerms");
+  await expect(btn).toBeEnabled();
+  expect(await R(page, () => window.__replay.session.prefs.ind.terms)).toBe(true);
+  // the native select drives the button, and the stored setting follows
+  await page.selectOption("#indTermsAnchor", "1d");
+  await expect(btn).toHaveText("D1");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("1d");
+  // the title upstream sets is the button's tooltip text
+  await expect(page.locator("#indTermsAnchor")).toHaveAttribute("title", "The timeframe whose gaps make a long-term high or low");
+  await expect(btn).toHaveAttribute("title", "The timeframe whose gaps make a long-term high or low");
+  // the Term levels row is too full for one line: its parameter goes under the name, its switch stays on the name's line at the right
+  const g = await R(page, () => {
+    const row = document.getElementById("indTerms").closest(".irow"), name = row.querySelector(".irow-name").getBoundingClientRect();
+    const sw = document.getElementById("indTerms").getBoundingClientRect(), dd = row.querySelector(".ui-select").getBoundingClientRect(), r = row.getBoundingClientRect();
+    const text = row.querySelector(".irow-text");
+    return { below: dd.top >= name.bottom - 1, swLine: Math.abs((sw.top + sw.bottom) / 2 - (name.top + name.bottom) / 2) < 3,
+      swRight: r.right - sw.right < 16, ddIn: dd.right <= r.right + 0.5, whole: text.scrollWidth <= text.clientWidth };
+  });
+  expect(g).toEqual({ below: true, swLine: true, swRight: true, ddIn: true, whole: true });
+  // a row with room keeps its parameter on its own line
+  const fvg = await R(page, () => { const row = document.getElementById("indFvg").closest(".irow"), n = row.querySelector(".irow-name").getBoundingClientRect(),
+    p = document.getElementById("indFvgFilled").getBoundingClientRect(); return Math.abs((p.top + p.bottom) / 2 - (n.top + n.bottom) / 2) < 3; });
+  expect(fvg).toBe(true);
+  await page.uncheck("#indTerms");
+  await expect(btn).toBeDisabled();
+});
+
+/* The ranges dialog through the gear, with its values reset: the stored settings after an edit and Ok. */
+async function tvEdit(page, edit) {
+  await page.click("#indBtn");
+  await page.click("#tvSet-ranges");
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  await page.click("#tvReset");
+  await edit();
+  await page.click("#tvOk");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+  return R(page, () => window.__replay.session.prefs.tv.ranges);
+}
+
+test("a TradingView gear opens its settings in the shared dialog look, docked at the chart's top right, with the kit's controls only", async ({ page }) => {
+  await open(page);
+  for (const state of ["open", "closed"]) {
+    if (state === "closed") await dockBtn(page, "order").click();
+    await page.click("#indBtn");
+    await page.click("#tvSet-ranges");
+    const dlg = page.locator("#tvDlg");
+    await expect(dlg).toBeVisible();
+    await expect(page.locator("#indMenu")).toBeHidden();
+    await expect(dlg).toHaveClass(/\bdlg\b/);
+    await expect(dlg.locator("> header h2")).toHaveText("BTA Trading Ranges");
+    await expect(page.locator("#tvDlg h2")).toHaveCount(1);
+    await expect(dlg.locator("> header .dlg-x")).toBeVisible();
+    // the close button is the redesign's: an x icon, named, with its key in the tooltip
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("aria-label", "Close");
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("title", "Close (Esc)");
+    await expect(dlg.locator("> header .dlg-x")).toHaveAttribute("data-icon", "x");
+    await expect(dlg.locator("> header .dlg-x svg.ic")).toHaveCount(1);
+    await expect(dlg.locator("> header .dlg-x kbd")).toHaveCount(0);
+    // the focus starts in the body, on its first field, so Enter does not cancel
+    expect(await R(page, () => { const a = document.activeElement, b = document.querySelector("#tvDlg .dlg-body");
+      const first = [...b.querySelectorAll("input, button, select")].find((n) => !n.classList.contains("ui-native") && !n.disabled && n.offsetWidth > 0);
+      return a === first && b.contains(a); })).toBe(true);
+    await expect(dlg.locator(".tvcredit a")).toBeVisible();
+    await expect(dlg.locator("> .dlg-body h3").first()).toHaveText("History");
+    await expect(dlg.locator("> footer #tvReset")).toBeVisible();
+    await expect(dlg.locator("> footer #tvPreset")).toBeVisible();
+    await expect(dlg.locator("> footer .dlg-acts #tvCancel")).toHaveText("Cancel");
+    await expect(dlg.locator("> footer .dlg-acts #tvOk")).toBeVisible();
+    // only the body scrolls; the page is not dimmed
+    const g = await R(page, () => { const d = document.getElementById("tvDlg"), b = d.querySelector(".dlg-body");
+      return { dlg: d.getBoundingClientRect().right, top: d.getBoundingClientRect().top, bottom: d.getBoundingClientRect().bottom, vh: innerHeight,
+        chart: document.querySelector(".chartwrap").getBoundingClientRect().right, scrolls: b.scrollHeight > b.clientHeight,
+        overflow: getComputedStyle(b).overflowY, backdrop: getComputedStyle(d, "::backdrop").backgroundColor }; });
+    expect(Math.abs(g.chart - 16 - g.dlg), state + " " + JSON.stringify(g)).toBeLessThanOrEqual(2);
+    expect(g.bottom).toBeLessThanOrEqual(g.vh);
+    expect(g.overflow).toBe("auto");
+    expect(g.backdrop).toBe("rgba(0, 0, 0, 0)");
+    // nothing native on show: no browser dropdown, no colour well, no default checkbox
+    const loose = await R(page, (sel) => [...document.querySelectorAll("#tvDlg " + sel)]
+      .filter((n) => !n.classList.contains("ui-native") || n.getBoundingClientRect().width > 1).map((n) => n.id), NATIVE);
+    expect(loose).toEqual([]);
+    expect(await R(page, () => [...document.querySelectorAll("#tvDlg input[type=checkbox]")].every((n) => getComputedStyle(n).appearance === "none"))).toBe(true);
+    expect(await page.locator("#tvDlg .ui-select").count()).toBe(24);
+    expect(await page.locator("#tvDlg .ui-color").count()).toBe(18);
+    // an opacity sits tight beside its swatch, with its unit
+    const a = await R(page, () => { const sw = document.querySelector('#tvDlg .ui-color[data-for="tv-ranges-in_6"]').getBoundingClientRect(),
+      al = document.getElementById("tv-ranges-in_6-a"), r = al.getBoundingClientRect(), u = al.parentNode.querySelector(".u");
+      return { gap: r.left - sw.right, mid: Math.abs((r.top + r.bottom) / 2 - (sw.top + sw.bottom) / 2), unit: u ? u.textContent : null, unitAfter: u ? u.getBoundingClientRect().left >= r.left : false }; });
+    expect(a.gap).toBeGreaterThanOrEqual(0);
+    expect(a.gap).toBeLessThanOrEqual(8);
+    expect(a.mid).toBeLessThan(2);
+    expect(a.unit).toBe("%");
+    expect(a.unitAfter).toBe(true);
+    await page.click("#tvDlg .dlg-x");
+    await expect(page.locator("#tvDlg")).toBeHidden();
+    expect(await R(page, () => window.__replay.session.prefs.tv.ranges.on)).toBe(false);   // the close button cancels
+  }
+});
+
+test("in the TradingView settings a kit dropdown and a palette swatch store exactly what the native controls store", async ({ page }) => {
+  await open(page);
+  const native = await tvEdit(page, async () => {
+    await page.selectOption("#tv-ranges-in_7", "3");
+    await page.locator("#tv-ranges-in_6").fill("#c2384a");
+  });
+  expect(native.v.in_7).toBe(3);
+  const kit = await tvEdit(page, async () => {
+    const btn = page.locator('#tvDlg .ui-select[data-for="tv-ranges-in_7"]');
+    await btn.click();
+    const list = page.locator(".ui-pop [role=listbox]");
+    await expect(list).toBeVisible();
+    // the list is inside the dialog's top layer, so it shows above the dialog and takes the click
+    expect(await R(page, () => { const p = document.querySelector(".ui-pop"), r = p.getBoundingClientRect();
+      return !!p.closest("#tvDlg") && p.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+    await list.locator("[role=option]", { hasText: /^3$/ }).click();
+    await expect(btn).toHaveText("3");
+    const sw = page.locator('#tvDlg .ui-color[data-for="tv-ranges-in_6"]');
+    await sw.click();
+    const pal = page.locator(".ui-pal-pop");
+    await expect(pal).toBeVisible();
+    expect(await R(page, () => { const p = document.querySelector(".ui-pal-pop"), b = p.querySelector('[data-c="#c2384a"]').getBoundingClientRect();
+      return !!p.closest("#tvDlg") && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === p.querySelector('[data-c="#c2384a"]'); })).toBe(true);
+    await pal.locator('[data-c="#c2384a"]').click();
+    await expect(page.locator(".ui-pal-pop")).toHaveCount(0);
+    await expect(page.locator("#tv-ranges-in_6")).toHaveValue("#c2384a");
+  });
+  expect(kit).toEqual(native);
+});
+
+test("a drawing made on the DXY pane carries the index's tag in the Drawings list, and its row still fits", async ({ page }) => {
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await open(page, "/app/?sym=EURUSD&tf=15m&from=2026-11-30&at=120");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await page.click("#dxyBtn");
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].refShown), { timeout: 15000 }).toBeGreaterThan(0);
+  const ref = async () => R(page, () => { const p = window.__replay.paneChart(0), s = p.getSize("ref"), h = document.querySelector("#panes .pane").firstElementChild.getBoundingClientRect();
+    return s && s.height > 0 ? { x: h.x, y: h.y + s.top, width: h.width, height: s.height } : null; });
+  await expect.poll(async () => !!(await ref())).toBe(true);
+  const b = await ref();
+  await panel(page, "drawings");
+  await require("./arm").arm(page, "horizontalStraightLine");
+  await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
+  await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.5);
+  await expect(page.locator("#tree li")).toHaveCount(1);
+  const row = page.locator("#tree li[data-ref]");
+  await expect(row.locator(".tref")).toHaveText("DXY");
+  const g = await row.evaluate((li) => { const r = li.getBoundingClientRect(), t = li.querySelector(".tref"), n = li.querySelector(".tname").getBoundingClientRect(), tr = t.getBoundingClientRect(),
+    bs = [...li.querySelectorAll("button[data-act]")].map((x) => x.getBoundingClientRect()), s = getComputedStyle(t);
+    return { buttonsIn: bs.length === 3 && bs.every((x) => x.right <= r.right + 0.5 && x.width >= 20), afterName: tr.left >= n.left, beforeButtons: tr.right <= bs[0].left,
+      whole: t.scrollWidth <= t.clientWidth + 0.5, border: s.borderTopStyle }; });
+  expect(g.buttonsIn).toBe(true);
+  expect(g.afterName).toBe(true);
+  expect(g.beforeButtons).toBe(true);
+  expect(g.whole).toBe(true);
+  expect(g.border).toBe("solid");
+  expect(await sideways(page)).toEqual([]);
+});
+
+/* ---- 0.8.5: the anchor dropdown inside the indicators popover ---- */
+async function anchorList(page) {
+  await page.check("#indTerms");
+  const btn = page.locator('#indMenu .ui-select[data-for="indTermsAnchor"]');
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  return btn;
+}
+
+test("the LTH anchor opens its list above the open indicators panel; the list is upstream's options, disabled ones greyed and not pickable", async ({ page }) => {
+  await open(page, "/app/?sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#indBtn");
+  const btn = await anchorList(page);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "true");
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  // the kit list is the native list, option for option, disabled for disabled
+  const native = await R(page, () => [...document.getElementById("indTermsAnchor").options].map((o) => [o.textContent, o.disabled]));
+  const kit = await R(page, () => [...document.querySelectorAll(".ui-pop [role=listbox] [role=option]")].map((o) => [o.textContent.trim(), o.disabled]));
+  expect(kit).toEqual(native);
+  expect(native[0][0]).toBe("Auto (W1)");
+  expect(native.filter((o) => o[1]).length).toBeGreaterThan(3);   // M5 … H4 are not longer than H4
+  // above the panel: the list takes the press at its middle
+  expect(await R(page, () => { const pops = [...document.querySelectorAll(".ui-pop")], l = pops.find((p) => p.querySelector("[role=listbox]")), r = l.getBoundingClientRect();
+    return pops.length === 2 && l.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+  // a greyed option cannot be picked
+  await page.locator(".ui-pop [role=option]", { hasText: /^H1$/ }).click({ force: true });
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("auto");
+  // picking stores it, closes the list, gives the focus back to the button, and the panel stays open
+  await page.locator(".ui-pop [role=option]", { hasText: /^D1$/ }).click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(btn).toBeFocused();
+  await expect(btn).toHaveText("D1");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("1d");
+  // the list is rebuilt from the options upstream writes: a D1 chart greys D1 and reads Auto (MN)
+  await page.keyboard.press("Escape");
+  await page.selectOption("#tf", "1d");
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await page.click("#indBtn");
+  await expect(btn).toHaveText("Auto (MN)");
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=option]").first()).toHaveText("Auto (MN)");
+  await expect(page.locator(".ui-pop [role=option]", { hasText: /^D1$/ })).toBeDisabled();
+  await expect(page.locator("#indTermsAnchor")).toHaveAttribute("title", "D1 is not longer than this chart, so Auto is used here.");
+});
+
+test("in the indicators panel Escape closes the anchor list first and the panel next; a press in the panel closes only the list; a press outside closes both", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  const btn = await anchorList(page);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(btn).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indBtn")).toBeFocused();
+  // a press inside the panel, outside the list
+  await page.click("#indBtn");
+  await anchorList(page);
+  await page.locator("#indMenu .ind-title").click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeVisible();
+  // a press outside both
+  await btn.click();
+  await expect(page.locator(".ui-pop [role=listbox]")).toBeVisible();
+  const c = await page.locator("#chart").boundingBox();
+  await page.mouse.click(c.x + 60, c.y + c.height - 80);
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "false");
+  // a second popover elsewhere still replaces the first, as before
+  await page.click("#indBtn");
+  await page.locator('.ui-select[data-for="tz"]').click();
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator(".ui-pop")).toHaveCount(1);
+});
+
+test("the count chip counts only switches that are on and can be: VWAP stored on without volume is not counted", async ({ page }) => {
+  for (const glob of ["**/data/EURUSD/**/*.json", "**/data/EURUSD/*.json"]) {
+    await page.route(glob, async (route) => {
+      const res = await route.fetch(), body = await res.json();
+      delete body.v; delete body.vd;
+      await route.fulfill({ response: res, json: body });
+    });
+  }
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("e2e")) {
+      localStorage.clear(); sessionStorage.setItem("e2e", "1");
+    }
+  });
+  await page.goto("/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await R(page, () => { const r = window.__replay; r.session.prefs.ind.vwap = true; r.session.prefs.ind.fvg = true; });
+  await page.click("#indBtn");
+  await expect(page.locator("#indVwap")).toBeChecked();
+  await expect(page.locator("#indVwap")).toBeDisabled();
+  await expect(rowOf(page, "indVwap")).not.toHaveClass(/is-on/);
+  await expect(rowOf(page, "indFvg")).toHaveClass(/is-on/);
+  await expect(page.locator("#indCount")).toHaveText(/^1\b/);
+});
+
+test("Escape with a palette open in the TradingView settings closes the palette only; a second Escape cancels, the settings stay, the focus goes back", async ({ page }) => {
+  await open(page);
+  const before = await R(page, () => JSON.stringify(window.__replay.session.prefs.tv.ranges));
+  await page.click("#indBtn");
+  await page.click("#tvSet-ranges");
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  await page.locator('#tvDlg .ui-color[data-for="tv-ranges-in_6"]').click();
+  await expect(page.locator(".ui-pal-pop")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ui-pal-pop")).toHaveCount(0);
+  await expect(page.locator("#tvDlg")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#tvDlg")).toBeHidden();
+  expect(await R(page, () => JSON.stringify(window.__replay.session.prefs.tv.ranges))).toBe(before);
+  // the gear closed the panel and the panel gave the focus to its button: it is there after the dialog
+  await expect(page.locator("#indBtn")).toBeFocused();
 });

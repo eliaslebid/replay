@@ -132,3 +132,71 @@ test("the trading day rolls at 18:00 New York, in winter and in summer", () => {
   assert.equal(at("2025-07-08T21:59:00Z"), at("2025-07-08T15:00:00Z"));       // 17:59 EDT
   assert.equal(at("2025-07-08T22:00:00Z"), at("2025-07-08T15:00:00Z") + 1);   // 18:00 EDT
 });
+
+/* --- swing terms (detection.terms) ---------------------------------------------------- */
+const T = require("../assets/js/transform.js");
+function rowsOf(block, kind) { const keys = FX.termKeys[kind]; return block[kind].map((r) => Object.fromEntries(keys.map((k, i) => [k, r[i]]))); }
+function folded(bars, unit) { return T.fold(bars, unit === "3600" ? 3600 : unit).map((b) => ({ time: b.time, high: b.high, low: b.low })); }
+
+for (const w of WINDOWS) {
+  test(w.name + ": the anchor candles fold as detection.terms folds them", () => {
+    for (const unit of ["D", "3600"]) {
+      assert.deepEqual(folded(w.bars, unit).map((b) => [b.time, b.high, b.low]), w.want.anchors[unit], unit);
+    }
+  });
+
+  test(w.name + ": swing terms match detection.terms", () => {
+    for (const key of Object.keys(w.want.terms)) {
+      const [n, unit, from] = key.split(":");
+      const start = from ? +from.slice(4) : 0;
+      const got = I.terms(w.bars.slice(start), { strength: +n, anchorBars: unit === "none" ? null : folded(w.bars, unit) });
+      assert.deepEqual(got.swings.filter((s) => s.term !== "short"), rowsOf(w.want.terms[key], "swings"), key);
+      assert.deepEqual(got.breaks, rowsOf(w.want.terms[key], "breaks"), key + " breaks");
+    }
+  });
+}
+
+test("swing terms: a label never changes once it is known", () => {
+  const bars = WINDOWS[0].bars;
+  for (const [n, unit] of [[1, "3600"], [2, "D"]]) {
+    const full = I.terms(bars, { strength: n, anchorBars: folded(bars, unit) });
+    for (const k of [120, 700, 1333, 2100, bars.length - 2]) {
+      const part = bars.slice(0, k + 1);
+      const got = I.terms(part, { strength: n, anchorBars: folded(part, unit) });
+      const want = full.swings.filter((s) => s.term !== "short" && s.confirm <= k).map((s) => {
+        if (s.nextAt === null || s.nextAt <= k) return s;
+        const drop = { both: "rebalance", nested: null };
+        const fix = (r) => (r in drop ? drop[r] : r);
+        return Object.assign({}, s, { nextAt: null, weakRight: null, reason: fix(s.reason), ithReason: fix(s.ithReason) });
+      });
+      assert.deepEqual(got.swings.filter((s) => s.term !== "short"), want, n + ":" + unit + " at " + k);
+      assert.deepEqual(got.breaks, full.breaks.filter((b) => b.idx <= k));
+    }
+  }
+});
+
+test("the structure overlay draws terms: labels, levels still standing, breaks through them", () => {
+  const bars = WINDOWS[0].bars.slice(0, 1500), end = bars[bars.length - 1].time;
+  const anchorBars = folded(bars, "3600");
+  const plain = I.run("structure", bars, { strength: 1 });
+  const list = I.run("structure", bars, { strength: 1, terms: true, anchorBars });
+  const ids = list.map((o) => o.id);
+  assert.equal(new Set(ids).size, ids.length);
+  list.forEach((o) => [o.from, o.to, o.time].forEach((t) => { if (t != null) assert.ok(t <= end); }));
+  const labels = list.filter((o) => o.k === "swing");
+  assert.equal(labels.length, plain.filter((o) => o.k === "swing").length);
+  assert.ok(labels.some((o) => /^ITH( w)? · (HH|LH)$/.test(o.text) && o.tone));
+  assert.ok(labels.some((o) => /^LT[HL]/.test(o.text) && o.tone === "termLong"));
+  assert.ok(labels.some((o) => / w/.test(o.text) && o.tone === "termWeak"));
+  assert.ok(list.some((o) => o.k === "break" && /^(BOS|MSS) · (IT|LT)[HL]$/.test(o.text)));
+  const levels = list.filter((o) => o.k === "level");
+  assert.ok(levels.length > 0 && levels.every((o) => o.to === end && /^(IT|LT)[HL]$/.test(o.text) && o.tone));
+  for (const side of ["H", "L"]) assert.ok(levels.filter((o) => o.text === "IT" + side).length <= 6);
+  assert.deepEqual(plain, I.run("structure", bars, { strength: 1, terms: false, anchorBars }));
+  // Without the swings indicator: the term swings only, no HH / LH, no BOS / MSS, every break its own.
+  const only = I.run("structure", bars, { strength: 1, terms: true, anchorBars, termsOnly: true });
+  assert.ok(only.every((o) => !/HH|HL|LH|LL|BOS|MSS/.test(o.text || "")));
+  assert.equal(only.filter((o) => o.k === "swing").length, labels.filter((o) => o.tone).length);
+  assert.ok(only.some((o) => o.k === "break" && / \u2715$/.test(o.text)));
+  assert.deepEqual(only.filter((o) => o.k === "level"), levels);
+});

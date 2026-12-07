@@ -139,6 +139,76 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
       await shot("116-trade-1280-" + theme); await page.keyboard.press("Escape");
     }
   }
+  // `node e2e/shots.js <dir> <port> mainmerge`: main's 0.8.x features in the redesign (A0-…).
+  if (process.argv[4] === "mainmerge") { await mainMerge(); await browser.close(); return; }
+  async function mainMerge() {
+    const open = async () => { await page.click("#indBtn"); await page.waitForSelector(".ui-ind #indMenu"); await page.waitForTimeout(200); };
+    const fresh = async (q) => { await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app(q); };
+    const theme = async () => { await page.click("#themeBtn"); await page.waitForTimeout(300); };
+    const gear = async (id) => { await open(); await page.click("#tvSet-" + id); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await fresh();
+    await open(); await shot("A0-panel-dark");
+    await page.locator("#indList").evaluate((n) => { n.closest(".ui-pop").scrollTop = 1e4; }); await page.waitForTimeout(100); await shot("A1-panel-dark-scrolled");
+    await page.check("#indStructure"); await page.check("#indTerms"); await page.check("#tvOn-fractals");
+    await page.locator("#indList").evaluate((n) => { n.closest(".ui-pop").scrollTop = 0; }); await page.waitForTimeout(300); await shot("A2-panel-swings-terms-on");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300); await shot("A3-chart-terms-on");
+    await theme(); await open(); await shot("A4-panel-light"); await page.keyboard.press("Escape"); await theme();
+    await page.setViewportSize({ width: 1280, height: 800 }); await app();
+    await open(); await shot("A5-panel-1280"); await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 800, height: 900 }); await app();
+    await open(); await shot("A6-panel-800"); await page.keyboard.press("Escape");
+    // the settings of two ports: ranges (colours and dropdowns), watermark (texts and dropdowns)
+    await page.setViewportSize({ width: 1600, height: 950 }); await fresh();
+    await gear("ranges"); await shot("B0-ranges-dark");
+    await page.click('#tvDlg .ui-color[data-for="tv-ranges-in_6"]'); await page.waitForTimeout(250); await shot("B1-ranges-palette");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    await page.click('#tvDlg .ui-select[data-for="tv-ranges-in_7"]'); await page.waitForTimeout(250); await shot("B2-ranges-dropdown");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+    await page.locator("#tvDlg .dlg-body").evaluate((n) => { n.scrollTop = 1e4; }); await page.waitForTimeout(100); await shot("B3-ranges-scrolled");
+    await page.click("#tvCancel");
+    await theme(); await gear("ranges"); await shot("B4-ranges-light");
+    await page.click('#tvDlg .ui-select[data-for="tv-ranges-in_2"]'); await page.waitForTimeout(250); await shot("B5-ranges-light-dropdown");
+    await page.keyboard.press("Escape"); await page.click("#tvCancel"); await theme();
+    await page.click('#dock button[data-panel="order"]'); await page.waitForTimeout(300);
+    await gear("watermark"); await shot("B6-watermark-panel-collapsed");
+    await page.click('#tvDlg .ui-color[data-for="tv-watermark-in_9"]'); await page.waitForTimeout(250); await shot("B7-watermark-palette");
+    await page.keyboard.press("Escape"); await page.click("#tvCancel");
+    await page.click('#dock button[data-panel="order"]'); await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 800, height: 900 }); await app(); await gear("sessions"); await shot("B8-sessions-800"); await page.click("#tvCancel");
+    // a drawing on the dollar-index pane, in the Drawings list
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await fresh("sym=EURUSD&tf=15m&from=2026-11-30&at=120");
+    await page.click("#dxyBtn");
+    await page.waitForFunction(() => window.__replay.panes()[0].refShown > 0);
+    await page.waitForTimeout(600);
+    const b = await page.evaluate(() => { const p = window.__replay.paneChart(0), s = p.getSize("ref"), h = document.querySelector("#panes .pane").firstElementChild.getBoundingClientRect();
+      return { x: h.x, y: h.y + s.top, width: h.width, height: s.height }; });
+    await pv("drawings");
+    await require("./arm").arm(page, "horizontalStraightLine");
+    await page.mouse.click(b.x + b.width * 0.5, b.y + b.height * 0.5); await page.waitForTimeout(500);
+    await require("./arm").arm(page, "horizontalStraightLine");
+    const c = await page.locator("#chart").boundingBox();
+    await page.mouse.click(c.x + c.width * 0.4, c.y + c.height * 0.3); await page.waitForTimeout(500);
+    await shot("C0-drawings-dxy"); await theme(); await shot("C1-drawings-dxy-light"); await theme();
+  }
+  // `node e2e/shots.js <dir> <port> mainmerge2`: 0.8.5's term-levels row and its anchor list (D0-…).
+  if (process.argv[4] === "mainmerge2") { await mainMerge2(); await browser.close(); return; }
+  async function mainMerge2() {
+    const open = async () => { await page.click("#indBtn"); await page.waitForSelector(".ui-ind #indMenu"); await page.waitForTimeout(200); };
+    const list = async () => { await page.click('#indMenu .ui-select[data-for="indTermsAnchor"]'); await page.waitForSelector(".ui-pop [role=listbox]"); await page.waitForTimeout(200); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+    await open(); await page.check("#indTerms"); await page.waitForTimeout(300); await shot("D0-terms-on-m5");
+    await list(); await shot("D1-anchor-list-m5"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await app("sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+    await open(); await list(); await shot("D2-anchor-list-h4"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await shot("D3-panel-light"); await list(); await shot("D4-anchor-list-light"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+    await open(); await page.click("#tvSet-ranges"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); await shot("D5-tvdlg-light");
+    await page.click("#tvCancel"); await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await page.click("#tvSet-watermark"); await page.waitForSelector("#tvDlg[open]"); await page.waitForTimeout(400); await page.hover("#tvDlg .dlg-x"); await page.waitForTimeout(700); await shot("D6-tvdlg-close");
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {

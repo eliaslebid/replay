@@ -190,6 +190,8 @@
       mark: function (ts, value, text) { chart.mark(ts, value, text); },
       /* Draw these indicator overlays in place of the ones drawn before. */
       setIndicators: function (specs) { view.ind = specs || []; chart.setComputed(view.ind); },
+      /* Draw this watermark model (ReplayTvWatermark.model) over the candles; null takes it away. */
+      setWatermark: function (model) { chart.setWatermark(model || null); },
       /* Attach the reference series (as loadSeries returns it) or, with null, drop it. The
          caller renders the pane afterwards. */
       setReference: function (ser) {
