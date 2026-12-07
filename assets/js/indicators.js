@@ -250,8 +250,16 @@
      candle, the two have diverged: bearish for the pair when a high was swept, bullish when a
      low was. Touching the level is not taking it.
 
-     An event reads nothing after its sweep candle, so it never changes once that candle has
-     closed. No event when the index has no candle at the sweep or around the swing (it is shut
+     Whether there is an event, and its levels, is read up to its sweep candle and nothing
+     after, so that never changes once the candle has closed. Each event also says how the
+     index stood to its level: `refSide` ("low" or "high", the side of the index that held),
+     `near` and `nearTime` (the closest the index came to the level between the swing's
+     window and the sweep candle), and what became of the level afterwards, which later
+     candles can still fill in: `takenAt` (the first index candle after the sweep that trades
+     through it) or `lostAt` (the first candle past a jump: the level is not followed across a
+     roll). Both are null while the level still holds.
+
+     No event when the index has no candle at the sweep or around the swing (it is shut
      three hours a day), or when one of `jumps` (times the index reopened on another futures
      contract; `seconds` is the candle length) falls between the swing's window and the end of
      the sweep candle: a level from before a roll says nothing about prices after it. */
@@ -260,7 +268,7 @@
     var jumps = p.jumps || [], len = p.seconds || 0, at = {}, out = [], i, j;
     for (i = 0; i < follow.length; i++) at[follow[i].time] = follow[i];
     function sweep(a, side) {
-      var up = side === "high", price = up ? lead[a].high : lead[a].low, t = -1, k, f;
+      var up = side === "high", price = up ? lead[a].high : lead[a].low, t = -1, k, f, v;
       for (k = a + 1; k < lead.length && k <= a + span; k++) {
         if (up ? lead[k].high > price : lead[k].low < price) { t = k; break; }
       }
@@ -270,16 +278,29 @@
       for (k = a - n; k <= a + n; k++) {
         f = at[lead[k].time];
         if (!f) continue;
-        var v = wantLow ? f.low : f.high;
+        v = wantLow ? f.low : f.high;
         if (level === null || (wantLow ? v < level : v > level)) { level = v; levelTime = f.time; }
       }
       if (level === null) return;
+      var near = null, nearTime = null;
       for (k = a + n + 1; k <= t; k++) {
         f = at[lead[k].time];
-        if (f && (wantLow ? f.low < level : f.high > level)) return;   // the index took its level too
+        if (!f) continue;
+        v = wantLow ? f.low : f.high;
+        if (wantLow ? v < level : v > level) return;   // the index took its level too
+        if (near === null || (wantLow ? v < near : v > near)) { near = v; nearTime = f.time; }
+      }
+      // After the mark: the level is followed until an index candle trades through it, or to the next roll.
+      var takenAt = null, lostAt = null, roll = null;
+      for (k = 0; k < jumps.length; k++) if (jumps[k] >= lead[t].time + len && (roll === null || jumps[k] < roll)) roll = jumps[k];
+      for (k = t + 1; k < lead.length; k++) {
+        if (roll !== null && lead[k].time + len > roll) { lostAt = lead[k].time; break; }
+        f = at[lead[k].time];
+        if (f && (wantLow ? f.low < level : f.high > level)) { takenAt = f.time; break; }
       }
       out.push({ idx: t, swing: a, side: side, dir: up ? "bear" : "bull", price: price, time: lead[a].time,
-        at: lead[t].time, level: level, levelTime: levelTime });
+        at: lead[t].time, level: level, levelTime: levelTime, refSide: wantLow ? "low" : "high",
+        near: near, nearTime: nearTime, takenAt: takenAt, lostAt: lostAt });
     }
     for (i = n; i < lead.length - n; i++) {
       var hi = true, lo = true;
@@ -292,14 +313,39 @@
     }
     return out.sort(function (x, y) { return x.idx - y.idx || x.swing - y.swing; });
   }
-  /* What to draw for smt() events: on the price pane the swept level from the swing to the
-     sweep candle, on the index pane the level it held, from the candle that set it. */
-  function smtSpecs(events) {
-    var main = [], ref = [];
+  /* What to draw for smt() events. `opts`: { follow (default true), now (the time of the
+     newest candle), digits (the index's decimals, default 3) }.
+
+     On the price pane: the swept level from the swing to the sweep candle, labelled with the
+     side that was taken, and a vertical link at the sweep candle. On the index pane: the level
+     that held, from the candle that set it, labelled with the side and by how much the index
+     missed it; the gap between the level and the index's closest approach; and the same link.
+     With `follow`, the held level runs on from the sweep candle to `now` for as long as it
+     holds; once the index takes it the line ends there, the label gives the time (`clock`,
+     which the chart writes in its own zone) and every part of the mark is `faded`. A level
+     lost to a roll ends at that candle and fades too. Labels sit on the outer side of their
+     level: above a high, below a low. */
+  function smtSpecs(events, opts) {
+    var o = opts || {}, follow = o.follow !== false, digits = o.digits == null ? 3 : o.digits, main = [], ref = [];
     events.forEach(function (e) {
-      var id = "smt:" + e.time + ":" + e.side;
-      main.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.price, from: e.time, to: e.at });
-      ref.push({ k: "smt", id: id, text: "SMT", dir: e.dir, price: e.level, from: e.levelTime, to: e.at });
+      var id = "smt:" + e.time + ":" + e.side, taken = follow && e.takenAt != null, lost = follow && !taken && e.lostAt != null;
+      var faded = taken || lost, gap = Math.abs(e.near - e.level);
+      main.push({ k: "smt", id: id, text: "SMT \u00b7 " + e.side + " taken", dir: e.dir, price: e.price, from: e.time, to: e.at,
+        place: e.side === "high" ? "above" : "below", faded: faded });
+      main.push({ k: "smtlink", id: id + ":link", dir: e.dir, time: e.at, faded: faded });
+      if (gap > 0) {
+        ref.push({ k: "smtgap", id: id + ":gap", dir: e.dir, from: e.levelTime, to: e.at,
+          top: Math.max(e.near, e.level), bottom: Math.min(e.near, e.level), faded: faded });
+      }
+      ref.push({ k: "smt", id: id, dir: e.dir, price: e.level, from: e.levelTime, to: e.at,
+        text: taken ? e.refSide + " taken" : e.refSide + " not taken \u00b7 " + (gap > 0 ? "missed by " + gap.toFixed(digits) : "touched"),
+        clock: taken ? e.takenAt : null, place: e.refSide === "low" ? "below" : "above", faded: faded });
+      var end = taken ? e.takenAt : lost ? e.lostAt : o.now;
+      if (follow && end != null && end >= e.at) {
+        ref.push({ k: "smtlive", id: id + ":live", dir: e.dir, price: e.level, from: e.at, to: end,
+          cap: taken ? "cross" : lost ? null : "ring", faded: faded });
+      }
+      ref.push({ k: "smtlink", id: id + ":link", dir: e.dir, time: e.at, faded: faded });
     });
     return { main: main, ref: ref };
   }

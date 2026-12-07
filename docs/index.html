@@ -356,21 +356,44 @@
           <li>The index's matching level is its lowest low over the candles around the swing (the swing
               strength either side).</li>
           <li>If the index has not traded below that level by the close of the candle that took the
-              high, the two have diverged: a bearish SMT. A line labelled <em>SMT</em> runs along the
-              taken high from the swing to that candle, and in the index pane along the low that held.</li>
+              high, the two have diverged: a bearish SMT. A line labelled <em>SMT · high taken</em> runs
+              along the taken high from the swing to that candle, and in the index pane a line labelled
+              <em>low not taken</em> runs along the low that held.</li>
         </ol>
+        <p>The mark also shows how the index stood to its level, and what became of it:</p>
+        <ul>
+          <li><strong>The gap.</strong> A band in the index pane between the held level and the closest
+              the index came to it before the pair's sweep, with the distance in the label:
+              <em>low not taken · missed by 0.026</em>.</li>
+          <li><strong>The level stays live.</strong> From the sweep candle a dashed line follows the held
+              level to the newest candle, ending in a ring, for as long as the index has not traded
+              through it. When it does, the line ends at that candle with a cross, the label becomes
+              <em>low taken 13:00</em> (in the chart's time zone, with the day when it is a later one)
+              and the whole mark fades on both panes. A level is not followed across one of the index's
+              reopen jumps: its line stops there, without a cross, and fades.</li>
+          <li><strong>The link.</strong> A dotted vertical runs through both panes at the candle that
+              took the pair's level.</li>
+        </ul>
+        <p>All of this is read from candles at or before the clock, so stepping back before a take shows
+        the level live again. <em>Follow held levels until taken</em>, under the SMT checkbox, switches
+        the live line and the fading off: the marks then say only what was true on their own candle. On
+        EURUSD M15 from 1 September to 2 December 2026, 30% of the held levels were taken by the index
+        on the very next candle, about half within four, and 3% were still untouched 400 candles later.</p>
         <p>Lows are the mirror: the pair takes a swing low, the index does not take its matching high,
         a bullish SMT. For USDCAD and USDJPY, where the dollar is the base, the index is compared on the
         same side: the pair's high against the index's high. Touching a level exactly is not taking
         it.</p>
-        <p>The mark is made on the candle that takes the swing and reads nothing after it. While that
-        candle is still forming it can appear and go; once it has closed it stays, also when the index
-        takes its level later, which the pane then shows. Only the pair leads: the case where the index
+        <p>The mark is made on the candle that takes the swing: whether there is one, and its two
+        levels, reads nothing after that candle. While the candle is still forming the mark can appear
+        and go; once it has closed it stays, also when the index takes its level later, which fades
+        it. Only the pair leads: the case where the index
         takes a level and the pair holds is not marked. There is no minimum size for a sweep, so on M5
         and below many marks are sweeps by a fraction of a pip. Switching SMT on shows the index pane
         with it; the pane can be switched off again while the marks stay on the candles. On EURUSD M15
         on 30 November 2026 the 09:00 candle takes the 04:45 high of 1.09248 while the index holds
-        104.039; a test keeps that mark where it is.</p>
+        104.039, having come no nearer than 104.065, and it was still holding two days later; the
+        12:45 candle takes the 11:15 low while the index holds 104.275, which it takes one candle
+        later. Tests keep both where they are.</p>
         <p><strong>The index's data.</strong> It is Dukascopy's dollar index (<em>DOLLAR.IDX/USD</em>),
         bid candles like everything else here, from 2 January 2020. It is shut for about three hours
         after the New York close (17:00 to 20:00 New York), so the pane is empty there and a swing in

@@ -38,6 +38,19 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.8.4 — 7 December 2026</h2>
+        <p>An SMT mark says what was taken, shows what was not, and whether it still holds.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>The labels say which side.</strong> On the candles an SMT mark reads <em>SMT · high taken</em> (or <em>low taken</em>); on the index pane the held level reads <em>low not taken · missed by 0.026</em>, with the distance the index stayed away. Labels sit on the outer side of their level.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>The gap is drawn</strong>: a band in the index pane between the held level and the closest the index came to it before the pair's sweep.</li>
+          <li><strong>A held level is followed until it is taken.</strong> A dashed line runs from the sweep candle to the newest candle, ending in a ring, while the index has not traded through the level. When it does, the line ends there with a cross, the label gives the time (<em>low taken 13:00</em>) and the mark fades on both panes. Stepping back before the take shows the level live again; a level is not followed across one of the index's reopen jumps. <em>Follow held levels until taken</em> under the SMT checkbox switches this off.</li>
+          <li><strong>A link between the panes</strong>: a dotted vertical through both at the candle that took the pair's level.</li>
+        </ul>
+        
         <h2>0.8.3 — 7 December 2026</h2>
         <p>Five indicators from TradingView, with their settings.</p>
         <h3>Added</h3>

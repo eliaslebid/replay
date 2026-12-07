@@ -1901,7 +1901,7 @@
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
   var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", terms: "indTerms", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
+    structure: "indStructure", terms: "indTerms", ema: "indEma", vwap: "indVwap", smt: "indSmt", smtFollow: "indSmtFollow" };
   var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
@@ -1963,7 +1963,8 @@
     var ref = v.ref.display, lo = 0, hi = ref.length;
     while (lo < hi) { var mid = (lo + hi) >> 1; if (ref[mid].time < candles[0].time) lo = mid + 1; else hi = mid; }
     return IND.smtSpecs(IND.smt(candles, ref.slice(lo), { strength: session.prefs.ind.swing, inverse: v.inst.quote === "USD",
-      seconds: v.tfSec, jumps: v.ref.inst.jumps || [] }));
+      seconds: v.tfSec, jumps: v.ref.inst.jumps || [] }),
+      { follow: session.prefs.ind.smtFollow !== false, now: candles[candles.length - 1].time, digits: v.ref.inst.digits });
   }
   /* --- the TradingView ports (ReplayTvInd): the same candles, plus every revealed base bar --- */
   var TVI = window.ReplayTvInd, TVS = window.ReplayTvSchema;
@@ -2626,6 +2627,7 @@
     ind: function () { return activePane().view.ind; },
     tv: function () { return activePane().view.ind.filter(function (o) { return o.k.indexOf("tv") === 0; }); },
     tvWatermark: function () { return activePane().tvWatermark || null; },
+    refInd: function () { return activePane().view.refInd; },
     indMounted: function () { return activePane().chart.computedCount(); },
     D: D, Co: Co, session: session, state: state, place: place, act: act,
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,

@@ -132,6 +132,37 @@ test("an SMT level is a labelled segment: red above for a bearish divergence, gr
   ]);
 });
 
+test("the SMT specs of a held level: where its label sits, the gap as a mid-to-mid rect, the live line with its end, the links", () => {
+  const k = C.keys(900, "UTC"), times = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => u("2026-11-30T04:00Z") + i * 900);
+  const g = C.layoutComputed([
+    { k: "smtgap", id: "a:gap", dir: "bear", from: times[1], to: times[4], top: 104.065, bottom: 104.039, faded: false },
+    { k: "smt", id: "a", dir: "bear", price: 104.039, from: times[1], to: times[4], text: "low not taken \u00b7 missed by 0.026", clock: null, place: "below", faded: false },
+    { k: "smtlive", id: "a:live", dir: "bear", price: 104.039, from: times[4], to: times[7] + 60, cap: "ring", faded: false },
+    { k: "smtlink", id: "a:link", dir: "bear", time: times[4] + 300, faded: false },
+  ], k.toKey, times, 900, (key) => "at " + key);
+  assert.deepEqual(g.rects, [{ id: "a:gap", from: times[1], to: times[4], top: 104.065, bottom: 104.039, tone: "down", open: true, text: "", mid: true, faded: false }]);
+  assert.deepEqual(g.segments, [
+    { id: "a", from: times[1], to: times[4], price: 104.039, text: "low not taken \u00b7 missed by 0.026", tone: "down", place: "below", mid: true, faded: false },
+    { id: "a:live", from: times[4], to: times[7], price: 104.039, text: "", tone: "down", place: "above", mid: true, dash: true, cap: "ring", faded: false },
+  ]);
+  assert.deepEqual(g.links, [{ id: "a:link", time: times[4], tone: "down", faded: false }]);
+});
+
+test("an SMT level that was taken names the time in the chart's zone, and is faded", () => {
+  const times = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => u("2026-11-30T12:00Z") + i * 900);
+  const spec = [{ k: "smt", id: "a", dir: "bull", price: 104.275, from: times[0], to: times[3], text: "high taken", clock: times[4], place: "above", faded: true }];
+  const hhmm = (key, withDay) => C.keyLabel(key, 900).slice(withDay ? 5 : 11);
+  const utc = C.layoutComputed(spec, C.keys(900, "UTC").toKey, times, 900, hhmm);
+  assert.deepEqual([utc.segments[0].text, utc.segments[0].faded, utc.segments[0].tone], ["high taken 13:00", true, "up"]);
+  const ny = C.keys(900, "America/New_York"), nyTimes = times.map(ny.toKey);
+  assert.equal(C.layoutComputed(spec, ny.toKey, nyTimes, 900, hhmm).segments[0].text, "high taken 08:00");
+  // A take on a later day than the mark says which day.
+  const next = [Object.assign({}, spec[0], { clock: times[4] + 86400 })];
+  assert.equal(C.layoutComputed(next, C.keys(900, "UTC").toKey, times, 900, hhmm).segments[0].text, "high taken 12-01 13:00");
+  // Without a way to write the time the label goes without it.
+  assert.equal(C.layoutComputed(spec, C.keys(900, "UTC").toKey, times).segments[0].text, "high taken");
+});
+
 test("a swing label sits above a high and below a low", () => {
   const k = C.keys(300, "UTC"), times = M5("2025-03-04T00:00Z", 10);
   const g = C.layoutComputed([

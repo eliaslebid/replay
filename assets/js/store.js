@@ -30,14 +30,17 @@
     };
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
-     is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400;
-     the term levels' anchor is auto, D, W or M (auto when anything else). */
+     is `true`, except those kept on unless switched off; the swing strength is a whole
+     number in 1-5, the EMA length one in 2-400; the term levels' anchor is auto, D, W or M
+     (auto when anything else). */
   var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "terms", "ema", "vwap", "smt"];
+  var IND_KEPT_ON = ["smtFollow"];   // on unless switched off
   var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
   var IND_PICK = { termsAnchor: ["auto", "D", "W", "M"] };
   function indPrefs(x) {
     var src = x && typeof x === "object" ? x : {}, out = {};
     IND_ON.forEach(function (k) { out[k] = src[k] === true; });
+    IND_KEPT_ON.forEach(function (k) { out[k] = src[k] !== false; });
     Object.keys(IND_NUM).forEach(function (k) {
       var r = IND_NUM[k], v = Math.round(Number(src[k]));
       out[k] = src[k] == null || src[k] === "" || !isFinite(v) ? r[2] : Math.min(r[1], Math.max(r[0], v));

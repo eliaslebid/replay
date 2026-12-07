@@ -107,14 +107,14 @@ test("SMT marks the 04:45 high taken at 09:00 while the index held its low, on b
   await smtOn(page);
   await expect.poll(async () => (await smtMarks(page)).map((o) => o.id), { timeout: 15000 }).toContain(MARK);
   const mark = (await smtMarks(page)).find((o) => o.id === MARK);
-  expect(mark).toMatchObject({ dir: "bear", price: 1.09248, from: SWING, to: SWEEP, text: "SMT" });
+  expect(mark).toMatchObject({ dir: "bear", price: 1.09248, from: SWING, to: SWEEP, text: "SMT \u00b7 high taken", place: "above", faded: false });
   // Switching SMT on brought the index pane with it, and the held level is drawn there.
   await expect(page.locator("#dxyBtn")).toHaveAttribute("aria-pressed", "true");
   const p = (await panes(page))[0];
   expect(p.refShown).toBeGreaterThan(0);
   expect(p.refInd).toBeGreaterThan(0);
   const held = await R(page, (id) => window.__replay.S.refInd.find((o) => o.id === id), MARK);
-  expect(held).toMatchObject({ dir: "bear", price: 104.039, to: SWEEP });
+  expect(held).toMatchObject({ dir: "bear", price: 104.039, to: SWEEP, text: "low not taken \u00b7 missed by 0.026", place: "below", faded: false });
 
   // The pane can go while the marks stay on the candles.
   await page.click("#dxyBtn");
@@ -145,6 +145,102 @@ test("an SMT mark appears with the candle that takes the swing, not before", asy
     await page.click("#next10");
   }
   expect(seen).toBe(true);
+});
+
+/* The index-pane specs of one mark, by kind, and the same as the chart lays them out. */
+const refSpecs = (page, id) => R(page, (id) => {
+  const out = {};
+  window.__replay.refInd().filter((o) => o.id === id || o.id.indexOf(id + ":") === 0).forEach((o) => { out[o.k] = o; });
+  return out;
+}, id);
+const refLaid = (page, id) => R(page, (id) => {
+  const g = window.__replay.chart.referenceLayout(), mine = (o) => o.id === id || o.id.indexOf(id + ":") === 0;
+  return { segments: g.segments.filter(mine), rects: g.rects.filter(mine), links: g.links.filter(mine) };
+}, id);
+const clock = (page) => R(page, () => window.__replay.session.clockTs);
+
+test("a held level is followed to the newest candle: the gap, the dashed line ending in a ring, the link on both panes", async ({ page }) => {
+  await open(page);   // 10:00, an hour after the sweep
+  await smtOn(page);
+  await expect.poll(async () => (await smtMarks(page)).map((o) => o.id), { timeout: 15000 }).toContain(MARK);
+  let specs = await refSpecs(page, MARK);
+  expect(specs.smtgap).toMatchObject({ top: 104.065, bottom: 104.039, to: SWEEP, faded: false });
+  expect(specs.smtlive).toMatchObject({ price: 104.039, from: SWEEP, to: u("2026-11-30T10:00:00Z"), cap: "ring", faded: false });
+  expect(specs.smtlink).toMatchObject({ time: SWEEP, faded: false });
+  expect(await R(page, (id) => window.__replay.ind().filter((o) => o.id === id + ":link").map((o) => [o.k, o.time]), MARK)).toEqual([["smtlink", SWEEP]]);
+  // As drawn: one solid and one dashed segment, the gap from candle middle to candle middle, a link on each pane.
+  const laid = await refLaid(page, MARK);
+  expect(laid.segments.map((g) => [!!g.dash, g.cap || null, g.text])).toEqual([[false, null, "low not taken \u00b7 missed by 0.026"], [true, "ring", ""]]);
+  expect(laid.rects.map((g) => [g.mid, g.tone])).toEqual([[true, "down"]]);
+  expect(laid.links.length).toBe(1);
+  expect(await R(page, (id) => window.__replay.chart.computedLayout().links.filter((l) => l.id === id + ":link").length, MARK)).toBe(1);
+
+  // The line grows with the clock and never runs ahead of it.
+  for (let k = 0; k < 3; k++) {
+    await page.click("#next10");
+    specs = await refSpecs(page, MARK);
+    const now = await clock(page);
+    expect(specs.smtlive.to).toBe(now - (now % 900));
+    expect(specs.smtlive.cap).toBe("ring");
+  }
+});
+
+const LOW = u("2026-11-30T11:15:00Z"), LOW_MARK = "smt:" + LOW + ":low", TAKE = u("2026-11-30T13:00:00Z");
+test("when the index takes a held level the mark fades, its line ends in a cross and the label names the time; stepping back brings it back", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=15m&from=2026-11-30&at=155");   // 12:55, the last M5 bar of the candle that takes the 11:15 low
+  await smtOn(page);
+  await expect.poll(async () => (await smtMarks(page)).map((o) => o.id), { timeout: 15000 }).toContain(LOW_MARK);
+  const main = async () => (await smtMarks(page)).find((o) => o.id === LOW_MARK);
+  let specs = await refSpecs(page, LOW_MARK);
+  expect(await main()).toMatchObject({ text: "SMT \u00b7 low taken", place: "below", faded: false });
+  expect(specs.smt).toMatchObject({ price: 104.275, text: "high not taken \u00b7 missed by 0.009", place: "above", clock: null, faded: false });
+  expect(specs.smtlive).toMatchObject({ cap: "ring", faded: false });
+
+  await page.click("#next10");   // 13:45: the index went through 104.275 in the 13:00 candle
+  expect(await clock(page)).toBeGreaterThan(TAKE);
+  specs = await refSpecs(page, LOW_MARK);
+  expect(specs.smt).toMatchObject({ text: "high taken", clock: TAKE, faded: true });
+  expect(specs.smtlive).toMatchObject({ to: TAKE, cap: "cross", faded: true });
+  expect(specs.smtgap.faded).toBe(true);
+  expect(specs.smtlink.faded).toBe(true);
+  expect((await main()).faded).toBe(true);
+  const label = async () => (await refLaid(page, LOW_MARK)).segments.find((g) => !g.dash).text;
+  expect(await label()).toBe("high taken 13:00");
+  // The time is written in the chart's zone.
+  await page.selectOption("#tz", "America/New_York");
+  await chartsReady(page);
+  expect(await label()).toBe("high taken 08:00");
+  await page.selectOption("#tz", "UTC");
+  // The other mark of the morning still holds, in the same picture.
+  expect((await refSpecs(page, MARK)).smtlive).toMatchObject({ cap: "ring", faded: false });
+
+  // Back before the take: the level is live again.
+  for (let k = 0; k < 10; k++) await page.click("#prev1");
+  expect(await clock(page)).toBeLessThan(TAKE);
+  specs = await refSpecs(page, LOW_MARK);
+  expect(specs.smt).toMatchObject({ text: "high not taken \u00b7 missed by 0.009", faded: false });
+  expect(specs.smtlive.cap).toBe("ring");
+});
+
+test("with following switched off the marks carry no state, and the setting survives a reload", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=15m&from=2026-11-30&at=168");   // 14:00
+  await smtOn(page);
+  await expect.poll(async () => (await smtMarks(page)).map((o) => o.id), { timeout: 15000 }).toContain(LOW_MARK);
+  await page.click("#indBtn");
+  await expect(page.locator("#indSmtFollow")).toBeChecked();
+  expect((await refSpecs(page, LOW_MARK)).smt.faded).toBe(true);
+  await page.uncheck("#indSmtFollow");
+  await page.keyboard.press("Escape");
+  const specs = await refSpecs(page, LOW_MARK);
+  expect(Object.keys(specs).sort()).toEqual(["smt", "smtgap", "smtlink"]);
+  expect(specs.smt).toMatchObject({ text: "high not taken \u00b7 missed by 0.009", faded: false });
+  expect((await smtMarks(page)).every((o) => o.faded === false)).toBe(true);
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 30000 });
+  await expect.poll(async () => (await smtMarks(page)).map((o) => o.id), { timeout: 15000 }).toContain(LOW_MARK);
+  await page.click("#indBtn");
+  await expect(page.locator("#indSmtFollow")).not.toBeChecked();
+  expect((await refSpecs(page, LOW_MARK)).smtlive).toBeUndefined();
 });
 
 test("each chart of a layout has its own index pane, at its own timeframe", async ({ page }) => {

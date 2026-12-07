@@ -207,15 +207,18 @@
   }
   var LEVEL_TONE = { "Asia H": "asia", "Asia L": "asia", PDH: "pdhl", PDL: "pdhl", "00:00": "midnight" };
   /* The specs of ReplayIndicators.run (real UTC seconds) as what the chart draws, in keys:
-     rects (boxes and gaps), segments (levels, breaks and SMT levels), labels (swings, above a high and
-     below a low) and lines (EMA, VWAP). `toKey` is the chart's key mapping and `times` the
-     keys of the charted candles; every time is drawn at the candle that contains it.
+     rects (boxes, gaps and SMT gaps), segments (levels, breaks and SMT levels), labels
+     (swings, above a high and below a low), lines (EMA, VWAP) and links (the vertical at an
+     SMT sweep candle). `toKey` is the chart's key mapping and `times` the keys of the charted
+     candles; every time is drawn at the candle that contains it.
      The TradingView kinds (tvbox, tvline, tvtext, tvmark) go into `tv`, placed at
      { key, ahead }: the candle at or after the time (TradingView's snap to the next bar), or,
      past the last candle, the last one and the whole candles beyond it (`step` = the key
-     distance of one candle; by default that of the last two keys, or 1). */
-  function layoutComputed(specs, toKey, times, step) {
-    var out = { rects: [], segments: [], labels: [], lines: [], tv: { boxes: [], lines: [], texts: [], marks: [] } };
+     distance of one candle; by default that of the last two keys, or 1).
+     `clockText(key, withDay)` writes a time for a label that names one (an SMT level's take),
+     with its day when the take is on another day than the mark. */
+  function layoutComputed(specs, toKey, times, step, clockText) {
+    var out = { rects: [], segments: [], labels: [], lines: [], links: [], tv: { boxes: [], lines: [], texts: [], marks: [] } };
     if (!times.length) return out;
     var lastKey = times[times.length - 1];
     if (!(step > 0)) step = times.length > 1 ? lastKey - times[times.length - 2] : 1;
@@ -249,9 +252,21 @@
           tone: s.k === "break" ? (s.dir === "bull" ? "up" : "down") : s.tone || LEVEL_TONE[s.text] || "midnight",
           place: s.k === "break" && s.dir === "bear" ? "below" : "above", mid: s.k === "break" });
       } else if (s.k === "smt") {
-        // The swept (or held) level, labelled above for a bearish divergence and below for a bullish one.
-        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: s.text || "",
-          tone: s.dir === "bull" ? "up" : "down", place: s.dir === "bull" ? "below" : "above", mid: true });
+        // The swept (or held) level. Its label sits where the spec says, else above for a bearish
+        // divergence and below for a bullish one; a spec with a `clock` has that time after its text.
+        var ck = s.clock != null && clockText ? toKey(s.clock) : null;
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price,
+          text: (s.text || "") + (ck != null ? " " + clockText(ck, Math.floor(ck / 86400) !== Math.floor(toKey(s.to) / 86400)) : ""),
+          tone: s.dir === "bull" ? "up" : "down", place: s.place || (s.dir === "bull" ? "below" : "above"), mid: true, faded: !!s.faded });
+      } else if (s.k === "smtlive") {
+        // The held level after its mark: dashed, ending in a ring while it holds or a cross where it was taken.
+        out.segments.push({ id: s.id, from: at(s.from), to: at(s.to), price: s.price, text: "",
+          tone: s.dir === "bull" ? "up" : "down", place: "above", mid: true, dash: true, cap: s.cap || null, faded: !!s.faded });
+      } else if (s.k === "smtgap") {
+        out.rects.push({ id: s.id, from: at(s.from), to: at(s.to), top: Math.max(s.top, s.bottom), bottom: Math.min(s.top, s.bottom),
+          tone: s.dir === "bull" ? "up" : "down", open: true, text: "", mid: true, faded: !!s.faded });
+      } else if (s.k === "smtlink") {
+        out.links.push({ id: s.id, time: at(s.time), tone: s.dir === "bull" ? "up" : "down", faded: !!s.faded });
       } else if (s.k === "swing") {
         out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below",
           tone: s.tone || null });
@@ -715,13 +730,26 @@
         ctx.textBaseline = "alphabetic";
         // Text is written last, by rank (session levels, then swings, then breaks); a label
         // that would overlap one already written is left out rather than printed over it.
-        var texts = [];
-        function text(rank, str, x, ty, align, color) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color }); }
+        var texts = [], FADE = 0.5;   // a mark that no longer holds (an SMT level since taken) is drawn at half strength
+        function text(rank, str, x, ty, align, color, alpha) { texts.push({ rank: rank, str: str, x: x, y: ty, align: align, color: color, alpha: alpha == null ? 1 : alpha }); }
+        (geo.links || []).forEach(function (l) {
+          var lx = ts.timeToCoordinate(l.time);
+          if (lx == null) return;
+          lx = Math.round(lx) + 0.5;
+          ctx.globalAlpha = (l.faded ? FADE : 1) * 0.6;
+          ctx.strokeStyle = tone(l.tone, light)[0];
+          ctx.lineWidth = 1;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, scope.mediaSize.height); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 1;
+        });
         geo.rects.forEach(function (r) {
           var x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y0 = y(r.top), y1 = y(r.bottom);
           if (x0 == null || x1 == null || y0 == null || y1 == null) return;
-          var c = tone(r.tone, light), left = x0 - half, w = Math.max(x1 - x0 + 2 * half, 1), h = Math.max(y1 - y0, 1);
-          ctx.globalAlpha = r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
+          // From candle edge to candle edge, or (`mid`) from one candle's middle to the other's.
+          var c = tone(r.tone, light), left = r.mid ? x0 : x0 - half, w = Math.max(x1 - x0 + (r.mid ? 0 : 2 * half), 1), h = Math.max(y1 - y0, 1);
+          ctx.globalAlpha = r.faded ? FADE : r.open ? 1 : 0.55;   // a filled gap is shown fainter than an open one
           ctx.fillStyle = c[1] || "rgba(0,0,0,0)";
           ctx.fillRect(left, y0, w, h);
           if (r.tone === "asia") { ctx.strokeStyle = c[0]; ctx.lineWidth = 1; ctx.strokeRect(left + 0.5, y0 + 0.5, w - 1, h - 1); }
@@ -733,12 +761,27 @@
           if (x0 == null || x1 == null || py == null) return;
           var c = tone(s.tone, light), left = x0 - (s.mid ? 0 : half), right = x1 + (s.mid ? 0 : half);
           py = Math.round(py) + 0.5;
+          var strength = s.faded ? FADE : 1;
+          ctx.globalAlpha = strength;
           ctx.strokeStyle = c[0];
           ctx.lineWidth = 1;
-          ctx.setLineDash(s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
+          ctx.setLineDash(s.dash ? [4, 3] : s.mid ? [] : s.tone === "midnight" ? [2, 3] : [5, 4]);
           ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(Math.max(right, left + 1), py); ctx.stroke();
           ctx.setLineDash([]);
-          if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2]);
+          if (s.cap) {   // how the line ends: a ring while its level holds, a cross where it was taken
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            if (s.cap === "ring") {
+              ctx.arc(right, py, 3, 0, 2 * Math.PI);
+              if (palette && palette.bg) { ctx.fillStyle = palette.bg; ctx.fill(); }
+            } else {
+              ctx.moveTo(right - 3.5, py - 3.5); ctx.lineTo(right + 3.5, py + 3.5);
+              ctx.moveTo(right + 3.5, py - 3.5); ctx.lineTo(right - 3.5, py + 3.5);
+            }
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          if (s.text) text(s.mid ? 2 : 0, s.text, s.mid ? (left + right) / 2 : right, s.place === "below" ? py + 11 : py - 3, s.mid ? "center" : "right", c[2], strength);
         });
         var labelInk = light ? "#4b5361" : "#a6adb9";
         geo.labels.forEach(function (l) {
@@ -755,10 +798,12 @@
           var box = { l: x0 - 1, r: x0 + w + 1, t: t.y - 9, b: t.y + 2 };
           if (taken.some(function (o) { return box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t; })) return;
           taken.push(box);
+          ctx.globalAlpha = t.alpha;
           ctx.fillStyle = t.color;
           ctx.textAlign = t.align;
           ctx.fillText(t.str, t.x, t.y);
         });
+        ctx.globalAlpha = 1;
         ctx.restore();
       });
     }
@@ -897,8 +942,14 @@
         }];
       },
     };
+    /* A time for a label: the hour and minute on an intraday chart (after the month and day
+       with `withDay`), the day (or month) on D1, W1 and MN. */
+    function clockText(key, withDay) {
+      var full = keyLabel(key, unit);
+      return typeof unit === "number" ? full.slice(withDay ? 5 : 11) : unit === "M" ? full : full.slice(5);
+    }
     function layoutRef() {
-      refComp = refOn && refComputed.length ? layoutComputed(refComputed, k.toKey, keyed.map(function (b) { return b.time; }))
+      refComp = refOn && refComputed.length ? layoutComputed(refComputed, k.toKey, keyed.map(function (b) { return b.time; }), barSec, clockText)
         : layoutComputed([], null, []);
       if (requestRef) requestRef();
     }
@@ -912,11 +963,11 @@
     function layoutComp() {
       if (!computed.length && !Object.keys(compLines).length) {   // nothing held: nothing to re-key
         var tv = comp.tv.boxes.length + comp.tv.lines.length + comp.tv.texts.length + comp.tv.marks.length;
-        if (comp.rects.length + comp.segments.length + comp.labels.length + tv) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
+        if (comp.rects.length + comp.segments.length + comp.labels.length + comp.links.length + tv) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
         return;
       }
       // One candle is `barSec` past the last: a unit's seconds, or a D1 / W1 / MN candle's nominal length.
-      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }), barSec);
+      comp = layoutComputed(computed, k.toKey, keyed.map(function (b) { return b.time; }), barSec, clockText);
       var want = {};
       comp.lines.forEach(function (l) {
         want[l.id] = true;
@@ -1416,7 +1467,10 @@
       setReference: setReference, updateReference: updateReference, setReferenceOverlays: setReferenceOverlays,
       /* The reference candles charted (0 without the pane), the overlays on them, and the pane's legend text. */
       referenceCount: function () { return ref ? refKeyed.length : 0; },
-      referenceOverlayCount: function () { return ref ? refComp.segments.length : 0; },
+      referenceOverlayCount: function () { return ref ? refComp.segments.length + refComp.rects.length + refComp.links.length : 0; },
+      /* The reference pane's overlays as laid out for drawing (see layoutComputed); empty without the pane. */
+      referenceLayout: function () { return ref ? refComp : layoutComputed([], null, []); },
+      computedLayout: function () { return comp; },
       referenceLegend: function () { return ref ? refLegend() : ""; },
       /* The drawings mounted on the reference pane, and the pane ("ref" or "main") holding the armed tool (null: none). */
       referenceDrawingCount: function () { return refL ? refL.dm.drawings().length : 0; },
