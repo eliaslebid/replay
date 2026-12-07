@@ -47,6 +47,45 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await open(); await page.hover("#indVwap"); await page.waitForTimeout(700); await shot("97-indicators-no-volume");
     await page.unrouteAll({ behavior: "ignoreErrors" });
   }
+  // `node e2e/shots.js <dir> <port> dialogs`: chart settings, the shortcuts and the trade entry (100-…),
+  // dark and light, at 1600×950 and 1280×720.
+  if (process.argv[4] === "dialogs") { await dialogs(); await browser.close(); return; }
+  async function dialogs() {
+    const book = async () => {
+      const id = await page.evaluate(() => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+        return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 }); });
+      await next(3);
+      await page.evaluate((i) => window.__replay.act(i, "close", "all"), id);
+      await next(1);
+    };
+    const shotReady = () => page.waitForFunction(async () => { const r = window.__replay; return !!(await r.shots.get(r.shots.key(r.session.id, r.session.journal[0]))); });
+    for (const vp of [{ width: 1600, height: 950, tag: "" }, { width: 1280, height: 720, tag: "-1280" }]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+      await book(); await shotReady();
+      for (const theme of ["dark", "light"]) {
+        if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+        const t = theme + vp.tag;
+        await page.click("#styleBtn"); await page.waitForTimeout(150); await shot("100-settings-" + t);
+        await page.click('.ui-color[data-for="csBodyUp"]'); await page.waitForTimeout(150); await shot("101-settings-palette-" + t);
+        await page.keyboard.press("Escape"); await page.click("#styleClose");
+        await page.click('#dock button[data-panel="order"]'); await page.waitForTimeout(300);
+        await page.click("#styleBtn"); await page.waitForTimeout(150); await shot("102-settings-panel-closed-" + t);
+        await page.click("#styleClose"); await page.click('#dock button[data-panel="order"]'); await page.waitForTimeout(300);
+        await page.click("#keysBtn"); await page.waitForTimeout(150); await shot("103-shortcuts-" + t); await page.keyboard.press("Escape");
+        await page.evaluate(() => window.__replay.openTrade(0)); await page.waitForSelector("#tdShot:not([hidden])"); await page.waitForTimeout(200);
+        await shot("104-trade-" + t); await page.keyboard.press("Escape");
+      }
+      await page.evaluate(() => window.__replay.shots.removeSession(window.__replay.session.id));
+      await page.waitForFunction(async () => { const r = window.__replay; return !(await r.shots.get(r.shots.key(r.session.id, r.session.journal[0]))); });
+      await page.waitForTimeout(300);
+      await page.evaluate(() => window.__replay.openTrade(0)); await page.waitForSelector("#tdNoShot:not([hidden])"); await page.waitForTimeout(150);
+      await shot("105-trade-no-snapshot-light" + vp.tag); await page.keyboard.press("Escape");
+      await page.click("#themeBtn"); await page.waitForTimeout(300);
+      await page.evaluate(() => window.__replay.openTrade(0)); await page.waitForSelector("#tdNoShot:not([hidden])"); await page.waitForTimeout(150);
+      await shot("105-trade-no-snapshot-dark" + vp.tag); await page.keyboard.press("Escape");
+    }
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {

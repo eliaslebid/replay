@@ -270,7 +270,7 @@ test("a colour is a swatch and a palette; the page hears the change", async ({ p
   const sw = page.locator('.ui-color[data-for="csBodyUp"]');
   await sw.click();
   const pal = page.locator("#styleDlg .ui-pop .ui-pal");
-  await expect(pal.locator(".ui-sw")).toHaveCount(24);
+  await expect(pal.locator(".ui-pal-grid .ui-sw")).toHaveCount(24);   // and the current colour (#4cc286) ahead of them
   await pal.locator('.ui-sw[data-c="#74aceb"]').click();
   await expect(page.locator("#csBodyUp")).toHaveValue("#74aceb");
   expect(await R(page, () => JSON.parse(localStorage.getItem("smcreplay.candles")).body.up)).toBe("#74aceb");
@@ -2447,4 +2447,161 @@ test("Escape with the indicators panel open closes the panel and leaves an armed
   expect(await R(page, () => window.__replay.chart.armed())).toBeTruthy();
   await page.keyboard.press("Escape");
   expect(await R(page, () => window.__replay.chart.armed())).toBeFalsy();
+});
+
+/* ---- dialogs: chart settings, shortcuts, the trade entry -------------------------------- */
+async function bookTrade(page) {
+  const id = await R(page, () => {
+    const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+    return r.place({ dir: "long", type: "market", entry: p, sl: p - 0.003, targets: [{ price: p + 0.006, pct: 1 }], lots: 1 });
+  });
+  await page.click("#next1");
+  await R(page, (i) => window.__replay.act(i, "close", "all"), id);
+  await page.click("#next1");
+}
+// Opens each of the three dialogs the way a user does; the trade entry needs a booked trade first.
+const DIALOGS = {
+  styleDlg: async (page) => page.click("#styleBtn"),
+  keysDlg: async (page) => page.click("#keysBtn"),
+  tradeDlg: async (page) => { await bookTrade(page); await dockBtn(page, "journal").click(); await page.locator("#tradelog tr.jrow").first().click(); },
+};
+
+test("chart settings, the shortcuts and the trade entry are one dialog style: a header with a title and a named close, a body that scrolls, inside the window at 1280×720", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  for (const [id, show] of Object.entries(DIALOGS)) {
+    await show(page);
+    const dlg = page.locator("#" + id);
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toHaveClass(/\bdlg\b/);
+    const head = dlg.locator(":scope > header");
+    await expect(head.locator("h2"), id).toHaveCount(1);
+    expect((await head.locator("h2").textContent()).trim().length, id).toBeGreaterThan(0);
+    await expect(head.getByRole("button", { name: "Close" }), id).toHaveCount(1);
+    await expect(dlg.locator(":scope > .dlg-body"), id).toHaveCount(1);
+    await expect(dlg.locator(":scope > footer"), id).toHaveCount(1);
+    const g = await R(page, (i) => { const d = document.getElementById(i), r = d.getBoundingClientRect(), b = d.querySelector(":scope > .dlg-body");
+      return { top: r.top, bottom: r.bottom, h: r.height, vh: innerHeight, scroll: getComputedStyle(b).overflowY }; }, id);
+    expect(g.top, id).toBeGreaterThanOrEqual(0);
+    expect(g.bottom, id).toBeLessThanOrEqual(g.vh);
+    expect(["auto", "scroll"], id).toContain(g.scroll);
+    await head.getByRole("button", { name: "Close" }).click();
+    await expect(dlg, id).toBeHidden();
+  }
+});
+
+test("chart settings: Candles with three rows of a check and two swatches, the previous-close switch, Reset and Done; docked left of the panel with the chart undimmed", async ({ page }) => {
+  await open(page);
+  await page.click("#styleBtn");
+  const dlg = page.locator("#styleDlg");
+  await expect(dlg.locator(":scope > header h2")).toHaveText("Chart settings");
+  await expect(dlg.locator(".dlg-body .cap")).toHaveText("Candles");
+  const rows = dlg.locator(".srow");
+  await expect(rows).toHaveCount(3);
+  for (const [k, part] of [["Body", "Body"], ["Border", "Borders"], ["Wick", "Wick"]].entries()) {
+    const row = rows.nth(k);
+    await expect(row).toContainText(part[1]);
+    await expect(row.locator("#cs" + part[0] + "On")).toHaveCount(1);
+    await expect(row.locator(".ui-color")).toHaveCount(2);
+  }
+  await expect(page.locator("#csPrevClose")).toHaveClass(/ui-switch/);
+  await expect(dlg.locator(":scope > footer #styleReset")).toHaveText("Reset to defaults");
+  await expect(dlg.locator(":scope > footer #styleClose")).toHaveText("Done");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") { await page.click("#styleClose"); await page.click("#themeBtn"); await page.click("#styleBtn"); }
+    const g = await R(page, () => ({ dlg: document.getElementById("styleDlg").getBoundingClientRect().right, panel: document.querySelector(".panel").getBoundingClientRect().left,
+      backdrop: getComputedStyle(document.getElementById("styleDlg"), "::backdrop").backgroundColor }));
+    expect(g.dlg, theme).toBeLessThanOrEqual(g.panel);
+    expect(g.backdrop, theme).toBe("rgba(0, 0, 0, 0)");
+  }
+});
+
+test("the shortcuts sheet lists, by group, every key the page's key handler acts on", async ({ page }) => {
+  await open(page);
+  await page.click("#keysBtn");
+  const dlg = page.locator("#keysDlg");
+  await expect(dlg.locator(".keygrp h3")).toHaveText(["Replay", "Orders", "Drawing", "General"]);
+  // From the keydown handlers in app.js: the main one (? / ⇧← N → Space ⇧Space P B S R J E Delete Backspace Enter),
+  // the undo one (⌘Z, ⇧⌘Z) and the Escape one.
+  const HANDLED = ["N", "→", "⇧←", "Space", "⇧Space", "P", "J", "R", "B", "S", "Enter", "E", "⌘Z", "⇧⌘Z", "Delete", "⌫", "Esc", "?", "/"];
+  const listed = await R(page, () => [...document.querySelectorAll("#keysDlg .kc")].map((c) => [...c.querySelectorAll("kbd")].map((k) => k.textContent.trim()).join("")));
+  expect([...listed].sort()).toEqual([...HANDLED].sort());
+  // two columns of groups at the default width
+  const cols = await R(page, () => new Set([...document.querySelectorAll("#keysDlg .keygrp")].map((g) => Math.round(g.getBoundingClientRect().left))).size);
+  expect(cols).toBe(2);
+});
+
+test("the palette marks the current colour: one not among its swatches comes first, chosen", async ({ page }) => {
+  await open(page);
+  await page.click("#styleBtn");
+  await expect(page.locator("#csBodyUp")).toHaveValue("#4cc286");   // the default, not a swatch of the kit
+  await page.locator('.ui-color[data-for="csBodyUp"]').click();
+  const pal = page.locator("#styleDlg .ui-pop .ui-pal");
+  await expect(pal.locator(".ui-pal-grid .ui-sw")).toHaveCount(24);
+  const first = pal.locator(".ui-sw").first();
+  await expect(first).toHaveAttribute("data-c", "#4cc286");
+  await expect(first).toHaveClass(/is-on/);
+  await expect(first).toBeFocused();
+  await expect(pal.locator(".ui-sw.is-on")).toHaveCount(1);
+  await page.keyboard.press("ArrowRight");   // into the grid, its first swatch
+  expect(await R(page, () => document.activeElement.getAttribute("data-c"))).toBe("#3fc088");
+  await page.keyboard.press("ArrowUp");      // and back
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Escape");
+  // A value that is a swatch: no extra one, that swatch is marked.
+  await R(page, () => { document.getElementById("csBodyUp").value = "#74aceb"; });
+  await page.locator('.ui-color[data-for="csBodyUp"]').click();
+  await expect(pal.locator(".ui-sw")).toHaveCount(24);
+  await expect(pal.locator(".ui-sw.is-on")).toHaveAttribute("data-c", "#74aceb");
+});
+
+test("the trade entry: its figures (side, entry → exit, R, $, MFE / MAE, costs, exit, times) under the title; snapshot, notes and tags; Previous, Next, Close in the footer", async ({ page }) => {
+  await open(page);
+  await DIALOGS.tradeDlg(page);
+  const dlg = page.locator("#tradeDlg");
+  await expect(page.locator("#tdTitle")).toContainText("#1 EURUSD long");
+  const t = await R(page, () => window.__replay.session.journal[0]);
+  const fig = async (label) => (await page.locator("#tdFacts .fig", { has: page.locator("dt", { hasText: new RegExp("^" + label + "$") }) }).locator("dd").textContent()).trim();
+  expect(await fig("Trade")).toBe("EURUSD long");
+  expect(await fig("Entry → exit")).toBe(t.entry.toFixed(t.digits) + " → " + t.legs[t.legs.length - 1].price.toFixed(t.digits));
+  expect(await fig("R")).toBe((t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R");
+  expect(await fig("MFE / MAE")).toBe(t.mfeR.toFixed(1) + "R / " + t.maeR.toFixed(1) + "R");
+  expect(await fig("Costs")).toBe(t.costs);
+  expect(await fig("Exit")).toBe(t.reason);
+  expect(await fig("Lots")).toBe(String(t.lots));
+  expect(await fig("\\$")).toMatch(/^[+−]\$\d/);
+  await expect(page.locator("#tdFacts")).toContainText("Placed");
+  await expect(page.locator("#tdFacts")).toContainText("Closed");
+  // the facts sit in the header area, above the part that scrolls
+  expect(await R(page, () => document.getElementById("tdFacts").compareDocumentPosition(document.querySelector("#tradeDlg > .dlg-body")) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  await expect(dlg.locator(".dlg-body .fld #tdNotes")).toHaveCount(1);
+  await expect(dlg.locator(".dlg-body .fld #tdTags")).toHaveCount(1);
+  for (const id of ["tdPrev", "tdNext", "tdNotion", "tdClose"]) await expect(dlg.locator(":scope > footer #" + id)).toHaveCount(1);
+  await expect(page.locator("#tdPrev")).toHaveText("Previous");
+  await expect(page.locator("#tdPrev .ic")).toHaveCount(1);
+  await expect(page.locator("#tdNext")).toHaveText("Next");
+  await expect(page.locator("#tdNext .ic")).toHaveCount(1);
+  await expect(page.locator("#tdNotes")).toBeFocused();   // as before: the notes take the focus
+});
+
+test("the indicators chip counts only indicators that draw: one switched on but off for the instrument is not counted", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  await page.check("#indEma");
+  await page.check("#indVwap");
+  await expect(page.locator("#indCount")).toHaveText("2");
+  await page.keyboard.press("Escape");
+  for (const glob of ["**/data/EURUSD/**/*.json", "**/data/EURUSD/*.json"]) {
+    await page.route(glob, async (route) => {
+      const res = await route.fetch(), body = await res.json();
+      delete body.v; delete body.vd;
+      await route.fulfill({ response: res, json: body });
+    });
+  }
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await page.click("#indBtn");
+  await expect(page.locator("#indVwap")).toBeChecked();
+  await expect(page.locator("#indVwap")).toBeDisabled();
+  await expect(page.locator("#indCount")).toHaveText("1");
 });

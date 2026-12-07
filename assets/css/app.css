@@ -748,7 +748,7 @@ tbody tr:hover { background: var(--ink-3); }
 
 /* --- light theme ------------------------------------------------------------- */
 :root[data-theme="light"] .veil { background: rgba(252, 251, 248, .86); }
-/* --- shortcuts sheet --------------------------------------------------------- */
+/* --- the old sheet style: the sessions page's #renameDlg still uses it ------------- */
 .keys { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
   box-sizing: border-box; width: min(460px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .keys table { width: 100%; }
@@ -852,20 +852,9 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
   .pagemain .cols { grid-template-columns: minmax(0, 1fr); }
   .pagemain .statgrid { grid-template-columns: repeat(2, 1fr); }
 }
-/* --- trade entry dialog ------------------------------------------------------ */
+/* --- journal rows open the trade entry ------------------------------------------ */
 .jrow { cursor: pointer; }
 .jrow:hover, .jrow:focus-visible { background: var(--ink-3); outline: none; }
-.trade { background: var(--ink-2); color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 16px 20px;
-  box-sizing: border-box; width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
-.trade::backdrop { background: rgba(0, 0, 0, .45); }
-.trade h2 { font-family: var(--mono); font-size: .8rem; letter-spacing: .08em; margin: 0 0 6px; }
-.trade img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
-.trade label { display: block; font-size: .7rem; color: var(--text-3); margin: 10px 0 3px; }
-.trade textarea, .trade input { width: 100%; box-sizing: border-box; background: var(--ink); color: var(--text);
-  border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; font: inherit; font-size: .8rem; }
-.trade .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.trade .actions form { margin-left: auto; }
-.trade img[hidden] { display: none; }
 
 /* --- chart legend: the bar under the crosshair ------------------------------ */
 .chartlegend {
@@ -981,20 +970,6 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 }
 .drawbar .dpal button { width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 3px; border: 1px solid rgba(128, 128, 128, .5); }
 
-/* --- chart settings: candle colours ------------------------------------------------ */
-/* The chart stays in view and undimmed while its colours are changed. */
-.styledlg { width: min(360px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + var(--dock-w) + 16px) auto auto; }
-.styledlg::backdrop { background: transparent; }
-:root:has(.appmain.panel-closed) .styledlg { margin-right: calc(var(--dock-w) + 16px); }   /* the chart's right edge moved */
-@media (max-width: 900px) { .styledlg, :root:has(.appmain.panel-closed) .styledlg { margin: auto; } }
-.styledlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }
-.styledlg .srow { display: grid; grid-template-columns: 1fr 34px 34px; align-items: center; gap: 8px; margin: 6px 0; }
-.styledlg .srow .chk { margin: 0; font-size: .82rem; color: var(--text); }
-.styledlg > .chk { font-size: .82rem; color: var(--text); margin-top: 12px; }
-.styledlg input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
-.styledlg input[type="color"]:disabled { opacity: .35; cursor: not-allowed; }
-.styledlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
-.styledlg .actions button { flex: 0 0 auto; }
 .ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
 
 /* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */
@@ -1007,3 +982,51 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .symdlg .sym-tag.is-open { border-color: transparent; background: var(--am-bg); color: var(--am); }
 .symdlg .sym-tag.is-watch { color: var(--t1); }
 @media (max-width: 560px) { .symdlg .sym-name { display: none; } }
+
+/* --- chart settings, the shortcuts sheet, the trade entry (dialog.dlg from ui.css) ------- */
+.styledlg > footer button, .tradedlg > footer button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; font: 500 12px var(--ff); }
+.dlg > footer button[hidden] { display: none; }
+.tradedlg > footer .tbi .ic { width: 14px; height: 14px; }
+.tradedlg > footer form { display: flex; }
+
+/* Chart settings: docked at the chart's top right, the chart in view and undimmed while its colours change. */
+#styleDlg.dlg { inset: 60px calc(var(--panel-w) + var(--dock-w) + 16px) auto auto; margin: 0; width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 76px); max-height: calc(100dvh - 76px); }
+:root:has(.appmain.panel-closed) #styleDlg.dlg { right: calc(var(--dock-w) + 16px); }   /* the chart's right edge moved */
+@media (max-width: 900px) { #styleDlg.dlg, :root:has(.appmain.panel-closed) #styleDlg.dlg { inset: 84px 0 auto; margin: 0 auto; } }
+#styleDlg::backdrop { background: transparent; }
+.styledlg .dlg-body { padding: 12px 14px 14px; }
+.styledlg .cap { margin: 0 0 4px; }
+.styledlg .srow { display: grid; grid-template-columns: 1fr 34px 34px; align-items: center; gap: 8px; padding: 5px 0; }
+.styledlg .srow .chk { display: flex; align-items: center; margin: 0; font-size: 12px; color: var(--t1); cursor: pointer; }
+.styledlg .srow .chk input { margin-right: 10px; }
+.styledlg .swrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ln2);
+  font-size: 12px; color: var(--t1); cursor: pointer; }
+.styledlg .hint { margin: 12px 0 0; font-size: 11px; line-height: 1.55; color: var(--t3); }
+
+/* The shortcuts: two columns of groups, key chips at the left of each row. */
+.keysdlg .dlg-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; padding: 6px 16px 14px; }
+@media (max-width: 620px) { .keysdlg .dlg-body { grid-template-columns: minmax(0, 1fr); } }
+.keygrp .cap { margin: 12px 0 4px; }
+.keygrp table { width: 100%; border-collapse: collapse; }
+.keygrp td { padding: 5px 0; vertical-align: top; font: 12px/1.45 var(--ff); color: var(--t2); text-align: left; white-space: normal; border-bottom: 1px solid var(--ln2); }
+.keygrp tr:last-child td { border-bottom: 0; }
+.keygrp td:first-child { width: 1%; padding-right: 14px; white-space: nowrap; color: var(--t3); }
+.keygrp .kc { white-space: nowrap; }
+.keygrp .kc + .kc::before { content: "/"; margin: 0 5px; color: var(--t3); }
+.keygrp .kbd + .kbd { margin-left: 3px; }
+.keysdlg > footer { line-height: 1.5; }
+
+/* The trade entry: the figures under the title, then the snapshot, notes and tags (the part that scrolls). */
+.tradedlg.dlg { inset: 40px 0 auto; width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 80px); max-height: calc(100dvh - 80px); }
+.td-facts { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 14px; margin: 0; padding: 12px 14px; border-bottom: 1px solid var(--ln); }
+.td-facts .fig { min-width: 0; }
+.td-facts dt { font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
+.td-facts dd { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--t1); font-variant-numeric: tabular-nums; }
+.td-facts dd.pos { color: var(--up); }
+.td-facts dd.neg { color: var(--dn); }
+.tradedlg .dlg-body { padding: 12px 14px 14px; }
+#tdShot { display: block; width: 100%; height: auto; border: 1px solid var(--ln); border-radius: 6px; }
+#tdShot[hidden] { display: none; }
+.tradedlg .empty { margin: 0; padding: 18px 10px; text-align: center; font-size: 12px; color: var(--t3); border: 1px dashed var(--ln); border-radius: 6px; }
+.tradedlg .empty[hidden] { display: none; }

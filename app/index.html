@@ -279,70 +279,109 @@
   <footer><kbd class="kbd">↑↓</kbd> move <kbd class="kbd">↵</kbd> open on the active chart <kbd class="kbd">Esc</kbd> close</footer>
 </dialog>
 
-<dialog id="styleDlg" class="keys styledlg" aria-labelledby="styleTitle">
-  <h2 id="styleTitle">Chart settings</h2>
-  <h3>Candles</h3>
-  <div class="srow" role="group" aria-label="Body">
-    <label class="chk"><input type="checkbox" id="csBodyOn" /> Body</label>
-    <input type="color" id="csBodyUp" aria-label="Body colour of a rising candle" title="Rising" />
-    <input type="color" id="csBodyDown" aria-label="Body colour of a falling candle" title="Falling" />
+<dialog id="styleDlg" class="dlg styledlg" aria-labelledby="styleTitle">
+  <header>
+    <h2 id="styleTitle">Chart settings</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <p class="cap">Candles</p>
+    <div class="srow" role="group" aria-label="Body">
+      <label class="chk"><input type="checkbox" id="csBodyOn" /> Body</label>
+      <input type="color" id="csBodyUp" aria-label="Body colour of a rising candle" title="Rising" />
+      <input type="color" id="csBodyDown" aria-label="Body colour of a falling candle" title="Falling" />
+    </div>
+    <div class="srow" role="group" aria-label="Borders">
+      <label class="chk"><input type="checkbox" id="csBorderOn" /> Borders</label>
+      <input type="color" id="csBorderUp" aria-label="Border colour of a rising candle" title="Rising" />
+      <input type="color" id="csBorderDown" aria-label="Border colour of a falling candle" title="Falling" />
+    </div>
+    <div class="srow" role="group" aria-label="Wick">
+      <label class="chk"><input type="checkbox" id="csWickOn" /> Wick</label>
+      <input type="color" id="csWickUp" aria-label="Wick colour of a rising candle" title="Rising" />
+      <input type="color" id="csWickDown" aria-label="Wick colour of a falling candle" title="Falling" />
+    </div>
+    <label class="swrow" for="csPrevClose"><span>Colour bars by the previous close</span><input type="checkbox" class="ui-switch" id="csPrevClose" /></label>
+    <p class="hint">Applies to candles, hollow candles, bars and Heikin Ashi, on every chart and in every session in this browser. The first colour of a pair is for rising candles, the second for falling ones.</p>
   </div>
-  <div class="srow" role="group" aria-label="Borders">
-    <label class="chk"><input type="checkbox" id="csBorderOn" /> Borders</label>
-    <input type="color" id="csBorderUp" aria-label="Border colour of a rising candle" title="Rising" />
-    <input type="color" id="csBorderDown" aria-label="Border colour of a falling candle" title="Falling" />
-  </div>
-  <div class="srow" role="group" aria-label="Wick">
-    <label class="chk"><input type="checkbox" id="csWickOn" /> Wick</label>
-    <input type="color" id="csWickUp" aria-label="Wick colour of a rising candle" title="Rising" />
-    <input type="color" id="csWickDown" aria-label="Wick colour of a falling candle" title="Falling" />
-  </div>
-  <label class="chk"><input type="checkbox" id="csPrevClose" /> Colour bars by the previous close</label>
-  <p class="hint">Applies to candles, hollow candles, bars and Heikin Ashi, on every chart and in every session in this browser. The first colour of a pair is for rising candles, the second for falling ones.</p>
-  <div class="actions">
-    <button id="styleReset" class="btn-ghost">Reset to defaults</button>
-    <form method="dialog"><button id="styleClose" class="btn-amber">Close</button></form>
-  </div>
+  <footer>
+    <button type="button" id="styleReset" class="btn-ghost">Reset to defaults</button>
+    <form method="dialog" class="dlg-acts"><button id="styleClose" class="btn-amber">Done</button></form>
+  </footer>
 </dialog>
 
-<dialog id="keysDlg" class="keys" aria-label="Keyboard shortcuts">
-  <h2>Keyboard shortcuts</h2>
-  <table>
-    <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat; off with prop rules)</td></tr>
-    <tr><td><kbd>/</kbd></td><td>Symbol search: open any instrument on the active chart</td></tr>
-    <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
-    <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
-    <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>
-    <tr><td><kbd>B</kbd> / <kbd>S</kbd></td><td>Ticket to buy / sell</td></tr>
-    <tr><td><kbd>Enter</kbd></td><td>Place the order</td></tr>
-    <tr><td><kbd>E</kbd></td><td>Close every open position</td></tr>
-    <tr><td><kbd>R</kbd></td><td>Random date</td></tr>
-    <tr><td><kbd>⌘</kbd> <kbd>Z</kbd></td><td>Undo the last drawing change</td></tr>
-    <tr><td><kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd></td><td>Redo</td></tr>
-    <tr><td><kbd>Delete</kbd></td><td>Remove the selected drawing (⌘Z brings it back)</td></tr>
-    <tr><td><kbd>Esc</kbd></td><td>Close menus; drop the armed tool, then the selection</td></tr>
-    <tr><td><kbd>?</kbd></td><td>This sheet</td></tr>
-    <tr><td>Click a chart</td><td>Make it the active chart (2 or 4 charts): the top bar, ticket and tools work on it</td></tr>
-  </table>
-  <p class="hint">Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order.</p>
-  <form method="dialog"><button class="btn-ghost">Close</button></form>
-</dialog>
-<dialog id="tradeDlg" class="trade" aria-label="Trade entry">
-  <h2 id="tdTitle"></h2>
-  <p class="readout" id="tdFacts"></p>
-  <img id="tdShot" alt="Chart at the close of this trade" hidden />
-  <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
-  <label for="tdNotes">Notes</label>
-  <textarea id="tdNotes" rows="5" maxlength="4000" placeholder="What did you see? What would you do again?"></textarea>
-  <label for="tdTags">Tags</label>
-  <input id="tdTags" placeholder="comma,separated" />
-  <div class="actions">
-    <button id="tdPrev" class="btn-ghost">← Previous</button>
-    <button id="tdNext" class="btn-ghost">Next →</button>
-    <button id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
-    <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+<dialog id="keysDlg" class="dlg dlg-wide keysdlg" aria-labelledby="keysTitle">
+  <header>
+    <h2 id="keysTitle">Keyboard shortcuts</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <div class="keycol">
+    <section class="keygrp" aria-labelledby="kgReplay">
+      <h3 class="cap" id="kgReplay">Replay</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">N</kbd></span><span class="kc"><kbd class="kbd">→</kbd></span></td><td>Next bar (or chart timeframe, per step size)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">←</kbd></span></td><td>Step back (only while flat; off with prop rules)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">P</kbd></span></td><td>Auto play / pause</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">J</kbd></span></td><td>Jump to the next session</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">R</kbd></span></td><td>Random date</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Space</kbd></span><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">Space</kbd></span></td><td>Next symbol in the watchlist; the previous one</td></tr>
+      </table>
+    </section>
+    <section class="keygrp" aria-labelledby="kgOrders">
+      <h3 class="cap" id="kgOrders">Orders</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">B</kbd></span><span class="kc"><kbd class="kbd">S</kbd></span></td><td>Ticket to buy / sell</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Enter</kbd></span></td><td>Place the order</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">E</kbd></span></td><td>Close every open position</td></tr>
+      </table>
+    </section>
+    </div>
+    <div class="keycol">
+    <section class="keygrp" aria-labelledby="kgDrawing">
+      <h3 class="cap" id="kgDrawing">Drawing</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">⌘</kbd><kbd class="kbd">Z</kbd></span></td><td>Undo the last drawing change</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">⇧</kbd><kbd class="kbd">⌘</kbd><kbd class="kbd">Z</kbd></span></td><td>Redo</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Delete</kbd></span><span class="kc"><kbd class="kbd">⌫</kbd></span></td><td>Remove the selected drawing (⌘Z brings it back)</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">Esc</kbd></span></td><td>Close menus; drop the armed tool, then the selection</td></tr>
+      </table>
+    </section>
+    <section class="keygrp" aria-labelledby="kgGeneral">
+      <h3 class="cap" id="kgGeneral">General</h3>
+      <table>
+        <tr><td><span class="kc"><kbd class="kbd">/</kbd></span></td><td>Symbol search: open any instrument on the active chart</td></tr>
+        <tr><td><span class="kc"><kbd class="kbd">?</kbd></span></td><td>This sheet</td></tr>
+        <tr><td>Click a chart</td><td>Make it the active chart (2 or 4 charts): the top bar, ticket and tools work on it</td></tr>
+      </table>
+    </section>
+    </div>
   </div>
+  <footer>Right-click a drawing tool to add it to favourites. Right-click the chart to prefill a limit or stop order. ⌘ is Ctrl outside a Mac.</footer>
+</dialog>
+
+<dialog id="tradeDlg" class="dlg tradedlg" aria-labelledby="tdTitle">
+  <header>
+    <h2 id="tdTitle"></h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <dl class="td-facts" id="tdFacts"></dl>
+  <div class="dlg-body">
+    <img id="tdShot" alt="Chart at the close of this trade" hidden />
+    <p class="empty" id="tdNoShot" hidden>No snapshot for this trade.</p>
+    <label class="lbl" for="tdNotes">Notes</label>
+    <div class="fld fld-area"><textarea id="tdNotes" rows="4" maxlength="4000" placeholder="What did you see? What would you do again?"></textarea></div>
+    <label class="lbl" for="tdTags">Tags</label>
+    <div class="fld"><input id="tdTags" placeholder="comma,separated" /></div>
+  </div>
+  <footer>
+    <button type="button" id="tdPrev" class="btn-ghost"><span class="tbi" data-icon="left" aria-hidden="true"></span>Previous</button>
+    <button type="button" id="tdNext" class="btn-ghost">Next<span class="tbi" data-icon="right" aria-hidden="true"></span></button>
+    <div class="dlg-acts">
+      <button type="button" id="tdNotion" class="btn-ghost" hidden>Send to Notion</button>
+      <form method="dialog"><button id="tdClose" class="btn-amber">Close</button></form>
+    </div>
+  </footer>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

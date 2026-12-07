@@ -557,24 +557,40 @@
         btn.setAttribute("aria-label", (nameOf(inp) || "Colour") + ": " + v);
       }
       function set(c) { inp.value = c; fire(inp); }
+      function swatch(c, on) {
+        var b = el("button", "ui-sw" + (on ? " is-on" : ""));
+        b.type = "button";
+        b.style.background = c;
+        b.setAttribute("aria-label", c);
+        b.setAttribute("data-c", c);
+        return b;
+      }
       function show() {
-        var box, grid, field, now, pop, sws, at;
+        var box, grid, field, now, pop, sws, at, cur = null;
         if (open && open.anchor === btn) { closePopover(true); return; }
         box = el("div", "ui-pal");
         grid = el("div", "ui-pal-grid");
         field = el("input", "ui-hex");
         now = api.hex(inp.value);
-        SWATCHES.forEach(function (c) {
-          var b = el("button", "ui-sw" + (c === now ? " is-on" : ""));
-          b.type = "button";
-          b.style.background = c;
-          b.setAttribute("aria-label", c);
-          b.setAttribute("data-c", c);
-          grid.appendChild(b);
-        });
-        sws = grid.children;
+        /* The palette always shows the current colour: one that is not among the swatches comes
+           first, on a row of its own, chosen. */
+        if (now && SWATCHES.indexOf(now) < 0) {
+          cur = el("div", "ui-pal-now");
+          cur.appendChild(swatch(now, true));
+          cur.lastChild.setAttribute("aria-label", now + ", current");
+          cur.appendChild(el("span", "ui-pal-note", "Current"));
+        }
+        SWATCHES.forEach(function (c) { grid.appendChild(swatch(c, c === now)); });
+        sws = box.getElementsByClassName("ui-sw");   // live: the current one (if any), then the grid
         at = 0;
-        Array.prototype.forEach.call(sws, function (b, i) { if (b.classList.contains("is-on")) at = i; });
+        function move(i, key) {   // the swatch an arrow key goes to from swatch i, or -1 to stay
+          var off = cur ? 1 : 0, g = i - off, d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[key], to;
+          if (cur && i === 0) return key === "ArrowRight" || key === "ArrowDown" ? 1 : -1;
+          to = g + d;
+          if (to >= 0 && to < SWATCHES.length) return to + off;
+          if (cur && (key === "ArrowUp" || (key === "ArrowLeft" && g === 0))) return 0;
+          return -1;
+        }
         function rove(i) {   // the swatches are one tab stop: the one that holds the focus
           var k;
           for (k = 0; k < sws.length; k++) sws[k].tabIndex = k === i ? 0 : -1;
@@ -585,20 +601,21 @@
         field.maxLength = 7;
         field.spellcheck = false;
         field.setAttribute("aria-label", "Hex colour");
-        grid.addEventListener("click", function (e) {
+        function onClick(e) {
           var c = e.target.getAttribute ? e.target.getAttribute("data-c") : null;
           if (c) { closePopover(true); set(c); }
-        });
-        grid.addEventListener("keydown", function (e) {
-          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key], to;
+        }
+        function onKey(e) {
+          var to;
           if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
           if (e.key === "Tab" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); closePopover(true); return; }
-          if (!d) return;
+          if (!{ ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 }[e.key]) return;
           e.preventDefault();
           e.stopPropagation();
-          to = at + d;
-          if (to >= 0 && to < sws.length) rove(to);
-        });
+          to = move(at, e.key);
+          if (to >= 0) rove(to);
+        }
+        [cur, grid].forEach(function (n) { if (n) { n.addEventListener("click", onClick); n.addEventListener("keydown", onKey); } });
         field.addEventListener("keydown", function (e) {
           var c;
           if (e.key === "Escape") return;      // the kit's Escape handler closes the palette
@@ -609,8 +626,10 @@
           c = api.hex(field.value);
           if (c) { closePopover(true); set(c); }
         });
+        if (cur) box.appendChild(cur);
         box.appendChild(grid);
         box.appendChild(field);
+        Array.prototype.forEach.call(sws, function (b, i) { if (b.classList.contains("is-on")) at = i; });
         pop = popover(btn, box, { cls: "ui-pal-pop" });
         pop.setAttribute("role", "dialog");
         pop.setAttribute("aria-label", "Choose a colour");

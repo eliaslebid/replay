@@ -1614,16 +1614,43 @@
         done();
       });
   };
+  /* The trade's figures under the title: what the Journal table has no room for (MFE / MAE, the
+     cost preset) with the rest. Every value goes in as text. */
+  function paintFacts(t, dollars) {
+    var dl = $("tdFacts"), legs = t.legs || [], d = t.digits || 5;
+    var px = function (v) { return typeof v === "number" && isFinite(v) ? v.toFixed(d) : "—"; };
+    var exitPx = legs.length ? legs[legs.length - 1].price : null;
+    var figs = [
+      ["Trade", t.symbol + " " + t.dir, ""],
+      ["Entry → exit", px(t.entry) + " → " + px(exitPx) + (legs.length > 1 ? " (last of " + legs.length + ")" : ""), ""],
+      ["R", (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R", t.r > 0 ? "pos" : t.r < 0 ? "neg" : ""],
+      ["$", dollars, t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg"],
+      ["MFE / MAE", (t.mfeR || 0).toFixed(1) + "R / " + (t.maeR || 0).toFixed(1) + "R", ""],
+      ["Costs", t.costs || "research", ""],
+      ["Exit", t.reason, ""],
+      ["Lots", t.lots != null ? String(t.lots) : "—", ""],
+      ["Placed", clockText(t.placedTime != null ? t.placedTime : t.entryTime), ""],
+      ["Closed", clockText(t.exitTime), ""]
+    ];
+    dl.textContent = "";
+    figs.forEach(function (f) {
+      var box = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+      box.className = "fig";
+      dt.textContent = f[0];
+      dd.textContent = f[1];
+      if (f[2] === "pos" || f[2] === "neg") dd.className = f[2];
+      box.appendChild(dt);
+      box.appendChild(dd);
+      dl.appendChild(box);
+    });
+  }
   function openTrade(i) {
     var t = session.journal[i];
     if (!t) return;
     shotFor = i;
     var dollars = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+$" : "−$") + Math.abs(t.cash).toFixed(2);
     $("tdTitle").textContent = "#" + (i + 1) + " " + t.symbol + " " + t.dir + " · " + (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R";
-    $("tdFacts").textContent = "Placed " + clockText(t.placedTime != null ? t.placedTime : t.entryTime) +
-      " · exit " + clockText(t.exitTime) + " (" + t.reason + ") · " +
-      (t.lots != null ? t.lots + " lots · " : "") + (t.costs || "research") + " costs · MFE " + (t.mfeR || 0).toFixed(1) +
-      "R · MAE " + (t.maeR || 0).toFixed(1) + "R · " + dollars;
+    paintFacts(t, dollars);
     $("tdNotes").value = t.notes || "";
     $("tdTags").value = (t.tags || []).join(", ");
     $("tdPrev").disabled = i <= 0;
@@ -1631,7 +1658,7 @@
     syncNotionBtn(t);
     showShot(null);
     $("tdNoShot").hidden = true;   // not known yet; the lookup below decides
-    if (!$("tradeDlg").open) $("tradeDlg").showModal();
+    if (!$("tradeDlg").open) { $("tradeDlg").showModal(); $("tdNotes").focus(); }   // the notes, not the close button in the header
     var ask = function () { return Sh ? Sh.get(Sh.key(session.id, t)) : Promise.reject(new Error("no snapshots")); };
     var show = function (blob) { if (shotFor === i && $("tradeDlg").open) showShot(blob || null); };
     ask().then(show, function () { show(null); });
@@ -2117,7 +2144,7 @@
     paintIndRows();
   }
   /* Each row shows its state (the dot takes its colour while on; a disabled switch greys the row),
-     and the button's chip counts the indicators that are on. */
+     and the button's chip counts the indicators that are on and not disabled. */
   function paintIndRows() {
     var n = 0;
     IND_ROWS.forEach(function (r) {
@@ -2125,7 +2152,7 @@
       row.classList.toggle("is-on", sw.checked);
       row.classList.toggle("is-off", sw.disabled);
       if (sw.title) row.firstChild.title = sw.title; else row.firstChild.removeAttribute("title");   // the reason, on the name too
-      if (sw.checked) n++;
+      if (sw.checked && !sw.disabled) n++;   // only what draws: VWAP without volume, SMT without the index do not
     });
     $("indCount").hidden = !n;
     $("indCount").textContent = n ? String(n) : "";
@@ -2294,13 +2321,20 @@
   }
   function openStyle() {
     paintCandleForm(candleStyle());
-    if (!$("styleDlg").open) $("styleDlg").showModal();
+    if (!$("styleDlg").open) { $("styleDlg").showModal(); $("csBodyOn").focus(); }   // the first setting, not the close button in the header
   }
   $("styleBtn").onclick = openStyle;
   /* Every change shows on the chart at once: a colour while it is being picked, a switch when flipped. */
   $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
+  /* A press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it. */
+  ["styleDlg", "keysDlg", "tradeDlg"].forEach(function (id) {
+    $(id).addEventListener("pointerdown", function (e) {
+      var r = this.getBoundingClientRect();
+      if (e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
+    });
+  });
   $("play").onclick = toggleAuto;
 
   /* --- the workspace's arrangement in this browser: where the replay bar was dragged and
