@@ -13,106 +13,113 @@
 </head>
 <body class="page">
 <header class="pagebar">
-  <a id="toApp" class="brand" href="../">&larr; Back to the replay</a>
-  <nav aria-label="Pages"><a href="../sessions/">Sessions</a></nav>
+  <a id="toApp" class="mark" href="../" data-icon="candles" title="SMC Replay" aria-label="SMC Replay: back to the workspace"></a>
+  <span class="wordmark">SMC Replay</span>
+  <nav class="pagetabs" aria-label="Pages">
+    <a class="tab" href="../">Workspace</a>
+    <a class="tab" href="../sessions/">Sessions</a>
+    <a class="tab" href="../analytics/" aria-current="page">Analytics</a>
+  </nav>
+  <span class="grow"></span>
+  <button id="themeBtn" type="button" data-icon="sun" aria-pressed="false" title="Light theme" aria-label="Theme"></button>
 </header>
 
-<main class="pagemain">
-  <h1>Analytics</h1>
-  <p class="hint">Every number here is computed from the journals stored in this browser. Narrow the trades with the filters; all sections follow.</p>
-
-  <section class="box" aria-labelledby="filtHead">
-    <h2 id="filtHead"><span>Filters</span><span id="count" class="readout" aria-live="polite">0 trades</span></h2>
-    <div class="filters">
-      <div class="field"><label for="fSession">Session</label><select id="fSession"><option value="">All sessions</option></select></div>
-      <div class="field"><label for="fSymbol">Symbol</label><select id="fSymbol"><option value="">All symbols</option></select></div>
-      <div class="field"><label for="fSide">Side</label><select id="fSide"><option value="">All sides</option></select></div>
-      <div class="field"><label for="fModel">Model</label><select id="fModel"><option value="">All models</option></select></div>
-      <div class="field"><label for="fTag">Tag</label><select id="fTag"><option value="">All tags</option></select></div>
-      <div class="field"><label for="fKillzone">Killzone</label><select id="fKillzone"><option value="">All killzones</option></select></div>
-      <div class="field"><label for="fWeekday">Weekday</label><select id="fWeekday"><option value="">All weekdays</option></select></div>
-      <div class="field"><label for="fHour">Hour (New York)</label><select id="fHour"><option value="">All hours</option></select></div>
-      <div class="field"><label for="fPreset">Cost preset</label><select id="fPreset"><option value="">All presets</option></select></div>
+<main class="pagemain anpage">
+  <div class="pagehead">
+    <div class="grow">
+      <h1>Analytics</h1>
+      <p class="hint">Every number here is computed from the journals stored in this browser. Narrow the trades with the filters; all sections follow.</p>
     </div>
-    <div class="actions"><button id="fReset" class="btn-ghost" type="button">Reset filters</button></div>
+    <span id="count" class="tag am" aria-live="polite">0 trades</span>
+  </div>
+
+  <section id="filters" class="chips" aria-label="Filters">
+    <label for="fSession" class="visually-hidden">Session</label><select id="fSession" data-ui="chip"><option value="">All</option></select>
+    <label for="fSymbol" class="visually-hidden">Symbol</label><select id="fSymbol" data-ui="chip"><option value="">All</option></select>
+    <label for="fSide" class="visually-hidden">Side</label><select id="fSide" data-ui="chip"><option value="">All</option></select>
+    <label for="fModel" class="visually-hidden">Model</label><select id="fModel" data-ui="chip"><option value="">All</option></select>
+    <label for="fTag" class="visually-hidden">Tag</label><select id="fTag" data-ui="chip"><option value="">All</option></select>
+    <label for="fKillzone" class="visually-hidden">Killzone</label><select id="fKillzone" data-ui="chip"><option value="">All</option></select>
+    <label for="fWeekday" class="visually-hidden">Weekday</label><select id="fWeekday" data-ui="chip"><option value="">All</option></select>
+    <label for="fHour" class="visually-hidden">Hour (New York)</label><select id="fHour" data-ui="chip"><option value="">All</option></select>
+    <label for="fPreset" class="visually-hidden">Cost preset</label><select id="fPreset" data-ui="chip"><option value="">All</option></select>
+    <button id="fReset" class="btn sm ghost" type="button">Reset</button>
   </section>
 
-  <p id="noTrades" class="box empty" hidden></p>
+  <div id="noTrades" class="card emptystate" hidden>
+    <span class="emic" data-icon="stats"></span>
+    <p id="noTradesText"></p>
+    <a id="noTradesLink" class="btn" href="../">Open the workspace</a>
+  </div>
 
   <div id="sections">
-    <h2 class="sectionhead">Performance</h2>
-    <section class="box" aria-label="Performance">
-      <dl id="summary" class="statgrid"></dl>
-      <div id="equity" class="charts"></div>
-    </section>
+    <dl id="summary" class="stats" aria-label="Summary"></dl>
+    <div id="equity" class="stack"></div>
 
-    <h2 class="sectionhead">Breakdowns</h2>
-    <div class="cols">
-      <section class="box"><h2>By killzone</h2><div id="byKillzone"></div></section>
-      <section class="box"><h2>By weekday</h2><div id="byWeekday"></div></section>
-      <section class="box"><h2>By hour (New York)</h2><div id="byHour"></div></section>
-      <section class="box"><h2>By side</h2><div id="bySide"></div></section>
-      <section class="box"><h2>By model</h2><div id="byModel"></div></section>
-      <section class="box"><h2>By tag</h2><div id="byTag"></div></section>
+    <div class="grid2">
+      <section class="card"><h2 class="cap">By killzone</h2><div id="byKillzone"></div></section>
+      <section class="card"><h2 class="cap">By weekday</h2><div id="byWeekday"></div></section>
+      <section class="card"><h2 class="cap">By hour (New York)</h2><div id="byHour"></div></section>
+      <section class="card"><h2 class="cap">By side</h2><div id="bySide"></div></section>
+      <section class="card"><h2 class="cap">By model</h2><div id="byModel"></div></section>
+      <section class="card"><h2 class="cap">By tag</h2><div id="byTag"></div></section>
     </div>
     <p class="hint">Bars show total R per group. A trade with several tags counts once under each of them.</p>
-    <section class="box"><h2>By month</h2><div id="monthly"></div></section>
-    <section class="box"><h2>Days</h2><div id="calendar" class="days"></div>
+    <section class="card"><h2 class="cap">By month</h2><div id="monthly"></div></section>
+    <section class="card"><h2 class="cap">Days</h2><div id="calendar" class="days"></div>
       <p class="hint">One tile per trading day (the FX day rolls at 17:00 New York), by the exit time of each trade.</p></section>
 
-    <h2 class="sectionhead">Excursion</h2>
-    <div class="cols">
-      <section class="box"><h2>Best price reached (MFE, R)</h2><div id="mfeHist"></div></section>
-      <section class="box"><h2>Worst price reached (MAE, R)</h2><div id="maeHist"></div></section>
+    <div class="grid2">
+      <section class="card"><h2 class="cap">Best price reached (MFE, R)</h2><div id="mfeHist"></div></section>
+      <section class="card"><h2 class="cap">Worst price reached (MAE, R)</h2><div id="maeHist"></div></section>
     </div>
     <p id="leftOnTable" class="readout"></p>
 
-    <h2 class="sectionhead">Risk</h2>
-    <section class="box"><h2>Drawdown</h2><div id="drawdown" class="readout"></div></section>
-    <section class="box" aria-labelledby="mcHead">
-      <h2 id="mcHead"><span>Monte Carlo</span>
-        <span class="inline"><label for="mcSeed">Seed</label><input id="mcSeed" type="number" min="1" step="1" value="1" /></span></h2>
+    <section class="card"><h2 class="cap">Drawdown</h2><div id="drawdown" class="readout"></div></section>
+    <section class="card" aria-labelledby="mcHead">
+      <div class="cardhead"><h2 id="mcHead" class="cap">Monte Carlo</h2>
+        <span class="inline"><label for="mcSeed">Seed</label><input id="mcSeed" type="number" min="1" step="1" value="1" /></span></div>
       <div id="mc"></div>
       <p id="mcText" class="readout"></p>
       <p class="hint">Each path draws the same number of trades, with replacement, from the trades above. The band is the 5th to 95th percentile of cumulative R; the line is the median. The same seed gives the same band.</p>
     </section>
 
     <div id="reviewSection">
-      <h2 class="sectionhead">Checklist review</h2>
-      <section class="box" aria-labelledby="reviewHead">
-        <h2 id="reviewHead"><span>Rule by rule</span>
-          <span class="inline"><label for="fStrategy">Strategy</label><select id="fStrategy"></select></span></h2>
+      <section class="card" aria-labelledby="reviewHead">
+        <div class="cardhead"><h2 id="reviewHead" class="cap">Checklist review, rule by rule</h2>
+          <span class="inline"><label for="fStrategy">Strategy</label><select id="fStrategy"></select></span></div>
         <div id="review"></div>
         <p id="reviewNote" class="hint">Rows are the trades taken under this checklist; a rule with few trades on either side says little.</p>
       </section>
     </div>
 
-    <h2 class="sectionhead">Simulators</h2>
-    <section class="box" aria-labelledby="simHead">
-      <h2 id="simHead">What if</h2>
+    <section class="card" aria-labelledby="simHead">
+      <h2 id="simHead" class="cap">Simulators: what if</h2>
       <p id="simNote" class="hint">Each closed trade is re-priced on the bars with the same engine, from the order as it was placed. Manual edits made during the trade are not replayed. Results are in R against each variant's own risk.</p>
       <div class="sim">
         <label for="simStop">Stop distance</label>
         <input id="simStop" type="range" min="50" max="100" step="5" value="75" />
         <output id="simStopVal" for="simStop">75%</output>
-        <button id="simStopRun" class="btn-ghost" type="button">Re-price</button>
+        <button id="simStopRun" class="btn" type="button">Re-price</button>
       </div>
       <p id="simStopOut" class="readout" aria-live="polite"></p>
       <div class="sim">
         <label for="simRR">Single target at</label>
         <input id="simRR" type="range" min="1" max="5" step="0.5" value="2" />
         <output id="simRRVal" for="simRR">2.0R</output>
-        <button id="simRRRun" class="btn-ghost" type="button">Re-price</button>
+        <button id="simRRRun" class="btn" type="button">Re-price</button>
       </div>
       <p id="simRROut" class="readout" aria-live="polite"></p>
     </section>
 
-    <h2 class="sectionhead">Honesty</h2>
-    <section class="box" aria-label="Sample size and caveats">
-      <p id="minTrl" class="readout"></p>
-      <p id="mixed" class="warn" hidden></p>
-      <p id="ambiguous" class="warn" hidden></p>
-      <p id="legacyNote" class="hint" hidden>Some trades come from before costs were modelled (research-v1). They count in R, not in $.</p>
+    <section class="card" aria-labelledby="honestyHead">
+      <h2 id="honestyHead" class="cap">Sample size and caveats</h2>
+      <ul class="notes">
+        <li id="minTrl"></li>
+        <li id="mixed" class="warn" hidden></li>
+        <li id="ambiguous" class="warn" hidden></li>
+        <li id="legacyNote" hidden>Some trades come from before costs were modelled (research-v1). They count in R, not in $.</li>
+      </ul>
     </section>
   </div>
 </main>
@@ -131,6 +138,7 @@
 <script src="../../assets/js/stats.js"></script>
 <script src="../../assets/js/sim.js"></script>
 <script src="../../assets/js/svgchart.js"></script>
+<script src="../../assets/js/pagebar.js"></script>
 <script src="../../assets/js/analytics-page.js"></script>
 </body>
 </html>

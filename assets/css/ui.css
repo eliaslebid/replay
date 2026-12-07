@@ -199,3 +199,12 @@ dialog.dlg::backdrop { background: rgba(4, 6, 10, .55); }
   font: 12px var(--ff); color: var(--t1); }
 .dlg .fld textarea { height: auto; padding: 8px 9px; line-height: 1.5; resize: vertical; }
 .dlg .fld ::placeholder { color: var(--t3); }
+
+/* --- filter chip: a dropdown as a chip (data-ui="chip"), amber off its first option ----- */
+.ui-select.ui-chip { height: 30px; max-width: 100%; padding: 0 8px 0 10px; border: 1px solid var(--ln); border-radius: 15px;
+  background: var(--c1); color: var(--t1); font: 12px var(--ff); gap: 6px; justify-content: flex-start; }
+.ui-select.ui-chip .ui-name { flex: none; color: var(--t3); }
+.ui-select.ui-chip .ui-label { min-width: 0; }
+.ui-select.ui-chip:hover:not(:disabled) { border-color: var(--t3); }
+.ui-select.ui-chip.is-on, .ui-select.ui-chip.is-on:hover:not(:disabled) { border-color: var(--am); background: var(--am-bg); }
+.ui-select.ui-chip.is-on .ui-chev { color: var(--am); }

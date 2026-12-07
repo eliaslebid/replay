@@ -263,7 +263,7 @@
 
     /* ---- select ------------------------------------------------------------ */
     function select(sel) {
-      var btn, lab, slot = null;
+      var btn, lab, slot = null, chip = null;
       if (sel._ui || sel.multiple || sel.hasAttribute("data-ui-native")) return;
       if (sel.getAttribute("data-ui") === "seg") { segmented(sel); return; }   // data-ui="seg": every option on show, one pressed
       btn = el("button", "ui-select");
@@ -277,6 +277,7 @@
         slot = el("span", "ui-ic");
         btn.appendChild(slot);
       } else if (sel.getAttribute("data-ui")) btn.className += " ui-" + sel.getAttribute("data-ui");   // data-ui="arrow": the chevron alone
+      if (sel.getAttribute("data-ui") === "chip") chip = btn.appendChild(el("span", "ui-name"));   // data-ui="chip": its name, muted, before the value
       btn.appendChild(lab);
       btn.appendChild(ic("chev")).classList.add("ui-chev");
       sel.parentNode.insertBefore(btn, sel.nextSibling);
@@ -289,6 +290,7 @@
         if (slot) slot.innerHTML = o && root.Icons ? root.Icons.svg(o.getAttribute("data-icon")) : "";
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
+        if (chip) { chip.textContent = name; btn.classList.toggle("is-on", INDEX.get.call(sel) > 0); }   // a chip is amber off its first option
         if (sel.title) btn.title = sel.title; else btn.removeAttribute("title");
         btn.setAttribute("aria-label", name ? name + ": " + lab.textContent : lab.textContent);
       }
