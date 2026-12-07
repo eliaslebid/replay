@@ -17,6 +17,79 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   const pv = async (name) => { if (!(await page.locator('.pview[data-panel="' + name + '"]').isVisible())) await page.click('#dock button[data-panel="' + name + '"]'); };
   const next = async (n) => { for (let i = 0; i < n; i++) await page.keyboard.press("n"); await page.waitForTimeout(300); };
 
+  // `node e2e/shots.js <dir> <port> panels`: only the Drawings, Journal and Account views (70-…).
+  if (process.argv[4] === "panels") { await panelViews(); await browser.close(); return; }
+  async function panelViews() {
+    const pshot = (name) => page.locator(".panel").screenshot({ path: out + "/" + name + ".png" });
+    const fresh = async (theme) => {
+      await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+      if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+    };
+    const draw = async (tool, pts) => {
+      const held = page.locator('.rail button[data-tool="' + tool + '"]');
+      if (await held.count()) await held.click();
+      else { await page.click('.rail button[data-flyout="' + (await page.evaluate((t) => window.ReplayTools.group(t), tool)) + '"]'); await page.click('#flyout button[data-pick="' + tool + '"]'); }
+      const b = await page.locator("#chart").boundingBox();
+      for (const [fx, fy] of pts) { await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy); await page.waitForTimeout(600); }
+    };
+    // five trades, long and short in turn, closed after a few bars: wins and losses
+    const trades = async (n) => {
+      for (let i = 0; i < n; i++) {
+        const id = await page.evaluate((k) => {
+          const r = window.__replay, p = r.S.bars[r.S.cursor].close, long = k % 2 === 0;
+          return r.place({ dir: long ? "long" : "short", type: "market", entry: p, sl: long ? p - 0.002 : p + 0.002, targets: [], lots: 1 });
+        }, i);
+        await next(2 + i * 3);
+        await page.evaluate((x) => window.__replay.act(x, "close", "all"), id);
+        await next(1);
+      }
+    };
+    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const theme of ["dark", "light"]) {
+        const tag = w + "-" + theme;
+        await fresh(theme);
+        await pv("drawings"); await page.mouse.move(700, 400); await pshot("70-drawings-empty-" + tag);
+        await pv("journal"); await pshot("72-journal-empty-" + tag);
+        await pv("account"); await pshot("74-account-research-" + tag);
+        await page.selectOption("#costPreset", "custom"); await page.waitForTimeout(150); await pshot("75-account-custom-" + tag);
+        await page.selectOption("#costPreset", "research");
+        await draw("segment", [[0.35, 0.4], [0.55, 0.3]]);
+        await draw("fvgBox", [[0.4, 0.55], [0.55, 0.62]]);
+        await draw("fibonacciLine", [[0.45, 0.7], [0.6, 0.35]]);
+        await page.keyboard.press("Escape");
+        await pv("drawings");
+        await page.locator("#tree li").nth(1).locator('button[data-act="visible"]').click();
+        await page.locator("#tree li").nth(2).locator('button[data-act="lock"]').click();
+        await page.locator("#tree li").nth(0).hover(); await page.waitForTimeout(150);
+        await pshot("71-drawings-three-" + tag);
+        await trades(5);
+        await pv("journal"); await page.locator("#tradelog tr.jrow").nth(2).hover(); await page.waitForTimeout(150);
+        await pshot("73-journal-five-" + tag);
+        if (w === 1440 && theme === "dark") await shot("73w-journal-window");
+        if (theme === "light") await page.click("#themeBtn");
+      }
+    }
+    // a prop session, with a trade so the bars have moved
+    for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const theme of ["dark", "light"]) {
+        await page.goto(base + "/app/sessions/"); await page.evaluate(() => localStorage.clear()); await page.reload();
+        await page.fill("#newName", "Challenge"); await page.fill("#newStart", "2025-03-03");
+        await page.check("#newProp"); await page.fill("#propDaily", "5"); await page.fill("#propMax", "10"); await page.fill("#propTarget", "10");
+        await page.click("#createBtn");
+        await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Challenge" }) }).locator("[data-act=open]").click();
+        await page.waitForSelector("#veil", { state: "hidden" }); await page.waitForTimeout(600);
+        if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+        await page.evaluate(() => { const r = window.__replay, p = r.S.bars[r.S.cursor].close;
+          r.place({ dir: "long", type: "market", entry: p, sl: p - 0.01, targets: [], lots: 40 }); });
+        await next(3);
+        await pv("account"); await page.mouse.move(700, 400); await pshot("76-account-prop-" + w + "-" + theme);
+        if (theme === "light") await page.click("#themeBtn");
+      }
+    }
+  }
+
   await app(); await shot("01-workspace");
   await page.click("#layoutBtn"); await shot("02-layout-menu");
   await page.click('#layoutPop [data-layout="4"]'); await page.waitForTimeout(1500); await shot("02b-layout-menu-four"); await page.keyboard.press("Escape");

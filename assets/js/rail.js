@@ -174,5 +174,6 @@
     };
   }
 
-  root.ReplayRail = { mount: mount };
+  /* face(name): a tool's picture (its own, else its group's; "" for an unknown name). Static markup only. */
+  root.ReplayRail = { mount: mount, face: face };
 })(this);

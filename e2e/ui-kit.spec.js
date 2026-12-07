@@ -1921,3 +1921,127 @@ test("a stored panel other than Order survives a reload and a replay step", asyn
   await expect(view(page, "account")).toBeVisible();
   expect(await uiPanel(page)).toBe("account");
 });
+
+/* ---- the Drawings, Journal and Account panels --------------------------------------------- */
+/* Close `n` more trades: long and short in turn down the journal, each closed a bar after it opened. */
+async function closeTrades(page, n) {
+  const before = await page.locator("#tradelog tr.jrow").count();
+  for (let i = 0; i < n; i++) {
+    const id = await R(page, (k) => {
+      const r = window.__replay, p = r.S.bars[r.S.cursor].close, long = k % 2 === 0;
+      return r.place({ dir: long ? "long" : "short", type: "market", entry: p, sl: long ? p - 0.003 : p + 0.003, targets: [], lots: 1 });
+    }, before + i);
+    await page.click("#next1");
+    await R(page, (x) => window.__replay.act(x, "close", "all"), id);
+    await page.click("#next1");
+  }
+  await expect(page.locator("#tradelog tr.jrow")).toHaveCount(before + n);
+}
+/* Each view's body: wider content than its box means a sideways scroll. */
+const sideways = (page) => R(page, () => [...document.querySelectorAll(".panel .pview:not([hidden]) .pbody")]
+  .filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.closest(".pview").dataset.panel));
+
+test("the Drawings view lists a drawing with its tool's icon and three icon buttons, each with a name", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await panel(page, "drawings");
+  await expect(page.locator("#treeEmpty")).toBeVisible();
+  await expect(page.locator("#treeEmpty")).toHaveCSS("text-align", "center");
+  await require("./arm").arm(page, "segment");
+  const b = await page.locator("#chart").boundingBox();
+  await page.mouse.click(b.x + b.width * 0.4, b.y + b.height * 0.4); await page.waitForTimeout(600);
+  await page.mouse.click(b.x + b.width * 0.6, b.y + b.height * 0.3); await page.waitForTimeout(600);
+  await expect(page.locator("#tree li")).toHaveCount(1);
+  await expect(page.locator("#treeEmpty")).toBeHidden();
+  const row = page.locator("#tree li").first();
+  await expect(row.locator(".ticon svg")).toHaveCount(1);
+  await expect(row.locator(".tname")).toHaveText(/\S/);
+  const btns = await row.locator("button[data-act]").evaluateAll((bs) => bs.map((x) => ({ act: x.dataset.act, label: x.getAttribute("aria-label"), svg: x.querySelectorAll("svg").length, text: x.textContent.trim() })));
+  expect(btns.map((x) => x.act)).toEqual(["visible", "lock", "remove"]);
+  for (const x of btns) { expect(x.label).toBeTruthy(); expect(x.svg).toBe(1); expect(x.text).toBe(""); }
+  expect(await sideways(page)).toEqual([]);
+});
+
+test("the Journal shows six figures in three columns, the side as a tag, and nothing sideways at 1280 or 1440 with five trades", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await closeTrades(page, 1);
+  await panel(page, "journal");
+  const g = await R(page, () => { const s = document.getElementById("stats"); return { cells: s.children.length, cols: getComputedStyle(s).gridTemplateColumns.split(" ").length }; });
+  expect(g).toEqual({ cells: 6, cols: 3 });
+  const tag = page.locator("#tradelog tr.jrow").first().locator("td .tag");
+  await expect(tag).toHaveCount(1);
+  await expect(tag).toHaveText(/long/i);
+  await expect(tag).toHaveClass(/\bup\b/);
+  // export, copy link and clear: icon buttons with words; clear sits under the other two
+  for (const id of ["export", "share", "reset"]) await expect(page.locator("#" + id + " svg")).toHaveCount(1);
+  await expect(page.locator("#reset")).toHaveText("Clear journal");
+  const y = await R(page, () => ["export", "reset"].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  expect(y[1]).toBeGreaterThan(y[0]);
+  await closeTrades(page, 4);
+  await expect(page.locator("#tradelog tr.jrow").nth(1).locator("td .tag")).toHaveClass(/\bdn\b/);
+  for (const w of [1280, 1440]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(100);
+    expect(await sideways(page), "at " + w).toEqual([]);
+    // the columns on show: #, Sym, Dir, R, $, Exit; MFE and Costs stay in the row for the code that reads them
+    const shown = await R(page, () => [...document.querySelectorAll("#tradelog tr.jrow:first-child td")].map((td) => td.offsetWidth > 0));
+    expect(shown, "at " + w).toEqual([true, true, true, true, true, false, false, true]);
+  }
+});
+
+test("the Account view: the balance in a $ field, the preset's figures or the five custom fields, and no sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await panel(page, "account");
+  await expect(page.locator(".fld:has(#startBal) .pre")).toHaveText("$");
+  await expect(page.locator('button.ui-select[data-for="costPreset"]')).toBeVisible();
+  await expect(page.locator("#costFigs > div")).toHaveCount(4);
+  expect(await R(page, () => getComputedStyle(document.getElementById("costFigs")).gridTemplateColumns.split(" ").length)).toBe(2);
+  await expect(page.locator("#costFigs")).toContainText("2.5");
+  await expect(page.locator("#customCosts")).toBeHidden();
+  await page.selectOption("#costPreset", "custom");
+  await expect(page.locator("#customCosts")).toBeVisible();
+  await expect(page.locator("#costFigs")).toBeHidden();
+  for (const id of ["cSpreadKz", "cSpreadOff", "cMkt", "cStop", "cComm"]) await expect(page.locator(".fld #" + id)).toBeVisible();
+  expect(await sideways(page)).toEqual([]);
+  await page.selectOption("#costPreset", "medium");
+  await expect(page.locator("#costFigs")).toContainText("8");
+  await expect(page.locator("#customCosts")).toBeHidden();
+});
+
+test("in a prop session the Account view holds three rows with a bar each, and the figures of the old box", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/app/sessions/");
+  await R(page, () => localStorage.clear());
+  await page.reload();
+  await page.fill("#newName", "Challenge");
+  await page.fill("#newStart", "2025-03-03");
+  await page.check("#newProp");
+  await page.fill("#propDaily", "0.5");
+  await page.fill("#propMax", "10");
+  await page.fill("#propTarget", "10");
+  await page.click("#createBtn");
+  await page.locator("article.sess", { has: page.locator(".sname", { hasText: "Challenge" }) }).locator("[data-act=open]").click();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await panel(page, "account");
+  await expect(page.locator("#propDailyFloor")).toHaveText("$99,500");
+  await expect(page.locator("#propMaxFloor")).toHaveText("$90,000");
+  await expect(page.locator("#propTargetAt")).toHaveText("$110,000");
+  // after a closed trade each row holds its figure and a bar drawn from it
+  await closeTrades(page, 1);
+  const bars = await R(page, () => [...document.querySelectorAll("#propBox .prow")].map((r) => {
+    const bar = r.querySelector(".prog[role=progressbar] > i"), track = r.querySelector(".prog");
+    return { figure: !!r.querySelector("#propDailyFloor, #propMaxFloor, #propTargetAt"), style: bar.style.width,
+      w: bar.getBoundingClientRect().width / track.getBoundingClientRect().width, now: +track.getAttribute("aria-valuenow") };
+  }));
+  expect(bars.length).toBe(3);
+  for (const b of bars) {
+    expect(b.figure).toBe(true);
+    expect(b.style).toMatch(/^\d+(\.\d+)?%$/);
+    expect(b.w).toBeGreaterThanOrEqual(0);
+    expect(b.w).toBeLessThanOrEqual(1);
+    expect(b.now).toBeCloseTo(parseFloat(b.style), 5);
+  }
+  expect(await sideways(page)).toEqual([]);
+});

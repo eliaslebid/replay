@@ -207,11 +207,9 @@ button:disabled { opacity: .38; cursor: not-allowed; }
   border-bottom: 1px solid var(--ln);
 }
 .phd h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--t1); }
-.phd .pclose, .phd #reset { height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--t2); flex: none; }
-.phd .pclose { width: 26px; padding: 0; display: grid; place-items: center; }
+.phd .pclose { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--t2); flex: none; display: grid; place-items: center; }
 .phd .pclose .ic { width: 14px; height: 14px; }
-.phd #reset { padding: 0 8px; font-size: 12px; }
-.phd .pclose:hover:not(:disabled), .phd #reset:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.phd .pclose:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
 .pbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
 .pbody > * { margin-top: 0; margin-bottom: 0; flex: none; }
 /* A view is the card: the boxes inside it lose their own frame and keep a caption. */
@@ -416,9 +414,9 @@ tbody tr:hover { background: var(--ink-3); }
    whose units sit inside them (.fld, .ui-seg), the targets, breakeven, the risk / reward card, the submit. */
 .ticket { display: flex; flex-direction: column; gap: 10px; flex: 1 0 auto; }
 .pview[data-panel="order"] .pbody { gap: 10px; }
-.ticket .lbl { display: block; margin: 0 0 4px; font-size: 11px; color: var(--t3); }
+.pview .lbl { display: block; margin: 0 0 4px; font-size: 11px; color: var(--t3); }
 .ticket .grow { flex: 1 1 0; min-width: 0; }
-.ticket .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pview .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 /* side buttons: SELL over the bid, BUY over the ask, the spread between them */
 .ticket .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: relative; }
 .ticket .sd { height: 50px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--ln); background: transparent;
@@ -437,15 +435,15 @@ tbody tr:hover { background: var(--ink-3); }
 .ticket .seg button:hover:not(:disabled) { color: var(--t1); }
 .ticket .seg button[aria-pressed="true"] { background: var(--c3); color: var(--t1); box-shadow: inset 0 0 0 1px var(--ln); }
 /* a field: the input, then its units or steppers inside the same frame */
-.ticket .fld { display: flex; align-items: center; height: 32px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; }
-.ticket .fld:focus-within { border-color: var(--am); }
-.ticket .fld input { flex: 1 1 0; min-width: 0; width: 0; height: 100%; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; outline: 0; font: 12px var(--ff); color: var(--t1); }
-.ticket .fld .u { padding: 0 8px 0 0; color: var(--t3); font: 12px var(--ff); }
-.ticket .fld .st { width: 26px; height: 100%; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--ln); border-radius: 0;
+.pview .fld { display: flex; align-items: center; height: 32px; min-width: 0; background: var(--c2); border: 1px solid var(--ln); border-radius: 6px; }
+.pview .fld:focus-within { border-color: var(--am); }
+.pview .fld input { flex: 1 1 0; min-width: 0; width: 0; height: 100%; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; outline: 0; font: 12px var(--ff); color: var(--t1); }
+.pview .fld .u { padding: 0 8px 0 0; color: var(--t3); font: 12px var(--ff); }
+.pview .fld .st { width: 26px; height: 100%; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-left: 1px solid var(--ln); border-radius: 0;
   background: transparent; color: var(--t3); font-size: 14px; }
-.ticket .fld .st:last-child { border-radius: 0 5px 5px 0; }
-.ticket .fld .st:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
-.ticket .fld .st:disabled { opacity: .35; }
+.pview .fld .st:last-child { border-radius: 0 5px 5px 0; }
+.pview .fld .st:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.pview .fld .st:disabled { opacity: .35; }
 /* the units: a segmented control inside the field (the mockup's .fld .u) */
 .ui-seg { display: flex; flex: none; gap: 1px; padding: 2px; margin-right: 2px; }
 .ui-seg[hidden] { display: none; }
@@ -503,7 +501,7 @@ tbody tr:hover { background: var(--ink-3); }
 .ticket .sum .szl { display: flex; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px solid var(--ln2); font-size: 11px; color: var(--t3); }
 .ticket .sum .szl b { font-weight: 500; color: var(--t1); }
 /* model: a dropdown as tall as the fields */
-.ticket .tf > .ui-select { width: 100%; height: 32px; padding: 0 9px; font-size: 12px; background: var(--c2); }
+.pview .tf > .ui-select { width: 100%; height: 32px; padding: 0 9px; font-size: 12px; background: var(--c2); }
 .ticket .checklist { margin: 0; }
 .ticket .error { margin: 0; min-height: 0; font-size: 12px; }
 .ticket .error:empty { display: none; }
@@ -534,6 +532,84 @@ tbody tr:hover { background: var(--ink-3); }
 .error { margin: 6px 0 0; min-height: 1em; font-size: .72rem; color: var(--down); }
 .btn-sell { background: var(--dn-bg); border-color: var(--down); border-color: color-mix(in srgb, var(--down) 45%, transparent); color: var(--down); }
 .btn-sell:hover:not(:disabled) { border-color: var(--down); }
+/* --- the Drawings, Journal and Account views ----------------------------------------- */
+/* Shared: a figure grid (the mockup's .stats), a centred empty note, buttons with an icon. */
+.pview .statgrid { gap: 1px; margin: 0; background: var(--ln2); border: 1px solid var(--ln2); border-radius: 8px; }
+.pview .statgrid > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 9px 11px; background: var(--c1); }
+.pview .statgrid dt { margin: 0; font: 500 10px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pview .statgrid dd { margin: 0; font: 500 15px var(--ff); font-variant-numeric: tabular-nums; color: var(--t1); white-space: nowrap; }
+.pview .statgrid dd.pos { color: var(--up); }
+.pview .statgrid dd.neg { color: var(--dn); }
+.pview .statgrid abbr { text-decoration: none; }
+.pview .statgrid dd small { display: block; margin-top: 2px; font: 500 11px var(--ff); }
+.pview .statgrid[hidden] { display: none; }
+.pview .empty { margin: 0; padding: 0; font-size: 12px; line-height: 1.5; color: var(--t3); }
+.pview .empty.center { padding: 28px 12px; text-align: center; }
+.pview .empty[hidden] { display: none; }
+.pview .bic { display: inline-grid; place-items: center; }
+.pview .bic .ic { width: 14px; height: 14px; }
+/* Drawings: a row per drawing — its tool's picture, its name, then hide / lock / remove */
+.pview[data-panel="drawings"] .pbody { gap: 2px; padding: 8px; }
+.tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tree li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 4px 0 8px; border-radius: 6px; font-size: 12px; color: var(--t2); }
+.tree li:hover { background: var(--c2); }
+.tree .ticon { display: grid; place-items: center; width: 18px; height: 18px; flex: none; color: var(--t2); }
+.tree .ticon svg { width: 18px; height: 18px; }
+.tree .ticon circle { fill: var(--c1); }
+.tree li:hover .ticon circle { fill: var(--c2); }
+.tree .tname { flex: 1 1 0; min-width: 0; color: var(--t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree li.off .tname, .tree li.off .ticon { color: var(--t3); }
+.tree button { width: 24px; height: 24px; padding: 0; flex: none; display: grid; place-items: center; border: 0; border-radius: 5px; background: transparent; color: var(--t3); }
+.tree button .ic { width: 14px; height: 14px; }
+.tree button:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.tree button[aria-pressed="true"] { color: var(--am); }
+/* Journal: the figures three across, a compact table, the actions at the foot */
+#stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jtbl { width: calc(100% + 8px); margin: 0 -4px; border-collapse: collapse; font: 11px var(--ff); font-variant-numeric: tabular-nums; }
+.jtbl th { padding: 6px 4px; font: 500 10px var(--ff); letter-spacing: .1em; text-transform: uppercase; color: var(--t3); border-bottom: 1px solid var(--ln2); }
+.jtbl td { padding: 6px 4px; color: var(--t2); border-bottom: 1px solid var(--ln2); }
+.jtbl th:first-child, .jtbl td:first-child { padding-left: 4px; color: var(--t3); }
+.jtbl th:last-child, .jtbl td:last-child { padding-right: 4px; }
+.jtbl td:nth-child(2) { max-width: 7ch; overflow: hidden; text-overflow: ellipsis; color: var(--t1); }
+.jtbl td:last-child { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; }
+.jtbl td.pos { color: var(--up); }
+.jtbl td.neg { color: var(--dn); }
+.jtbl .xc { display: none; }   /* MFE and Costs: in the row, not on show (the panel is 292px wide) */
+.jtbl .tag { display: inline-block; padding: 0 5px; border: 0; border-radius: 4px; font: 500 10px/16px var(--ff); letter-spacing: .08em; }
+.jtbl .tag.up { background: var(--up-bg); color: var(--up); }
+.jtbl .tag.dn { background: var(--dn-bg); color: var(--dn); }
+.jtbl tbody tr.jrow { cursor: pointer; }
+.jtbl tbody tr.jrow:hover { background: var(--c2); }
+.jtbl tbody tr.jrow:focus-visible { outline: 2px solid var(--am); outline-offset: -2px; }
+.jtbl:has(#tradelog:empty) { display: none; }
+.jacts { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.jacts button { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.jacts .g2 button { background: var(--c2); border-color: var(--ln); color: var(--t1); }
+.jacts .g2 button:hover:not(:disabled) { border-color: var(--t3); }
+.jacts .quiet-danger { background: transparent; border-color: transparent; color: var(--dn); }
+.jacts .quiet-danger:hover:not(:disabled) { background: var(--dn-bg); border-color: transparent; }
+/* Account: balance and preset, the preset's figures or the custom fields, the prop rules with bars */
+.acctbox { display: flex; flex-direction: column; gap: 12px; }
+.pview .fld .pre { padding-left: 9px; color: var(--t3); font: 12px var(--ff); }
+.pview .fld .pre + input { padding-left: 4px; }
+.pview .fld input:disabled { cursor: not-allowed; color: var(--t3); }
+#costFigs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#costFigs > div:nth-child(5) { grid-column: 1 / -1; }
+#customCosts { margin: 0; }
+#customCosts[hidden] { display: none; }
+#customCosts .tf:last-child { grid-column: 1 / -1; }
+.acctbox .note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--t3); }
+#propBox { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--ln2); }
+#propBox[hidden] { display: none; }
+#propBox h2 { margin: 0; color: var(--t3); }
+.prl { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 12px; color: var(--t2); }
+.prl b { font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; }
+.prog { height: 4px; overflow: hidden; border-radius: 2px; background: var(--c3); }
+.prog > i { display: block; height: 100%; max-width: 100%; border-radius: 2px; transition: width .2s; }
+.prog.dn > i { background: var(--dn); }
+.prog.up > i { background: var(--up); }
+.pview[data-panel="account"] .hint { margin: auto 0 0; font-size: 11px; color: var(--t3); }
+
 /* --- on the chart: the floating replay bar and the quick order ---------------------- */
 /* Both sit in the charts' grid cell like the favourites strip. The replay bar floats 30px above
    the bottom, centred; a drag offsets it by --rb-dx / --rb-dy (app.js keeps it on the charts). */
@@ -634,11 +710,6 @@ tbody tr:hover { background: var(--ink-3); }
 .indmenu .hint { margin: 8px 0 0; font-size: .64rem; }
 
 /* --- object tree ------------------------------------------------------------ */
-.tree { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
-.tree li { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
-.tree .tname { flex: 1; color: var(--text-2); }
-.tree button { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
-.tree button:hover { border-color: var(--line); color: var(--text); }
 
 .rail button.fav { box-shadow: inset 2px 0 0 var(--amber); }
 .rail button[data-mode="weak_magnet"] { color: var(--amber); }

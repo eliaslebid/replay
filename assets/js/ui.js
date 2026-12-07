@@ -88,8 +88,27 @@
     return m ? { text: m[1], key: m[2] } : { text: s, key: "" };
   }
 
+  /* The share of the way from `from` to `to` that `value` has gone, as a percent with one decimal,
+     clamped to 0..100; 0 when the figures make no sense. */
+  function share(value, from, to) {
+    var span = to - from, v = (value - from) / span;
+    if (!isFinite(v) || !(span !== 0)) return 0;
+    return Math.round(Math.min(1, Math.max(0, v)) * 1000) / 10;
+  }
+  /* The prop rules' three bars, in percent: how much of the day's room and of the overall room
+     equity has used, and how far balance has come towards the target (prop.js passes on balance).
+     f = { start, dayRef, dailyFloor, maxFloor, target (null: none), equity, balance } */
+  function propBars(f) {
+    return {
+      daily: share(f.equity, f.dayRef, f.dailyFloor),
+      max: share(f.equity, f.start, f.maxFloor),
+      target: f.target == null ? null : share(f.balance, f.start, f.target),
+    };
+  }
+
   var api = { MONTHS: MONTHS, DAYS: DAYS, monthGrid: monthGrid, dateLabel: dateLabel, parseIso: parseIso, isoDate: isoDate,
-    monthInRange: monthInRange, clampIso: clampIso, nearestDay: nearestDay, hex: hex, nextIndex: nextIndex, typeAhead: typeAhead, place: place, splitKey: splitKey };
+    monthInRange: monthInRange, clampIso: clampIso, nearestDay: nearestDay, hex: hex, nextIndex: nextIndex, typeAhead: typeAhead, place: place, splitKey: splitKey,
+    propBars: propBars };
 
   if (root.document) dom(api);
 

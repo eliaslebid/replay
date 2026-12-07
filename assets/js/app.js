@@ -468,6 +468,13 @@
     $("propDailyFloor").textContent = money(ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0);
     $("propMaxFloor").textContent = money(c0 * (1 - session.prop.maxLossPct));
     $("propTargetAt").textContent = session.prop.targetPct > 0 ? money(c0 * (1 + session.prop.targetPct)) : "none";
+    var bal = balanceOf(lastState), eq = bal + (lastState ? lastState.floating : 0);
+    var bars = UI.propBars({ start: c0, dayRef: ps ? ps.dayStartRef : c0, dailyFloor: ps ? ps.dailyFloor : c0 - session.prop.dailyLossPct * c0,
+      maxFloor: c0 * (1 - session.prop.maxLossPct), target: session.prop.targetPct > 0 ? c0 * (1 + session.prop.targetPct) : null, equity: eq, balance: bal });
+    [["propDailyBar", bars.daily], ["propMaxBar", bars.max], ["propTargetBar", bars.target || 0]].forEach(function (b) {
+      $(b[0]).setAttribute("aria-valuenow", String(b[1]));
+      $(b[0]).firstElementChild.style.width = b[1] + "%";
+    });
   }
 
   /* The single redraw entry point: recompute the book at the cursor, book any
@@ -1517,10 +1524,12 @@
     tb.innerHTML = session.journal.map(function (t, i) {
       var cls = t.r > 0 ? "pos" : "neg";
       var cash = t.cash == null || t.legacy ? "—" : (t.cash >= 0 ? "+" : "−") + Math.abs(t.cash).toFixed(2);
+      var cashCls = t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg";
+      // MFE and Costs stay in the row (the dialog and the specs read the row); the panel hides them.
       return "<tr class='jrow' tabindex='0' data-i='" + i + "'><td class='l'>" + (i + 1) + (t.notes ? " ✎" : "") + "</td><td class='l'>" + esc(t.symbol) +
-        "</td><td class='l'>" + esc(t.dir) + "</td><td class='" + cls + "'>" +
-        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cls + "'>" + cash +
-        "</td><td>" + (t.mfeR || 0).toFixed(1) + "</td><td>" + esc(t.costs || "research") +
+        "</td><td class='l'><span class='tag " + (t.dir === "short" ? "dn" : "up") + "'>" + esc(t.dir) + "</span></td><td class='" + cls + "'>" +
+        (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "</td><td class='" + cashCls + "'>" + cash +
+        "</td><td class='xc'>" + (t.mfeR || 0).toFixed(1) + "</td><td class='xc'>" + esc(t.costs || "research") +
         "</td><td>" + esc(t.reason) + "</td></tr>";
     }).join("");
     var s = window.ReplayStats.summary(session.journal, { beThreshold: 0 });
@@ -1532,11 +1541,12 @@
     $("stats").innerHTML =
       statCell("Trades", s.n) +
       statCell("Win rate", s.winRate.toFixed(0) + "%") +
-      statCell("Total R", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1), s.totalR >= 0 ? "pos" : "neg") +
-      statCell("Expectancy", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
-      statCell("Profit factor", pf) +
-      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R") +
-      statCell("Net $", (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2), net >= 0 ? "pos" : "neg");
+      // Net: the R total, with the money under it (six cells: the grid is three by two)
+      statCell("Net", (s.totalR >= 0 ? "+" : "") + s.totalR.toFixed(1) + "R" +
+        "<small class='" + (net >= 0 ? "pos" : "neg") + "'>" + (net >= 0 ? "+" : "−") + "$" + Math.abs(net).toFixed(2) + "</small>", s.totalR >= 0 ? "pos" : "neg") +
+      statCell("Avg R", (s.expectancyR >= 0 ? "+" : "") + s.expectancyR.toFixed(2) + "R", s.expectancyR >= 0 ? "pos" : "neg") +
+      statCell("<abbr title='Profit factor'>PF</abbr>", pf) +
+      statCell("Max DD", "−" + s.maxDDR.toFixed(1) + "R");
   }
 
   /* --- trade entry: notes, tags and the chart as it stood at the close ---------- */
@@ -1780,7 +1790,7 @@
       // A preset chosen with a symbol on the chart is that symbol's; before any, the session default.
       if (S.inst) session.prefs.costsBySymbol[S.inst.symbol] = this.value;
       else session.prefs.costs = this.value;
-      $("customCosts").hidden = this.value !== "custom";
+      syncCostFigs();
       save();
       ticket.refresh();
     };
@@ -1798,7 +1808,16 @@
   function syncCostSel() {
     var name = costsName();
     $("costPreset").value = Co.PRESETS[name] ? name : "research";
-    $("customCosts").hidden = $("costPreset").value !== "custom";
+    syncCostFigs();
+  }
+  /* Not custom: the preset's numbers as a figure grid; custom: the five fields instead. */
+  function syncCostFigs() {
+    var name = $("costPreset").value, p = Co.PRESETS[name] || Co.PRESETS.research, custom = name === "custom";
+    $("customCosts").hidden = !custom;
+    $("costFigs").hidden = custom;
+    var cell = function (label, v) { return "<div><dt>" + label + "</dt><dd>" + Number(v).toFixed(1) + "</dd></div>"; };   // fixed labels, numbers
+    $("costFigs").innerHTML = cell("Killzone spread", p.spreadKz) + cell("Spread outside", p.spreadOff) +
+      cell("Market slip", p.marketSlip) + cell("Stop slip", p.stopSlip) + (p.commission > 0 ? cell("Commission $/lot/side", p.commission) : "");
   }
 
   async function boot() {
@@ -2628,7 +2647,9 @@
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
-      return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + "</span>" +
+      var face = window.ReplayRail && Tools.known(d.name) ? ReplayRail.face(d.name) : "";   // fixed pictures, keyed by a known name
+      return "<li data-id='" + esc(d.id) + "'" + (visible ? "" : " class='off'") + "><span class='ticon'>" + (face || Icons.svg("pencil")) + "</span>" +
+        "<span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + "</span>" +
         "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + Icons.svg(visible ? "eye" : "eyeoff") + "</button>" +
         "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + Icons.svg(lock ? "lock" : "unlock") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>" + Icons.svg("trash") + "</button></li>";

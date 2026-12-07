@@ -101,3 +101,24 @@ test("clampIso and nearestDay: the enabled day of a month closest to a date", ()
   assert.strictEqual(UI.nearestDay(2024, 1, "2024-02-29", "", ""), "2024-02-29");
   assert.strictEqual(UI.nearestDay(2025, 2, "2025-02-27", "", ""), "2025-03-01");   // a date outside the month lands in it
 });
+
+test("propBars: how much of each floor's room equity has used, and how far balance is to the target", () => {
+  const f = { start: 100000, dayRef: 100000, dailyFloor: 95000, maxFloor: 90000, target: 110000, equity: 100000, balance: 100000 };
+  assert.deepStrictEqual(UI.propBars(f), { daily: 0, max: 0, target: 0 });
+  // $1,000 under water: a fifth of the day's $5,000 and a tenth of the $10,000 overall
+  assert.deepStrictEqual(UI.propBars({ ...f, equity: 99000, balance: 99000 }), { daily: 20, max: 10, target: 0 });
+  // the daily floor re-anchors on the day's reference, the max floor does not
+  assert.deepStrictEqual(UI.propBars({ ...f, dayRef: 102000, dailyFloor: 97000, equity: 101000, balance: 101000 }), { daily: 20, max: 0, target: 10 });
+  // the target follows balance (prop.js passes on balance); floating profit does not fill it
+  assert.strictEqual(UI.propBars({ ...f, equity: 108000, balance: 100000 }).target, 0);
+  assert.strictEqual(UI.propBars({ ...f, balance: 104000, equity: 104000 }).target, 40);
+  // past either end the bar is clamped
+  assert.deepStrictEqual(UI.propBars({ ...f, equity: 80000, balance: 80000 }), { daily: 100, max: 100, target: 0 });
+  assert.strictEqual(UI.propBars({ ...f, balance: 125000, equity: 125000 }).target, 100);
+  // no target: no bar; nonsense in, an empty bar out
+  assert.strictEqual(UI.propBars({ ...f, target: null }).target, null);
+  assert.deepStrictEqual(UI.propBars({ ...f, equity: NaN, balance: NaN }), { daily: 0, max: 0, target: 0 });
+  assert.deepStrictEqual(UI.propBars({ ...f, dailyFloor: 100000, maxFloor: 100000, target: 100000 }), { daily: 0, max: 0, target: 0 });
+  // one decimal is enough for a 4px bar
+  assert.strictEqual(UI.propBars({ ...f, equity: 99333, balance: 99333 }).daily, 13.3);
+});

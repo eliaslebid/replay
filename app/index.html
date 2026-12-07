@@ -210,51 +210,57 @@
       <header class="phd"><h2>Drawings</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
       <div class="pbody">
         <ul class="tree" id="tree" aria-label="Drawings on this symbol"></ul>
-        <p class="empty" id="treeEmpty">No drawings on this symbol. Use the rail on the left; <kbd>⌘Z</kbd> undoes, <kbd>⇧⌘Z</kbd> redoes.</p>
+        <p class="empty center" id="treeEmpty">No drawings on this symbol. Use the rail on the left; <kbd>⌘Z</kbd> undoes, <kbd>⇧⌘Z</kbd> redoes.</p>
       </div>
     </section>
     <section class="pview" data-panel="journal" aria-label="Journal" hidden>
-      <header class="phd"><h2>Journal</h2><span class="grow"></span><button id="reset" class="btn-ghost" type="button" title="Delete every logged trade in this session">Reset</button><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
+      <header class="phd"><h2>Journal</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
       <div class="pbody">
         <p class="warn" id="mixedWarn" hidden>Mixed cost presets — compare like with like.</p>
         <dl class="statgrid" id="stats"></dl>
-        <table>
+        <table class="jtbl">
           <caption class="visually-hidden">Logged practice trades</caption>
           <thead>
-            <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">$</th><th scope="col">MFE</th><th scope="col">Costs</th><th scope="col">Exit</th></tr>
+            <tr><th class="l" scope="col">#</th><th class="l" scope="col">Sym</th><th class="l" scope="col">Dir</th><th scope="col">R</th><th scope="col">$</th><th class="xc" scope="col">MFE</th><th class="xc" scope="col">Costs</th><th scope="col">Exit</th></tr>
           </thead>
           <tbody id="tradelog"></tbody>
         </table>
-        <p class="empty" id="logempty">No trades logged yet.</p>
-        <div class="actions">
-          <button id="export">Export CSV</button>
-          <button id="share">Copy link</button>
+        <p class="empty center" id="logempty">No trades logged yet.</p>
+        <div class="jacts">
+          <div class="g2">
+            <button id="export" type="button"><span class="bic" data-icon="download"></span>Export CSV</button>
+            <button id="share" type="button"><span class="bic" data-icon="link"></span>Copy link</button>
+          </div>
+          <button id="reset" class="quiet-danger" type="button" title="Delete every logged trade in this session"><span class="bic" data-icon="trash"></span>Clear journal</button>
         </div>
       </div>
     </section>
     <section class="pview" data-panel="account" aria-label="Account" hidden>
       <header class="phd"><h2>Account</h2><span class="grow"></span><button class="pclose" type="button" data-icon="x" aria-label="Close the panel" title="Close the panel"></button></header>
       <div class="pbody">
-        <section class="box">
-          <div class="fields">
-            <div class="field"><label for="startBal">Starting balance $</label><input id="startBal" inputmode="decimal" /></div>
-            <div class="field"><label for="costPreset">Costs</label><select id="costPreset"></select></div>
+        <section class="box acctbox">
+          <div class="g2">
+            <div class="tf"><label class="lbl" for="startBal">Starting balance</label><div class="fld"><span class="pre">$</span><input id="startBal" inputmode="decimal" /></div></div>
+            <div class="tf"><label class="lbl" for="costPreset">Costs</label><select id="costPreset"></select></div>
           </div>
-          <div class="fields" id="customCosts" hidden>
-            <div class="field"><label for="cSpreadKz">Spread KZ</label><input id="cSpreadKz" inputmode="decimal" /></div>
-            <div class="field"><label for="cSpreadOff">Spread off-KZ</label><input id="cSpreadOff" inputmode="decimal" /></div>
-            <div class="field"><label for="cMkt">Market slip</label><input id="cMkt" inputmode="decimal" /></div>
-            <div class="field"><label for="cStop">Stop slip</label><input id="cStop" inputmode="decimal" /></div>
-            <div class="field"><label for="cComm">$/lot/side</label><input id="cComm" inputmode="decimal" /></div>
+          <dl class="statgrid" id="costFigs" aria-label="The preset's costs"></dl>
+          <div class="g2" id="customCosts" hidden>
+            <div class="tf"><label class="lbl" for="cSpreadKz">Killzone spread</label><div class="fld"><input id="cSpreadKz" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cSpreadOff">Spread outside</label><div class="fld"><input id="cSpreadOff" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cMkt">Market slip</label><div class="fld"><input id="cMkt" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cStop">Stop slip</label><div class="fld"><input id="cStop" inputmode="decimal" /><span class="u">pips</span></div></div>
+            <div class="tf"><label class="lbl" for="cComm">Commission</label><div class="fld"><input id="cComm" inputmode="decimal" /><span class="u">$/lot/side</span></div></div>
           </div>
+          <p class="note">Spreads and slippage are in pips. The balance is fixed once the first order exists.</p>
         </section>
         <section class="box" id="propBox" hidden>
           <h2>Prop rules</h2>
-          <dl class="statgrid">
-            <div><dt>Daily floor</dt><dd id="propDailyFloor">—</dd></div>
-            <div><dt>Max-loss floor</dt><dd id="propMaxFloor">—</dd></div>
-            <div><dt>Target</dt><dd id="propTargetAt">—</dd></div>
-          </dl>
+          <div class="prow"><div class="prl"><span>Daily loss floor</span><b id="propDailyFloor">—</b></div>
+            <div class="prog dn" id="propDailyBar" role="progressbar" aria-label="Share of the day's loss room used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
+          <div class="prow"><div class="prl"><span>Max loss floor</span><b id="propMaxFloor">—</b></div>
+            <div class="prog dn" id="propMaxBar" role="progressbar" aria-label="Share of the overall loss room used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
+          <div class="prow"><div class="prl"><span>Profit target</span><b id="propTargetAt">—</b></div>
+            <div class="prog up" id="propTargetBar" role="progressbar" aria-label="Share of the profit target reached" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width: 0%"></i></div></div>
         </section>
         <p class="hint">
           Educational practice only — not financial advice, and not a broker.
