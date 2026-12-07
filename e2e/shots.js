@@ -19,6 +19,34 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
 
   // `node e2e/shots.js <dir> <port> panels`: only the Drawings, Journal and Account views (70-…).
   if (process.argv[4] === "panels") { await panelViews(); await browser.close(); return; }
+  // `node e2e/shots.js <dir> <port> indicators`: only the indicators panel (90-…).
+  if (process.argv[4] === "indicators") { await indicatorsPanel(); await browser.close(); return; }
+  async function indicatorsPanel() {
+    const open = async () => { await page.click("#indBtn"); await page.waitForSelector(".ui-ind #indMenu"); await page.waitForTimeout(150); };
+    const fresh = async () => { await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app(); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await fresh();
+    await open(); await shot("90-indicators-none");
+    for (const id of ["#indAsia", "#indFvg", "#indStructure", "#indEma"]) await page.check(id);
+    await page.waitForTimeout(300); await shot("91-indicators-four-on");
+    await page.fill("#indSearch", "ema"); await page.waitForTimeout(100); await shot("92-indicators-search-ema");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(150); await shot("93-indicators-chip-closed");
+    await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await shot("94-indicators-light"); await page.keyboard.press("Escape");
+    await page.click("#themeBtn");
+    await page.setViewportSize({ width: 1280, height: 800 }); await app();
+    await open(); await shot("95-indicators-1280"); await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 800, height: 900 }); await app();
+    await open(); await shot("96-indicators-800"); await page.keyboard.press("Escape");
+    // an instrument without volume: VWAP is off, with its reason
+    await page.setViewportSize({ width: 1600, height: 950 });
+    for (const glob of ["**/data/EURUSD/**/*.json", "**/data/EURUSD/*.json"]) {
+      await page.route(glob, async (route) => { const res = await route.fetch(), body = await res.json(); delete body.v; delete body.vd; await route.fulfill({ response: res, json: body }); });
+    }
+    await fresh();
+    await open(); await page.hover("#indVwap"); await page.waitForTimeout(700); await shot("97-indicators-no-volume");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
   // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
   if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
   async function symbolSearch() {

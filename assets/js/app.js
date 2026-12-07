@@ -929,6 +929,7 @@
     btn.title = why || "Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis";
     $("indSmt").disabled = !!why;
     if (why) $("indSmt").title = why; else $("indSmt").removeAttribute("title");
+    paintIndRows();
   }
   /* Bring the reference in line with the settings: load it, show or hide its pane, or drop it. */
   async function syncRef() {
@@ -2001,9 +2002,62 @@
      levels read its revealed base bars (M5 context, then the clock's bars to the cursor) of
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
-  var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
-  var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
+  /* The indicators panel, one row per indicator, in this order and under these group captions.
+     A row: `key` (its switch's field in session.prefs.ind), `id` (the switch's checkbox), `name`,
+     `dot` (a colour token, shown while it is on) and `params`, the row's own inputs, each with
+     `key` and `id` likewise, `type` "checkbox" or "number" (with `min`, `max`, `step`), `label`
+     (the word on show) and `name` (the full one, for the screen reader). A new indicator is a new
+     entry here: the panel, IND_BOXES and IND_NUMS follow. */
+  var IND_ROWS = [
+    { group: "Sessions", key: "asia", id: "indAsia", name: "Asia range", dot: "--bl" },
+    { group: "Sessions", key: "pdhl", id: "indPdhl", name: "Prior day high / low", dot: "--am" },
+    { group: "Sessions", key: "midnight", id: "indMidnight", name: "Midnight open", dot: "--t2" },
+    { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--am",
+      params: [{ key: "fvgFilled", id: "indFvgFilled", type: "checkbox", label: "filled", name: "Include filled gaps" }] },
+    { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t2",
+      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength" }] },
+    { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--bl",
+      params: [{ key: "emaLen", id: "indEmaLen", type: "number", min: 2, max: 400, step: 1, label: "length", name: "EMA length" }] },
+    { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--up" },
+    { group: "Intermarket", key: "smt", id: "indSmt", name: "SMT divergence (DXY)", dot: "--dn" }
+  ];
+  var IND_BOXES = {}, IND_NUMS = {};   // pref field -> input id, for the switches and sub-options, and for the numbers
+  IND_ROWS.forEach(function (r) {
+    IND_BOXES[r.key] = r.id;
+    (r.params || []).forEach(function (q) { (q.type === "number" ? IND_NUMS : IND_BOXES)[q.key] = q.id; });
+  });
+  /* The rows into #indList, once at boot: the inputs are in the document from the start, open or not. */
+  (function renderIndRows() {
+    var list = $("indList"), group = null;
+    function node(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    IND_ROWS.forEach(function (r) {
+      if (r.group !== group) { group = r.group; list.appendChild(node("div", "mh", group)); }
+      var row = node("div", "irow"), name = node("label", "irow-name"), sw = node("input", "ui-switch"), dot = node("span", "dot");
+      row.setAttribute("data-key", r.key);
+      row.setAttribute("data-group", r.group);
+      row.style.setProperty("--dot", "var(" + r.dot + ")");
+      dot.setAttribute("aria-hidden", "true");
+      name.htmlFor = r.id;
+      name.appendChild(dot);
+      name.appendChild(node("span", "irow-text", r.name));
+      row.appendChild(name);
+      (r.params || []).forEach(function (q) {
+        var box = node("span", "irow-param"), inp = node("input"), lab = node("label", null, q.label);
+        inp.type = q.type;
+        inp.id = q.id;
+        inp.setAttribute("aria-label", q.name);
+        if (q.type === "number") { inp.min = q.min; inp.max = q.max; inp.step = q.step; }
+        lab.htmlFor = q.id;
+        lab.title = q.name;
+        if (q.type === "checkbox") { box.appendChild(inp); box.appendChild(lab); } else { box.appendChild(lab); box.appendChild(inp); }
+        row.appendChild(box);
+      });
+      sw.type = "checkbox";
+      sw.id = r.id;
+      row.appendChild(sw);
+      list.appendChild(row);
+    });
+  })();
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
   function recentBase(v) {
@@ -2059,6 +2113,21 @@
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
+    paintIndRows();
+  }
+  /* Each row shows its state (the dot takes its colour while on; a disabled switch greys the row),
+     and the button's chip counts the indicators that are on. */
+  function paintIndRows() {
+    var n = 0;
+    IND_ROWS.forEach(function (r) {
+      var sw = $(r.id), row = sw.parentNode;
+      row.classList.toggle("is-on", sw.checked);
+      row.classList.toggle("is-off", sw.disabled);
+      if (sw.title) row.firstChild.title = sw.title; else row.firstChild.removeAttribute("title");   // the reason, on the name too
+      if (sw.checked) n++;
+    });
+    $("indCount").hidden = !n;
+    $("indCount").textContent = n ? String(n) : "";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
   /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
@@ -2071,7 +2140,7 @@
   });
   $("dxyBtn").onclick = function () { session.prefs.dxy = !session.prefs.dxy; save(); syncRef(); };
   Object.keys(IND_BOXES).forEach(function (k) {
-    $(IND_BOXES[k]).addEventListener("change", function () { session.prefs.ind[k] = this.checked; indChanged(); });
+    $(IND_BOXES[k]).addEventListener("change", function () { session.prefs.ind[k] = this.checked; paintIndRows(); indChanged(); });
   });
   Object.keys(IND_NUMS).forEach(function (k) {
     var el = $(IND_NUMS[k]);
@@ -2086,25 +2155,42 @@
     });
     el.addEventListener("change", function () { this.value = session.prefs.ind[k]; });
   });
-  function indMenuOpen() { return !$("indMenu").hidden; }
-  function closeIndMenu() {
-    if (!indMenuOpen()) return;
-    var inside = $("indMenu").contains(document.activeElement);
-    $("indMenu").hidden = true;
-    $("indBtn").setAttribute("aria-expanded", "false");
-    if (inside) $("indBtn").focus();
+  /* The panel: a popover from #indBtn that keeps its content, so the inputs stay in the document
+     closed (the layout picker's pattern). The search narrows the rows by name; a caption goes with
+     its last row. */
+  function indMenuOpen() { return $("indBtn").getAttribute("aria-expanded") === "true"; }
+  function closeIndMenu() { if (indMenuOpen()) UI.closePopover(true); }
+  function filterInd(q) {
+    var any = false, seen = {};
+    q = q.trim().toLowerCase();
+    IND_ROWS.forEach(function (r) {
+      var hit = !q || r.name.toLowerCase().indexOf(q) >= 0;
+      $(r.id).parentNode.hidden = !hit;
+      if (hit) { any = true; seen[r.group] = true; }
+    });
+    Array.prototype.forEach.call($("indList").querySelectorAll(".mh"), function (h) { h.hidden = !seen[h.textContent]; });
+    $("indNone").hidden = any;
+  }
+  function indKeys() {
+    return Array.prototype.filter.call($("indMenu").querySelectorAll("input"), function (n) { return n.offsetWidth > 0 && !n.disabled; });
   }
   $("indBtn").onclick = function () {
-    if (indMenuOpen()) { closeIndMenu(); return; }
+    if (indMenuOpen()) { UI.closePopover(true); return; }
     syncIndMenu();
-    var m = $("indMenu"), wrap = this.closest(".chartwrap").getBoundingClientRect(), b = this.getBoundingClientRect();
-    m.hidden = false;
-    m.style.top = (b.bottom - wrap.top + 4) + "px";
-    m.style.left = Math.max(4, b.right - wrap.left - m.offsetWidth) + "px";
-    this.setAttribute("aria-expanded", "true");
+    $("indSearch").value = "";
+    filterInd("");
+    UI.popover($("indBtn"), $("indMenu"), { keep: true, cls: "ui-ind" });
+    $("indSearch").focus();
   };
-  document.addEventListener("click", function (e) {
-    if (indMenuOpen() && !$("indMenu").contains(e.target) && !$("indBtn").contains(e.target)) closeIndMenu();
+  $("indBtn").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  $("indSearch").addEventListener("input", function () { filterInd(this.value); });
+  $("indMenu").addEventListener("keydown", function (e) {
+    e.stopPropagation();   // the replay's shortcuts (N, Space, arrows…) stay out while the panel has the focus
+    var keys = indKeys(), i = keys.indexOf(document.activeElement);
+    if (e.key === "Tab" && ((!e.shiftKey && i === keys.length - 1) || (e.shiftKey && i === 0))) { e.preventDefault(); UI.closePopover(true); }
+    else if (e.key === "Enter" && document.activeElement && document.activeElement.type === "checkbox") { e.preventDefault(); document.activeElement.click(); }
   });
 
   function scaleName() { return ["normal", "log", "percentage"].indexOf(session.prefs.scale) >= 0 ? session.prefs.scale : "normal"; }

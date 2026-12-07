@@ -35,7 +35,7 @@
       </select>
       <button id="volBtn" aria-pressed="false" title="Volume pane (Dukascopy feed volume)">Vol</button>
       <button id="dxyBtn" aria-pressed="false" disabled title="Dollar index pane (Dukascopy DOLLAR.IDX/USD), on this chart's time axis">DXY</button>
-      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" aria-label="Indicators" title="Indicators drawn from the bars revealed so far"><span class="tbi" data-icon="fx" aria-hidden="true"></span><span class="tlab">Indicators</span></button>
+      <button id="indBtn" aria-expanded="false" aria-controls="indMenu" aria-label="Indicators" title="Indicators drawn from the bars revealed so far"><span class="tbi" data-icon="fx" aria-hidden="true"></span><span class="tlab">Indicators</span><span id="indCount" class="indcount" aria-hidden="true" hidden></span></button>
       <button id="layoutBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Chart layout: 1 chart" title="Charts on one clock"><span class="tbi" id="layoutIc" data-icon="l1" aria-hidden="true"></span><span class="tbi lchev" data-icon="chev" aria-hidden="true"></span></button>
       <select id="layoutSel" class="ui-native" data-ui-native tabindex="-1" aria-hidden="true">
         <option value="1">1 chart</option><option value="2">2 charts</option><option value="4">4 charts</option>
@@ -86,21 +86,13 @@
     <div class="veil" id="veil">loading…</div>
     <div id="ctxmenu" class="ctxmenu" hidden role="menu"></div>
     <div id="indMenu" class="indmenu" hidden role="dialog" aria-label="Indicators">
-      <p class="indhead">Sessions</p>
-      <label class="chk"><input type="checkbox" id="indAsia" /> Asia range</label>
-      <label class="chk"><input type="checkbox" id="indPdhl" /> Prior day high / low</label>
-      <label class="chk"><input type="checkbox" id="indMidnight" /> Midnight open</label>
-      <p class="indhead">Price action</p>
-      <label class="chk"><input type="checkbox" id="indFvg" /> Fair value gaps</label>
-      <label class="chk sub"><input type="checkbox" id="indFvgFilled" /> include filled gaps</label>
-      <label class="chk"><input type="checkbox" id="indStructure" /> Swings, BOS and MSS</label>
-      <div class="chk sub"><label for="indSwing">Swing strength</label> <input type="number" id="indSwing" min="1" max="5" step="1" /></div>
-      <p class="indhead">Lines</p>
-      <div class="chk"><label><input type="checkbox" id="indEma" /> EMA</label> <label for="indEmaLen" class="visually-hidden">EMA length</label><input type="number" id="indEmaLen" min="2" max="400" step="1" /></div>
-      <label class="chk"><input type="checkbox" id="indVwap" /> VWAP</label>
-      <p class="indhead">Intermarket</p>
-      <label class="chk"><input type="checkbox" id="indSmt" /> SMT divergence (DXY)</label>
-      <p class="hint">Computed from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
+      <div class="ind-head">
+        <span class="ind-title">Indicators</span>
+        <div class="ind-fld"><span class="tbi" data-icon="search" aria-hidden="true"></span><input id="indSearch" type="text" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search indicators" aria-controls="indList" /></div>
+      </div>
+      <div id="indList" class="ind-list"></div>
+      <p class="ind-none" id="indNone" hidden>No indicator matches.</p>
+      <p class="ind-foot">Drawn from revealed bars only. Session levels and VWAP are left off D1, W1 and MN.</p>
     </div>
     <button id="posPlace" class="btn-amber posplace" hidden>Place order</button>
     <div class="quicktrade" id="quicktrade" role="group" aria-label="Quick order">

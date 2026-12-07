@@ -2251,3 +2251,141 @@ test("the symbol button follows #symbol whoever sets it: the test API and code",
   await expect(page.locator("#symbolBtn")).toHaveText("EURUSD");
   await expect(page.locator("#symbolBtn")).toHaveAttribute("aria-label", "Symbol: EURUSD");
 });
+
+/* ---- the indicators panel --------------------------------------------------------- */
+const IND_INPUTS = { indAsia: "checkbox", indPdhl: "checkbox", indMidnight: "checkbox", indFvg: "checkbox", indFvgFilled: "checkbox",
+  indStructure: "checkbox", indSwing: "number", indEma: "checkbox", indEmaLen: "number", indVwap: "checkbox", indSmt: "checkbox" };
+const indRows = (page) => R(page, () => [...document.querySelectorAll("#indMenu .irow")].filter((r) => r.offsetWidth > 0)
+  .map((r) => r.querySelector(".irow-name").textContent.trim()));
+const indHeads = (page) => R(page, () => [...document.querySelectorAll("#indMenu .mh")].filter((h) => h.offsetWidth > 0).map((h) => h.textContent.trim()));
+const ALL_ROWS = ["Asia range", "Prior day high / low", "Midnight open", "Fair value gaps", "Swings, BOS and MSS", "EMA", "VWAP", "SMT divergence (DXY)"];
+
+test("the indicators panel: its eleven inputs are there before it opens; it opens under its button with groups, rows and switches; a switch draws and the chip counts", async ({ page }) => {
+  await open(page);
+  // every input of today, with its type and its bounds, before the panel was ever opened
+  const inputs = await R(page, (ids) => Object.keys(ids).map((id) => { const n = document.getElementById(id);
+    return n && [id, n.tagName, n.type, n.min, n.max, n.step]; }), IND_INPUTS);
+  expect(inputs).toEqual(Object.keys(IND_INPUTS).map((id) => [id, "INPUT", IND_INPUTS[id],
+    id === "indSwing" ? "1" : id === "indEmaLen" ? "2" : "", id === "indSwing" ? "5" : id === "indEmaLen" ? "400" : "", IND_INPUTS[id] === "number" ? "1" : ""]));
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indCount")).toBeHidden();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "false");
+  await page.click("#indBtn");
+  await expect(page.locator(".ui-pop.ui-ind #indMenu")).toBeVisible();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "true");
+  // under the button and inside the window
+  const g = await R(page, () => { const b = document.getElementById("indBtn").getBoundingClientRect(), p = document.querySelector(".ui-pop.ui-ind").getBoundingClientRect();
+    return { top: p.top, bottom: p.bottom, left: p.left, right: p.right, bb: b.bottom, vw: innerWidth, vh: innerHeight }; });
+  expect(g.top).toBeGreaterThanOrEqual(g.bb);
+  expect(g.left).toBeGreaterThanOrEqual(0);
+  expect(g.right).toBeLessThanOrEqual(g.vw);
+  expect(g.bottom).toBeLessThanOrEqual(g.vh);
+  // the groups, the rows in today's order, each a dot, a name and its checkbox drawn as a switch at the right
+  expect(await indHeads(page)).toEqual(["Sessions", "Price action", "Lines", "Intermarket"]);
+  expect(await indRows(page)).toEqual(ALL_ROWS);
+  const shape = await R(page, () => [...document.querySelectorAll("#indMenu .irow")].map((r) => {
+    const sw = r.lastElementChild;
+    return !!r.querySelector(".dot") && sw.matches("input[type=checkbox].ui-switch") && sw.getBoundingClientRect().right > r.getBoundingClientRect().right - 16; }));
+  expect(shape).toEqual(ALL_ROWS.map(() => true));
+  // the parameters sit in their rows
+  for (const [row, id] of [["Fair value gaps", "indFvgFilled"], ["Swings, BOS and MSS", "indSwing"], ["EMA", "indEmaLen"]]) {
+    await expect(page.locator("#indMenu .irow", { has: page.locator(".irow-name", { hasText: new RegExp("^" + row.replace(/[()]/g, "\\$&") + "$") }) }).locator("#" + id)).toBeVisible();
+  }
+  await expect(page.locator("#indMenu")).toContainText("revealed bars");
+  // a switch turns the indicator on and draws it; the chip counts it
+  await page.check("#indFvg");
+  expect(await R(page, () => window.__replay.session.prefs.ind.fvg)).toBe(true);
+  await expect.poll(() => R(page, () => window.__replay.ind().filter((o) => o.k === "gap").length)).toBeGreaterThan(0);
+  await expect(page.locator("#indCount")).toBeVisible();
+  await expect(page.locator("#indCount")).toHaveText(/^1\b/);
+  // a click on the row's name flips its switch too
+  await page.locator("#indMenu .irow-name", { hasText: "Midnight open" }).click();
+  await expect(page.locator("#indMidnight")).toBeChecked();
+  await expect(page.locator("#indCount")).toHaveText(/^2\b/);
+  await page.locator("#indMenu .irow-name", { hasText: "Midnight open" }).click();
+  await expect(page.locator("#indMidnight")).not.toBeChecked();
+  await expect(page.locator("#indCount")).toHaveText(/^1\b/);
+  // the button keeps its name
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-label", "Indicators");
+});
+
+test("the indicators search filters the rows by name; Escape closes the panel, returns the focus, and the inputs keep their state", async ({ page }) => {
+  await open(page);
+  await page.click("#indBtn");
+  await expect(page.locator("#indSearch")).toBeFocused();
+  const before = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.type("ema");
+  await expect(page.locator("#indSearch")).toHaveValue("ema");
+  expect(await indRows(page)).toEqual(["EMA"]);
+  expect(await indHeads(page)).toEqual(["Lines"]);
+  expect(await R(page, () => window.__replay.S.cursor)).toBe(before);   // the letters never reached the replay's shortcuts
+  await page.fill("#indSearch", "zzz");
+  expect(await indRows(page)).toEqual([]);
+  await expect(page.locator("#indNone")).toBeVisible();
+  await page.fill("#indSearch", "");
+  expect(await indRows(page)).toEqual(ALL_ROWS);
+  await expect(page.locator("#indNone")).toBeHidden();
+  await page.check("#indStructure");
+  await page.fill("#indSwing", "4");
+  await page.check("#indFvgFilled");
+  await page.fill("#indSearch", "swi");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await expect(page.locator("#indBtn")).toBeFocused();
+  await expect(page.locator("#indBtn")).toHaveAttribute("aria-expanded", "false");
+  // closed, the inputs are still in the document with their state
+  expect(await R(page, () => [document.getElementById("indStructure").checked, document.getElementById("indSwing").value, document.getElementById("indFvgFilled").checked]))
+    .toEqual([true, "4", true]);
+  expect(await R(page, () => window.__replay.session.prefs.ind.swing)).toBe(4);
+  // reopened: the search is empty again and every row is back
+  await page.click("#indBtn");
+  await expect(page.locator("#indSearch")).toHaveValue("");
+  expect(await indRows(page)).toEqual(ALL_ROWS);
+  await expect(page.locator("#indStructure")).toBeChecked();
+  await expect(page.locator("#indSwing")).toHaveValue("4");
+  // a press outside closes it; a second click on the button too
+  const pop = await page.locator(".ui-pop.ui-ind").boundingBox(), chartBox = await page.locator("#chart").boundingBox();
+  expect(chartBox.x + 60).toBeLessThan(pop.x);
+  await page.mouse.click(chartBox.x + 60, chartBox.y + chartBox.height - 80);
+  await expect(page.locator("#indMenu")).toBeHidden();
+  await page.click("#indBtn");
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await page.click("#indBtn");
+  await expect(page.locator("#indMenu")).toBeHidden();
+});
+
+test("in the indicators panel VWAP is off with its reason on an instrument without volume", async ({ page }) => {
+  for (const glob of ["**/data/EURUSD/**/*.json", "**/data/EURUSD/*.json"]) {
+    await page.route(glob, async (route) => {
+      const res = await route.fetch(), body = await res.json();
+      delete body.v; delete body.vd;
+      await route.fulfill({ response: res, json: body });
+    });
+  }
+  await open(page);
+  await page.click("#indBtn");
+  await expect(page.locator("#indVwap")).toBeDisabled();
+  expect(await tipOf(page.locator("#indVwap"))).toBe("This instrument has no volume.");
+  await expect(page.locator("#indMenu .irow", { has: page.locator("#indVwap") })).toHaveClass(/is-off/);
+});
+
+test("the count chip on the indicators button adds no width to the toolbar", async ({ page }) => {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(vp);
+    await open(page, "/app/?sym=EURUSD&tf=5m&from=2025-03-03&at=600&clk=m1");
+    await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+    const w = () => R(page, () => [document.getElementById("indBtn").getBoundingClientRect().width, document.querySelector(".topbar .grow").getBoundingClientRect().width]);
+    const off = await w();
+    await page.click("#indBtn");
+    for (const id of ["#indAsia", "#indFvg", "#indEma"]) await page.check(id);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#indCount")).toHaveText(/^3\b/);
+    expect(await w()).toEqual(off);
+    // the chip sits on the button's corner, inside the bar
+    const c = await R(page, () => { const b = document.getElementById("indBtn").getBoundingClientRect(), k = document.getElementById("indCount").getBoundingClientRect(), t = document.querySelector(".topbar").getBoundingClientRect();
+      return { right: k.right - b.right, top: k.top - b.top, inBar: k.top >= t.top && k.bottom <= t.bottom }; });
+    expect(c.inBar).toBe(true);
+    expect(Math.abs(c.right)).toBeLessThanOrEqual(6);
+    await R(page, () => localStorage.clear());
+  }
+});

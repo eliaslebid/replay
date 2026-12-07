@@ -111,6 +111,13 @@ input[type="checkbox"]:checked { background-color: var(--am); border-color: var(
 input[type="radio"]:checked { border: 4.5px solid var(--am); }
 input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .4; cursor: not-allowed; }
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid var(--am); outline-offset: 2px; }
+/* a checkbox drawn as a switch: the track, its knob at the left, at the right and amber when on */
+input[type="checkbox"].ui-switch { width: 30px; height: 18px; margin: 0; border: 1px solid var(--ln); border-radius: 9px; vertical-align: middle;
+  background: radial-gradient(circle, var(--t3) 5.5px, transparent 6px) 2px 50% / 12px 12px no-repeat, var(--c3);
+  transition: background-position .15s, background-color .15s, border-color .15s; }
+input[type="checkbox"].ui-switch:checked { border-color: var(--am);
+  background: radial-gradient(circle, var(--am-ink) 5.5px, transparent 6px) 14px 50% / 12px 12px no-repeat, var(--am); }
+:root[data-theme="light"] input[type="checkbox"].ui-switch:checked { background-image: radial-gradient(circle, var(--am-ink) 5.5px, transparent 6px); }
 
 /* --- slider ----------------------------------------------------------------------- */
 input[type="range"] { appearance: none; -webkit-appearance: none; height: 16px; padding: 0; border: 0; background: transparent; cursor: pointer; }
