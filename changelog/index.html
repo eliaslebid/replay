@@ -38,6 +38,36 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.9.0 — 7 December 2026</h2>
+        <p>A new look for the workspace, the Sessions page and the Analytics page.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>The app's own controls</strong> in place of the browser's: dropdowns, a calendar for dates, a colour palette (swatches, a hex field, the current colour marked), confirm and text dialogs, and tooltips that show a control's shortcut. On/off options are switches, and buttons carry drawn icons instead of text symbols.</li>
+          <li><strong>JetBrains Mono</strong> throughout the app, served from this site like the other fonts: no font service is contacted.</li>
+          <li><strong>The toolbar is one row</strong>: the brand, symbol search, the timeframes (1m, 5m, 15m, 1h, 4h and 1d pinned with the one in use, the rest behind the arrow), chart type, Vol, DXY, Indicators with a count of those on, the layout picker, the session, Stats, undo and redo, snapshot, chart settings, theme and shortcuts.</li>
+          <li><strong>The layout picker</strong> shows 1, 2 or 4 charts as pictures (<em>Single</em>, <em>Split</em>, <em>Grid</em>), with the sync switches (<em>Symbol</em>, <em>Timeframe</em>, <em>Crosshair</em>, <em>Drawings</em>) inside it.</li>
+          <li><strong>The replay bar floats</strong> at the bottom centre of the chart. Drag its grip to move it, or focus the grip and use the arrow keys; a double-click or Home puts it back. Its place is remembered.</li>
+          <li><strong>Quick order on the chart</strong>, at its top left: Sell and Buy at the market, each with the price it fills at, and the lot size and the <em>stop / 2R</em> box between them.</li>
+          <li><strong>The positions panel</strong> shows the balance in its head, which the eye hides, and folds to that head with the arrow.</li>
+          <li><strong>The side panel is four panels behind a dock</strong>: Order (the watchlist and the ticket), Drawings, Journal and Account. A panel can be closed to give the chart its width; the choice is remembered.</li>
+          <li><strong>The order ticket</strong>: Sell and Buy with their prices and the spread, units inside the fields, one-pip steppers on the entry, quick risk chips, a pips / price / R / $ switch on each target leg, and a risk / reward card.</li>
+          <li><strong>The indicators panel</strong> is grouped (Sessions, Price action, Lines, Intermarket, TradingView) under a search field, with a switch per indicator and its parameters in its row. A TradingView indicator's gear is in its row, before the switch.</li>
+          <li><strong>One dialog style</strong> for chart settings, the shortcuts, the trade entry, a TradingView indicator's settings and renaming a session. Chart settings, the shortcuts and the trade entry close on Escape, their close button or a press outside.</li>
+          <li><strong>The trade entry</strong> shows the trade's figures under its title, MFE / MAE and the cost preset among them. The Journal table in the panel shows #, symbol, side, R, $ and exit.</li>
+          <li>The journal's Reset is now <strong>Clear journal</strong>.</li>
+          <li>The chart's right-click menu, the drawing tools' flyout (favourites by the star), the bar over a selected drawing and the notices take the same style.</li>
+          <li><strong>The Sessions and Analytics pages</strong> match: a page bar with Workspace, Sessions and Analytics; sessions as cards beside a new-session card and a drop zone for importing a file; on Analytics, the filters as chips over cards and tables.</li>
+          <li>At 900&nbsp;px wide or less the replay bar and the quick order sit in rows under the chart, and the four panels stack under it.</li>
+          <li>Light and dark themes cover all of it.</li>
+        </ul>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Symbol search</strong> (the symbol in the toolbar, or <kbd>/</kbd>): every instrument with its name, its last price at the replay clock, and whether it is open, in the watchlist or can be added. Enter opens it on the active chart.</li>
+        </ul>
+        <h3>Notes</h3>
+        <ul>
+          <li>Nothing stored changes shape: sessions, journals and shared links from 0.8 open as they were. One new key in this browser, <code>smcreplay.ui</code>, remembers how you left the workspace: the open side panel, the place of the replay bar and the collapsed positions table.</li>
+        </ul>
         <h2>0.8.5 — 7 December 2026</h2>
         <p>Term levels on every timeframe, and on their own.</p>
         <h3>Changed</h3>

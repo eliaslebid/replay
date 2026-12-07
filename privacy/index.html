@@ -38,7 +38,7 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
-        <p class="fine">Last updated 6 December 2026.</p>
+        <p class="fine">Last updated 7 December 2026.</p>
         
         <p>The short version: this site does not collect anything about you, because it has no
         server to collect it with.</p>
@@ -49,7 +49,8 @@
           <li>There are no analytics of any kind — no page-view counters, no heat maps, no session
               recording.</li>
           <li>There are no advertising or tracking cookies. The site sets no cookies at all.</li>
-          <li>There are no third-party requests. Fonts, stylesheets, scripts and market data are all
+          <li>There are no third-party requests. Fonts (JetBrains Mono in the replay workspace among
+              them), stylesheets, scripts and market data are all
               served from this domain, so no external company sees that you visited.</li>
         </ul>
         
@@ -64,14 +65,17 @@
             <tr><td><code>smcreplay.s.&lt;id&gt;</code></td><td>The session record: your orders and logged practice trades with any notes and tags you wrote, the instruments, timeframe, date and clock you were last on, your drawings, any prop-firm limits, and your chart preferences</td></tr>
             <tr><td><code>smcreplay.strategies.v1</code></td><td>Your checklists: names and rules</td></tr>
             <tr><td><code>smcreplay.favtools</code></td><td>Your favourite drawing tools</td></tr>
+            <tr><td><code>smcreplay.railtools</code></td><td>The drawing tool each button of the drawing rail holds, the one you last picked from its group</td></tr>
+            <tr><td><code>smcreplay.candles</code></td><td>Your candle style: whether the body, borders and wick are drawn, their colours for rising and falling candles, and whether bars are coloured by the previous close</td></tr>
+            <tr><td><code>smcreplay.ui</code></td><td>How you left the workspace: the open side panel, the place of the replay bar, the collapsed positions table</td></tr>
             <tr><td>IndexedDB <code>smcreplay-shots</code></td><td>Chart snapshots of your closed trades, one picture each</td></tr>
             <tr><td><code>smcreplay.journal.v1</code>, <code>smcreplay.session.v1</code></td><td>Records from older versions, read once and kept as a backup</td></tr>
           </tbody>
         </table>
         <p>This data never leaves your machine. It is not transmitted anywhere, because there is
         nowhere for it to be transmitted to. You can delete a session, with its snapshots, on the
-        Sessions page, clear a journal and its snapshots with the <strong>Reset</strong> button in the
-        journal panel, or clear site data in your browser. An exported session file is a download you
+        Sessions page, clear a journal and its snapshots with the <strong>Clear journal</strong> button in the
+        Journal panel, or clear site data in your browser. An exported session file is a download you
         keep; nothing uploads it.</p>
         
         <h2>Hosting</h2>

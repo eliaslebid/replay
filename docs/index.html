@@ -70,20 +70,26 @@
         <p>Open <a href="../app/">the replay workspace</a>. It loads an instrument and a date
         immediately — there is nothing to configure first.</p>
         <ol>
-          <li>Pick an <strong>instrument</strong> in the toolbar above the chart and it is charted at once, without
-              restarting anything. To start at another date, set the <strong>start date</strong> and
-              press <strong>Load</strong> (this restarts the replay), or press <strong>Random</strong>
-              to be dropped somewhere arbitrary in the nearly seven years of history. A session with
+          <li>Pick an <strong>instrument</strong> in the symbol search (the symbol in the toolbar above
+              the chart, or <kbd>/</kbd>) and it is charted at once, without
+              restarting anything. To start at another date, set the <strong>start date</strong> in the
+              bar under the chart and
+              press <strong>Load</strong> (this restarts the replay), or press the dice
+              (<strong>Random</strong>) to be dropped somewhere arbitrary in the nearly seven years of history. A session with
               <a href="#prop">prop rules</a> keeps its date once it has taken its first step.</li>
           <li>You start about five hours into the session, with roughly two months of prior price
               action available to scroll back through as context.</li>
-          <li>Reveal bars with <strong>Next</strong>, <strong>+10</strong>, or <strong>Auto</strong>,
-              or jump to a session with the <strong>jump…</strong> menu.</li>
-          <li>Open the order ticket: choose <strong>Buy</strong> or <strong>Sell</strong>,
+          <li>Reveal bars from the replay bar at the bottom of the chart: <strong>step forward</strong>,
+              <strong>10</strong>, or <strong>play</strong>, or jump to a session with its
+              <strong>jump…</strong> list.</li>
+          <li>In the <strong>Order</strong> panel on the right, choose <strong>Sell</strong> or
+              <strong>Buy</strong> (each shows its price),
               <strong>Market</strong>, <strong>Limit</strong> or <strong>Stop</strong>, a size and a
               stop. An entry at the current close is a market order; an entry away from it rests as a
               limit or stop order until price reaches it (see
-              <a href="#pricing">how fills are priced</a>). You can also use the quick Buy/Sell bar,
+              <a href="#pricing">how fills are priced</a>). You can also use the quick order at the top
+              left of the chart (Sell or Buy at the market, at its lot size, with the default stop and,
+              while <em>stop / 2R</em> is ticked, a 2R target),
               right-click the chart at a price to prefill an order, or place the long/short position
               tool, drag its stop and target, and press <strong>Place order</strong>.</li>
           <li>Place as many orders as you like. When a trade closes it is booked to the journal
@@ -94,13 +100,14 @@
         <table>
           <thead><tr><th>Key</th><th>Action</th></tr></thead>
           <tbody>
-            <tr><td><code>N</code> or <code>→</code></td><td>Reveal the next bar</td></tr>
+            <tr><td><code>N</code> or <code>→</code></td><td>Reveal the next bar (or the chart
+                timeframe, per the step size)</td></tr>
             <tr><td><code>Space</code></td><td>Chart the next symbol of the session
                 (<code>⇧</code> + <code>Space</code>: the previous one, see
                 <a href="#symbols">several symbols</a>)</td></tr>
             <tr><td><code>P</code></td><td>Start or pause automatic playback</td></tr>
-            <tr><td><code>B</code></td><td>Switch to long</td></tr>
-            <tr><td><code>S</code></td><td>Switch to short</td></tr>
+            <tr><td><code>B</code></td><td>The ticket, to buy (opens the Order panel)</td></tr>
+            <tr><td><code>S</code></td><td>The ticket, to sell (opens the Order panel)</td></tr>
             <tr><td><code>Shift</code> + <code>←</code></td>
                 <td>Step back (only while flat, and never with prop rules; see
                     <a href="#stepping">stepping back</a>)</td></tr>
@@ -112,14 +119,19 @@
                 activates that control instead)</td></tr>
             <tr><td><code>⌘</code> + <code>Z</code></td><td>Undo the last drawing change</td></tr>
             <tr><td><code>⇧</code> + <code>⌘</code> + <code>Z</code></td><td>Redo</td></tr>
+            <tr><td><code>/</code></td><td>Symbol search: open any instrument on the active chart</td></tr>
             <tr><td><code>?</code></td><td>Show every shortcut</td></tr>
-            <tr><td><code>Delete</code></td><td>Remove the selected drawing</td></tr>
-            <tr><td><code>Esc</code></td><td>Close menus; drop the tool in hand, then the selection</td></tr>
+            <tr><td><code>Delete</code> or <code>⌫</code></td><td>Remove the selected drawing (<code>⌘</code> +
+                <code>Z</code> brings it back)</td></tr>
+            <tr><td><code>Esc</code></td><td>Close a dialog or a menu; otherwise drop the tool in hand, then
+                the selection</td></tr>
+            <tr><td>Click a chart</td><td>Make it the active chart (2 or 4 charts): the toolbar, the
+                ticket and the tools work on it</td></tr>
           </tbody>
         </table>
         <p>On Windows and Linux, <code>Ctrl</code> stands in for <code>⌘</code>. Shortcuts are
-        ignored while you are typing in a field, and the trading keys are paused while the shortcuts
-        sheet is open.</p>
+        ignored while you are typing in a field, and while a dialog, the shortcuts sheet among them, is
+        open.</p>
         
         <h2 id="timeframes">Timeframes and the clock</h2>
         
@@ -180,17 +192,24 @@
         session. Before 0.5.0 a D1 candle was a UTC day.</p>
         <p>D1, W1 and MN candles are labelled with the trading day or month they belong to (a week
         with its Monday), not with the 17:00 New York time the evening before that opens them.</p>
-        <p>The timeframes are a row of buttons in the toolbar above the chart, with the whole list
-        behind the arrow at the end of the row; on a narrow screen the less used ones wait in that
-        list. Switching timeframe does not move the clock. You can drop to M5 to time an entry and
+        <p>The toolbar pins 1m, 5m, 15m, 1h, 4h and 1d (those the session's clock has) and the
+        timeframe in use; the rest wait behind the arrow at the end of the row. At 900&nbsp;px wide or
+        less the list takes the row's place. Switching timeframe does not move the clock. You can drop to M5 to time an entry and
         step back up to H4 without losing your position in the replay.</p>
-        <p><strong>The workspace.</strong> The chart column reads top to bottom: the toolbar (symbol,
-        timeframes, chart type, volume, indicators, layout, undo and redo, snapshot, theme), the chart
-        with the drawing rail on its left, the range bar (how much of the chart is on screen, the
-        session's start date, the clock, the time zone and the price scale), the positions panel, and
-        the replay bar (quick buy and sell, step back, play, step forward, jumps, and the balance).
-        The order ticket, the watchlist, the journal and the links to Sessions and Stats are in the
-        side panel.</p>
+        <p><strong>The workspace.</strong> The toolbar is one row: the brand, symbol search, the
+        timeframes, chart type, Vol, DXY, Indicators (with a count of those on), the layout picker, the
+        session, Stats, undo and redo, snapshot, chart settings, theme and shortcuts. Under it is the
+        chart with the drawing rail on its left, the quick order at its top left and the replay bar
+        floating at its bottom centre (step back, play, step forward, 10, speed, step size and jumps);
+        then the range bar (how much of the chart is on screen, the session's start date, the clock, the
+        time zone and the price scale) and the positions panel, with the balance in its head. The
+        replay bar moves by its grip: drag it, or focus the grip and use the arrow keys; a double-click
+        or Home puts it back. On the right a dock opens one of four panels: <strong>Order</strong> (the
+        watchlist and the ticket), <strong>Drawings</strong>, <strong>Journal</strong> and
+        <strong>Account</strong>. A panel's × closes it and gives the chart its width. Where the replay
+        bar is, which panel is open and whether the positions are folded are remembered in this
+        browser. At 900&nbsp;px wide or less the replay bar and the quick order sit in rows under the
+        chart and the four panels stack under it.</p>
         <p>The chart can draw <strong>candles</strong>, <strong>hollow</strong> candles,
         <strong>bars</strong>, a <strong>line</strong>, an <strong>area</strong> or
         <strong>Heikin Ashi</strong>. Heikin Ashi candles are computed only from bars already
@@ -203,9 +222,12 @@
         the labels change, and the killzones and jumps always run on New York time. A PNG
         snapshot saves the chart as symbol_timeframe_bar-time, using the UTC time of the replay bar.
         The theme can be dark or light, and an optional volume pane sits under the price.</p>
-        <p><strong>Candle colours.</strong> The gear in the toolbar, or a right-click on the chart,
-        opens the chart settings. The body, the borders and the wick of a candle each have a switch
-        and two colours, the first for rising candles and the second for falling ones.
+        <p><strong>Candle colours.</strong> The chart settings button in the toolbar, or
+        <em>Chart settings…</em> at the foot of the chart's right-click menu, opens the chart settings.
+        The body, the borders and the wick of a candle each have a tick box
+        and two colours, the first for rising candles and the second for falling ones; a colour opens
+        a palette of swatches with a hex field. The dialog closes on Escape, its close button or a
+        press outside it.
         <strong>Colour bars by the previous close</strong> makes a candle rising when it closes at or
         above the close before it, instead of at or above its own open. The settings apply to candles,
         hollow candles, bars and Heikin Ashi, on every chart; they are kept in this browser rather
@@ -227,8 +249,8 @@
               drawn as a set of levels (channels, pitchforks, Fibonacci and Gann tools) the colour,
               width and line style apply to every level at once; levels cannot be styled one by
               one.</li>
-          <li><strong>Text.</strong> The text and note tools ask for their text in a browser prompt
-              when the drawing is placed, and again when you double-click the label.</li>
+          <li><strong>Text.</strong> The text and note tools ask for their text in a small
+              <em>Label text</em> dialog when the drawing is placed, and again when you double-click the label.</li>
           <li><strong>Editing.</strong> Click a drawing to select it, then drag it, or one of its
               handles, to move or reshape it; a press-and-drag on a line does both at once.
               <kbd>Delete</kbd> removes the selected drawing and <kbd>Esc</kbd> lets go of it.
@@ -246,7 +268,7 @@
               is switched off and comes back with it. Selecting, styling, undo and the magnet (which
               snaps to the index's candles) work the same. A range there is labelled in index points
               and percent, and a position tool only measures: there is nothing to place.</li>
-          <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
+          <li><strong>Drawings panel.</strong> The Drawings panel, in the dock on the right, lists every drawing on the current
               instrument, and those on the index pane with a <em>DXY</em> tag. Each can be hidden,
               locked against edits, or removed.</li>
           <li><strong>Undo and redo.</strong> <kbd>⌘Z</kbd> undoes the last drawing change and
@@ -254,7 +276,7 @@
           <li><strong>Magnet.</strong> The magnet button cycles off, weak and strong. It pulls a
               point onto the open, high, low or close of the nearest bar; weak only when the pointer is
               close, strong always.</li>
-          <li><strong>Keep drawing.</strong> The ∞ button keeps the tool selected after each
+          <li><strong>Keep drawing.</strong> The keep-drawing button (a pencil with a lock) keeps the tool selected after each
               drawing; <kbd>Esc</kbd> stops it.</li>
           <li><strong>Remove all.</strong> The bin button at the foot of the rail removes every
               drawing on the chart, the index pane's included. <kbd>⌘Z</kbd> brings them back one at
@@ -268,9 +290,12 @@
         </ul>
         
         <h2 id="indicators">Indicators</h2>
-        <p>The <strong>Indicators</strong> button in the toolbar opens a panel of seven overlays,
+        <p>The <strong>Indicators</strong> button in the toolbar, with a count of those that are on,
+        opens a panel of eight overlays,
         <a href="#smt">SMT divergence</a> and five <a href="#tradingview">indicators from
-        TradingView</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
+        TradingView</a>, all off to begin with. The panel groups them (Sessions, Price action, Lines,
+        Intermarket, TradingView) under a search field; each row has a switch at its end and, where the
+        indicator has them, its parameters. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
         Stepping forward never changes what one of the app's own indicators drew at an earlier time, and a swing
         appears only once the bars that confirm it have printed. The TradingView ports follow their
@@ -327,7 +352,7 @@
         printed between 17:00 and 18:00. Session levels and VWAP are not drawn on D1, W1 or MN.</p>
         <p><strong>Gap fills.</strong> A gap is filled by the first later bar that trades through all of
         it. The research detectors find gaps but define no fill, so this rule is this tool's own. Filled
-        gaps are hidden unless you tick <em>include filled gaps</em>.</p>
+        gaps are hidden unless you tick <em>filled</em> in the gaps' row.</p>
         <p><strong>Checked against the research code.</strong> The session levels are computed by the
         research strategy's own function, the gaps by its SIBI and BISI detectors, and the swings, BOS
         and MSS by its market-structure detector. Tests recompute each from the stored bars on three
@@ -338,7 +363,7 @@
         research definition. On the chart, gaps, structure, EMA and VWAP are drawn from the newest 1,500
         candles, so as that window moves the oldest labels in it, the start of the EMA and the first
         day's VWAP can shift. Indicators are not
-        drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
+        drawings: they cannot be selected, moved or deleted, and they are not in the Drawings panel.</p>
         
         <h3 id="smt">The dollar index pane and SMT divergence</h3>
         <p>The <strong>DXY</strong> button in the toolbar puts the US dollar index in its own pane under
@@ -378,7 +403,7 @@
               took the pair's level.</li>
         </ul>
         <p>All of this is read from candles at or before the clock, so stepping back before a take shows
-        the level live again. <em>Follow held levels until taken</em>, under the SMT checkbox, switches
+        the level live again. The <em>follow</em> box in the SMT row (<em>Follow held levels until taken</em>) switches
         the live line and the fading off: the marks then say only what was true on their own candle. On
         EURUSD M15 from 1 September to 2 December 2026, 30% of the held levels were taken by the index
         on the very next candle, about half within four, and 3% were still untouched 400 candles later.</p>
@@ -440,8 +465,8 @@
         public list of inputs; they contain none of the author's code. The names keep the scripts' own
         spellings (<em>Indicies</em>, and the watermark's <em>Tittle</em> field). The credits are in
         <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</p>
-        <p><strong>Settings.</strong> The tick box beside a name switches the indicator on; the gear
-        beside it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
+        <p><strong>Settings.</strong> The switch at the end of a row turns the indicator on; the gear
+        before it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
         controls: the same fields, in the same order and groups, with a colour field and an opacity in
         percent wherever the script has a colour. Every change shows on the chart at once, also for an
         indicator that is switched off, and nothing is saved until <strong>Ok</strong>.
@@ -551,7 +576,8 @@
         </ul>
         
         <h2 id="layouts">Layouts: one, two or four charts</h2>
-        <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
+        <p>The layout picker in the toolbar (<em>Single</em>, <em>Split</em> or <em>Grid</em>) shows
+        <strong>1, 2 or 4 charts</strong> side by side. They
         all read the session's one <a href="#timeframes">clock</a>, so stepping reveals the same time on
         every chart. Each chart has its own symbol and timeframe, chosen in its header.</p>
         <ul>
@@ -561,23 +587,24 @@
               it never moves an order line.</li>
           <li><strong>New charts.</strong> A chart you add starts on the active chart's symbol at one of
               5m, 15m, 1h or 4h, the first not already shown.</li>
-          <li><strong>Sync.</strong> Four toggles sit beside the layout menu. <em>Sym</em> and <em>TF</em>
+          <li><strong>Sync.</strong> Four switches sit in the layout picker, under <em>Sync between
+              charts</em>, with 2 or 4 charts. <em>Symbol</em> and <em>Timeframe</em>
               are off to begin with: switched on, they set every chart to the active chart's symbol or
-              timeframe at once, and a change on any chart then goes to all of them. <em>Cross</em> is on
+              timeframe at once, and a change on any chart then goes to all of them. <em>Crosshair</em> is on
               to begin with and shows the crosshair at the same time on every chart: at the same price
               on a chart of the same symbol, and at that candle's close on a chart of another symbol
               when that chart has a candle at that time (when it has none, its crosshair is
-              cleared). <em>Draw</em> is also
+              cleared). <em>Drawings</em> is also
               on: a symbol's drawings show on every chart of that symbol. Off, a drawing shows only on
               the chart it was made on.</li>
           <li><strong>What is shared.</strong> Indicators, the theme, the time zone, the price scale and
               the chart type apply to every chart. Order lines are drawn on every chart of their symbol
               but can be dragged only on the active one.</li>
-          <li><strong>Small screens.</strong> At 900&nbsp;px wide or less one chart is shown, the layout menu
-              and the sync toggles are hidden, and the stored layout comes back when the window is wide
+          <li><strong>Small screens.</strong> At 900&nbsp;px wide or less one chart is shown, the layout picker
+              and its sync switches are hidden, and the stored layout comes back when the window is wide
               enough.</li>
         </ul>
-        <p>The layout, the active chart, each chart's symbol and timeframe and the sync toggles are saved
+        <p>The layout, the active chart, each chart's symbol and timeframe and the sync switches are saved
         with the session. A symbol that any chart shows cannot be removed from the watchlist.</p>
         
         <h2 id="pricing">How fills are priced</h2>
@@ -652,7 +679,8 @@
         same time (hedging), or several longs, or positions on several
         <a href="#symbols">symbols</a>, and each has its own entry, stop, targets and
         breakeven. A stop on one never closes another. The positions / orders / history panel lists
-        all of them, with balance and open P&amp;L above it.</p>
+        all of them, with the balance and open P&amp;L in its head; the eye hides them, and the arrow
+        folds the panel to its head.</p>
         
         <h3 id="ladder">Take-profit ladder</h3>
         <p>An order can carry several targets. Each leg closes a <strong>percentage of the initial
@@ -700,9 +728,10 @@
           <li><strong>$ risk</strong>, a fixed cash amount at the stop;</li>
           <li><strong>lots</strong> directly.</li>
         </ul>
-        <p>Quick buttons set 0.25, 0.5, 1 or 2% risk in one click. A <strong>$ stop requires lots
+        <p>Quick risk chips under the size set 0.25, 0.5, 1 or 2% risk in one click. A <strong>$ stop requires lots
         sizing</strong>: a dollar stop's distance depends on the size, so sizing by risk from it would
-        be circular. The current balance used for sizing is the balance shown in the replay bar.</p>
+        be circular. The current balance used for sizing is the balance shown in the head of the
+        positions panel.</p>
         <p>The stop can be entered as a price, in pips, or in dollars. Results are shown as
         <strong>R first, with the dollar figure next to it</strong>. Lot size is computed from the real
         pip value of the instrument, which is not the same across the board:</p>
@@ -733,8 +762,8 @@
         pending</strong>, and <strong>never to a time before your last order or your last exit</strong>
         on any symbol. Without that rule you could place a trade, watch it lose, rewind and place a
         better one. In a session with <a href="#prop">prop rules</a> it is off altogether, because
-        the daily floor of an earlier day cannot be recovered honestly. Use
-        <em>go to position closed</em> to run forward to the exit of a trade you are in.</p>
+        the daily floor of an earlier day cannot be recovered honestly. The go-to button at the end of
+        an open position's row runs forward to the exit of a trade you are in.</p>
         
         <h2 id="killzones">Killzones and sessions</h2>
         <p>Two sessions are shaded on intraday timeframes:</p>
@@ -815,7 +844,7 @@
         chart, the replay clock and whether it runs on one-minute or five-minute bars, every order, the
         journal with its notes and tags, your drawings, any prop-firm limits, the checklist it uses, and
         its cost, chart, layout and indicator preferences. The
-        workspace opens the current session, and the session name at the top of its side panel links to the
+        workspace opens the current session, and the session's name in its toolbar links to the
         <strong>Sessions</strong> page. Work from earlier versions is in the session called
         <em>Default</em>. Balance, orders, journal and drawings are separate for each session; the
         <a href="#analytics">Analytics</a> page is the one place that reads across them.</p>
@@ -859,8 +888,10 @@
         applies from the next bar of that order's symbol. There is one account balance across all
         symbols, and journal rows carry their symbol.</p>
         <ul>
-          <li><strong>Choosing a symbol never restarts the session.</strong> Pick one in the toolbar,
-              or click it in the watchlist, and it goes on the chart; the clock, the orders and the
+          <li><strong>Choosing a symbol never restarts the session.</strong> Pick one in the symbol
+              search (the symbol in the toolbar, or <kbd>/</kbd>), which lists every instrument with its
+              name, its last price at the clock and whether it is open, in the watchlist or can be
+              added, or click it in the watchlist at the top of the Order panel, and it goes on the chart; the clock, the orders and the
               other symbols stay as they were. A symbol that is new to the session is added to the
               watchlist, and its bars are loaded up to the clock. Drawings, and their undo history,
               belong to the symbol on the chart.</li>
@@ -881,7 +912,7 @@
               <a href="#prop">prop rules</a> the clock does not step either while a symbol with an open
               or pending order is behind it, so the floors are checked on every bar of every
               position.</li>
-          <li><strong>Costs.</strong> The Account box shows the preset of the symbol on the chart, and
+          <li><strong>Costs.</strong> The Account panel shows the preset of the symbol on the chart, and
               changing it sets that symbol's preset for new orders. The preset chosen when the session
               was created applies to the others. Each order keeps the preset it was priced under, so
               presets can differ between symbols and the journal still warns when they are mixed. The
@@ -962,7 +993,10 @@
         <p>Click a row of the journal, or focus it and press Enter, to open its entry. An entry has
         <strong>notes</strong> (up to 4,000 characters), <strong>tags</strong> (comma separated, at
         most 12 of up to 24 characters, no duplicates) and a <strong>snapshot</strong> of the chart,
-        with Previous and Next to move between entries. Notes are saved as you type. A tag edit is
+        with Previous and Next to move between entries. Under its title the entry shows the trade's
+        figures, among them MFE / MAE and the cost preset, which the Journal table (#, symbol, side, R,
+        $ and exit) has no room for. It closes on Escape, its close button or a press outside it. Notes
+        are saved as you type. A tag edit is
         kept when the dialog closes, even if you leave the field with Esc. Tags feed the tag filter
         and breakdown on the Analytics page.</p>
         <p>The snapshot is taken <strong>when the trade is booked</strong>, after the exit label has
@@ -973,11 +1007,11 @@
         <strong>After a +10 step or a step of the chart timeframe it can show bars past the
         exit</strong>, because a trade is booked once the whole step has been revealed. The exception is a
         <a href="#prop">prop session</a> that has not yet passed or failed, which books bar by bar. If
-        IndexedDB is unavailable the entry says there is no snapshot. Reset in the journal panel and
-        deleting a session remove their snapshots.</p>
+        IndexedDB is unavailable the entry says there is no snapshot. <strong>Clear journal</strong> in
+        the Journal panel and deleting a session remove their snapshots.</p>
         
         <h2 id="analytics">Analytics</h2>
-        <p>The <strong>Analytics</strong> page (the Stats link at the top of the workspace's side panel) reads the
+        <p>The <strong>Analytics</strong> page (Stats in the workspace's toolbar) reads the
         journals of every session in this browser. Filters narrow the trades by session, symbol,
         side, model, tag, killzone, weekday, hour and cost preset, and every section follows them.
         The numbers come from the same code as the journal panel, with one difference: the panel
@@ -1075,8 +1109,10 @@
         your browser, on your own machine. The index of sessions is <code>smcreplay.sessions.v1</code>
         and each session record, with its orders, journal, notes, drawings, prop state and preferences,
         is <code>smcreplay.s.&lt;id&gt;</code>; <code>smcreplay.strategies.v1</code> holds your
-        checklists and <code>smcreplay.favtools</code> your favourite drawing tools, all in local
-        storage. Chart snapshots of closed trades are in an IndexedDB database,
+        checklists, <code>smcreplay.favtools</code> your favourite drawing tools,
+        <code>smcreplay.railtools</code> the tool each rail button holds, <code>smcreplay.candles</code>
+        your candle style and colours, and <code>smcreplay.ui</code> how you left the workspace (the open side panel, the place of the
+        replay bar, the collapsed positions table), all in local storage. Chart snapshots of closed trades are in an IndexedDB database,
         <code>smcreplay-shots</code>. There is no server to send any of it to. Clearing site data or
         browsing privately will remove it, so export the sessions you want to keep (see
         <a href="#sessions">Sessions</a>). Details are in the
