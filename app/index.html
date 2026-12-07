@@ -20,8 +20,8 @@
   <div class="chartwrap">
     <header class="topbar" aria-label="Chart toolbar">
       <a class="mark" href="../" data-icon="candles" title="SMC Replay" aria-label="SMC Replay home"></a>
-      <label for="symbol" class="visually-hidden">Symbol</label>
-      <select id="symbol" aria-label="Instrument"></select>
+      <button id="symbolBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="symbolDlg" aria-label="Symbol" title="Symbol search (/)"><span class="tbi" data-icon="search" aria-hidden="true"></span><span class="symlab" id="symbolLab"></span></button>
+      <select id="symbol" class="ui-native" data-ui-native tabindex="-1" aria-hidden="true" aria-label="Instrument"></select>
       <i class="tsep" aria-hidden="true"></i>
       <div id="tfbar" class="tfbar" role="group" aria-label="Chart timeframe"></div>
       <label for="tf" class="visually-hidden">TF</label>
@@ -277,6 +277,16 @@
   </nav>
 </main>
 
+<dialog id="symbolDlg" class="dlg symdlg" aria-label="Symbol search">
+  <header>
+    <span class="tbi" data-icon="search" aria-hidden="true"></span>
+    <input id="symbolSearch" class="bare" type="text" autocomplete="off" spellcheck="false" placeholder="Search symbols" aria-label="Search symbols" aria-controls="symbolList" />
+    <button type="button" class="dlg-x" data-close aria-label="Close" title="Close (Esc)"><kbd class="kbd">Esc</kbd></button>
+  </header>
+  <div class="dlg-body"><div id="symbolList" role="listbox" aria-label="Instruments"></div><p class="dlg-empty" id="symbolNone" hidden>No instrument matches.</p></div>
+  <footer><kbd class="kbd">↑↓</kbd> move <kbd class="kbd">↵</kbd> open on the active chart <kbd class="kbd">Esc</kbd> close</footer>
+</dialog>
+
 <dialog id="styleDlg" class="keys styledlg" aria-labelledby="styleTitle">
   <h2 id="styleTitle">Chart settings</h2>
   <h3>Candles</h3>
@@ -308,6 +318,7 @@
   <table>
     <tr><td><kbd>N</kbd> / <kbd>→</kbd></td><td>Next bar (or chart timeframe, per step size)</td></tr>
     <tr><td><kbd>⇧</kbd> <kbd>←</kbd></td><td>Step back (only while flat; off with prop rules)</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Symbol search: open any instrument on the active chart</td></tr>
     <tr><td><kbd>Space</kbd></td><td>Next symbol in the watchlist (⇧ for the previous)</td></tr>
     <tr><td><kbd>P</kbd></td><td>Auto play / pause</td></tr>
     <tr><td><kbd>J</kbd></td><td>Jump to the next session</td></tr>

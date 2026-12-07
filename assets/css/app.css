@@ -76,9 +76,10 @@ a:hover { color: var(--amber-lift); }
 .topbar .tbi { display: inline-flex; flex: none; }
 .topbar #volBtn, .topbar #dxyBtn { padding: 0 6px; }
 .topbar .tbi .ic, .topbar .ui-icononly .ui-ic:not(.ui-chev) .ic { width: 16px; height: 16px; }
-.topbar #symbol, .topbar [data-for="symbol"] { font-weight: 600; font-size: 13px; color: var(--text); }
-.topbar [data-for="symbol"] .tbi { color: var(--text-3); }
-.topbar [data-for="symbol"] .ui-chev { display: none; }
+/* The symbol: the strong item, a search icon and the active chart's symbol; it opens the symbol search. */
+.topbar #symbolBtn { font-weight: 600; font-size: 13px; color: var(--text); }
+.topbar #symbolBtn .tbi { color: var(--text-3); }
+.topbar #symbolBtn[aria-expanded="true"] { background: var(--ink-3); color: var(--text); }
 .tfbar { display: flex; align-items: center; gap: 1px; flex: 0 0 auto; }
 .tfbar button { padding: 0 6px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tfbar button[aria-pressed="true"] { font-weight: 600; }
@@ -973,3 +974,14 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 .styledlg .actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
 .styledlg .actions button { flex: 0 0 auto; }
 .ctxmenu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+
+/* --- symbol search (a dialog.dlg from ui.css) -------------------------------------- */
+.symdlg .mi { min-height: 40px; }
+.symdlg .sym-id { flex: none; width: 72px; color: var(--t1); font-weight: 600; }
+.symdlg .sym-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--t3); }
+.symdlg .sym-px { flex: none; margin-left: auto; color: var(--t1); font-variant-numeric: tabular-nums; }
+.symdlg .sym-tag { flex: none; width: 74px; text-align: center; font: 500 10px/14px var(--ff); letter-spacing: .08em; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 4px; border: 1px solid var(--ln); color: var(--t2); white-space: nowrap; }
+.symdlg .sym-tag.is-open { border-color: transparent; background: var(--am-bg); color: var(--am); }
+.symdlg .sym-tag.is-watch { color: var(--t1); }
+@media (max-width: 560px) { .symdlg .sym-name { display: none; } }

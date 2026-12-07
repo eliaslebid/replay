@@ -134,3 +134,44 @@ input[type="file"]::file-selector-button { margin-right: 10px; padding: 5px 10px
 .ui-ask-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .btn-danger { background: var(--dn); border-color: var(--dn); color: var(--dn-ink); font-weight: 600; }
 .btn-danger:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--dn); }
+
+/* ==========================================================================
+   The shared dialog: dialog.dlg (symbol search, and the other dialogs of the workspace).
+     <dialog class="dlg">
+       <header> <h2>Title</h2> … <button class="dlg-x" data-close aria-label="Close">…</button> </header>
+       <div class="dlg-body"> … scrolls when the dialog meets max-height … </div>
+       <footer> hint text, <kbd class="kbd">…</kbd> keys, or buttons (.dlg-acts pushes them right) </footer>
+     </dialog>
+   Opened with showModal(): the backdrop dims the page. Header and footer are optional; a
+   search dialog puts an input.bare in the header in place of the title. Rows in the body:
+   .mi (a menu row: icon / text / .end-a pushed right), .mh (a group heading). .dlg-wide widens
+   it to 640px; a dialog may set its own width.
+   ========================================================================== */
+dialog.dlg { position: fixed; inset: 84px 0 auto; margin: 0 auto; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 116px); max-height: calc(100dvh - 116px);
+  padding: 0; overflow: hidden; background: var(--pop); color: var(--t1); border: 1px solid var(--ln); border-radius: 12px; box-shadow: var(--sh); font-family: var(--ff); font-size: 12px; }
+dialog.dlg[open] { display: flex; flex-direction: column; }
+dialog.dlg.dlg-wide { width: min(640px, calc(100vw - 32px)); }
+dialog.dlg::backdrop { background: rgba(4, 6, 10, .55); }
+:root[data-theme="light"] dialog.dlg::backdrop { background: rgba(20, 23, 28, .32); }
+.dlg > header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 10px 8px 14px; border-bottom: 1px solid var(--ln); }
+.dlg > header h2 { flex: 1 1 auto; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--t1); }
+.dlg > header > .tbi { display: inline-flex; flex: none; color: var(--t3); }
+.dlg > header > .tbi .ic { width: 16px; height: 16px; }
+.dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px; }
+.dlg > footer { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--ln); color: var(--t3); font-size: 11px; }
+.dlg > footer .dlg-acts { display: flex; gap: 8px; margin-left: auto; }
+.dlg-x { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 0 6px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--t2); cursor: pointer; }
+.dlg-x:hover:not(:disabled), .dlg-x:focus-visible { background: var(--c3); color: var(--t1); outline: 0; }
+.dlg-x .ic { width: 16px; height: 16px; }
+.dlg .bare { flex: 1 1 0; min-width: 0; height: 30px; padding: 0; background: none; border: 0; outline: 0; border-radius: 0; color: var(--t1); font: 13px var(--ff); }
+.dlg .bare::placeholder { color: var(--t3); }
+.dlg-empty { margin: 0; padding: 18px 10px; text-align: center; color: var(--t3); font-size: 12px; }
+.kbd { display: inline-block; font: 500 10px/16px var(--ff); color: var(--t2); border: 1px solid var(--ln); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: transparent; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--t2); font: inherit; font-size: 12px; text-align: left; white-space: nowrap; cursor: pointer; }
+.mi:hover:not(:disabled), .mi:focus-visible, .mi.is-hot { background: var(--c3); color: var(--t1); outline: 0; }
+.mi:focus-visible { box-shadow: inset 2px 0 0 var(--am); }
+.mi .end-a { margin-left: auto; }
+.mi[hidden], .mh[hidden] { display: none; }
+.mh { padding: 10px 10px 4px; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }

@@ -2153,3 +2153,101 @@ test("in a prop session the Account view holds three rows with a bar each, and t
   }
   expect(await sideways(page)).toEqual([]);
 });
+
+/* ---- symbol search -------------------------------------------------------------- */
+const SYMS = ["EURUSD", "GBPUSD", "AUDUSD", "USDCAD", "USDJPY", "XAUUSD"];
+const symRows = (page) => R(page, () => [...document.querySelectorAll("#symbolList [role=option]")].filter((b) => b.offsetWidth > 0).map((b) => ({   // on show, not only marked
+  sym: b.dataset.sym, name: b.querySelector(".sym-name").textContent, px: b.querySelector(".sym-px").textContent, tag: b.querySelector(".sym-tag").textContent })));
+const clockOf = (page) => R(page, () => ({ clock: window.__replay.session.clockTs, cursor: window.__replay.S.cursor, sym: window.__replay.S.inst.symbol, start: window.__replay.start }));
+
+test("the symbol control is a button that opens a search over every instrument; picking one charts it and adds it to the watchlist", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.ui-select[data-for="symbol"]')).toHaveCount(0);
+  const btn = page.locator("#symbolBtn");
+  await expect(btn).toHaveText("EURUSD");
+  await expect(btn.locator("svg.ic")).toHaveCount(1);
+  await btn.click();
+  const dlg = page.locator("#symbolDlg");
+  await expect(dlg).toBeVisible();
+  expect(await R(page, () => document.getElementById("symbolDlg").matches("dialog.dlg[open]"))).toBe(true);
+  await expect(page.locator("#symbolSearch")).toBeFocused();
+  await expect(page.locator("#symbolList")).toHaveAttribute("role", "listbox");
+  // every instrument of the manifest, in its order: the charted one is open with its price, the rest can be added
+  const rows = await symRows(page);
+  expect(rows.map((r) => r.sym)).toEqual(await R(page, () => [...document.querySelectorAll("#symbol option")].map((o) => o.value)));
+  expect(rows.map((r) => r.sym)).toEqual(SYMS);
+  expect(rows[0]).toMatchObject({ name: "Euro / US Dollar", tag: "Open" });
+  expect(rows[0].px).toBe(await R(page, () => { const S = window.__replay.S; return Number(S.bars[S.cursor].close).toFixed(S.inst.digits); }));
+  expect(rows[5]).toMatchObject({ sym: "XAUUSD", name: "Gold / US Dollar", px: "—", tag: "Add" });
+  expect(rows.slice(1).every((r) => r.tag === "Add" && r.px === "—")).toBe(true);
+  // a filter, then the keyboard
+  await page.keyboard.type("gb");
+  expect((await symRows(page)).map((r) => r.sym)).toEqual(["GBPUSD"]);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('#symbolList [data-sym="GBPUSD"]')).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dlg).toBeHidden();
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(btn).toHaveText("GBPUSD");
+  await expect(page.locator("#symbol")).toHaveValue("GBPUSD");
+  expect(await R(page, () => window.__replay.session.symbols)).toEqual(["EURUSD", "GBPUSD"]);
+  await expect(page.locator("#watch li")).toHaveCount(2);
+  // reopened: the field is empty again, EURUSD is in the watchlist with its price, GBPUSD is open
+  await btn.click();
+  await expect(page.locator("#symbolSearch")).toHaveValue("");
+  const again = await symRows(page);
+  expect(again.length).toBe(6);
+  expect(again[0]).toMatchObject({ sym: "EURUSD", tag: "Watchlist" });
+  expect(again[0].px).not.toBe("—");
+  expect(again[1]).toMatchObject({ sym: "GBPUSD", tag: "Open" });
+  expect(again[1].px).not.toBe("—");
+  // Escape closes it without a change and without stepping the replay; the focus goes back to the button
+  const before = await clockOf(page);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(dlg).toBeHidden();
+  await expect(btn).toBeFocused();
+  expect(await clockOf(page)).toEqual(before);
+  await expect(btn).toHaveText("GBPUSD");
+});
+
+test("/ opens the symbol search; letters typed in it never reach the page's shortcuts; a press on the backdrop closes it", async ({ page }) => {
+  await open(page);
+  const before = await clockOf(page);
+  await page.locator("#chart").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("/");
+  await expect(page.locator("#symbolDlg")).toBeVisible();
+  await expect(page.locator("#symbolSearch")).toBeFocused();
+  await page.keyboard.type("nbsepj? ");
+  await expect(page.locator("#symbolSearch")).toHaveValue("nbsepj? ");
+  expect(await symRows(page)).toEqual([]);
+  await expect(page.locator("#keysDlg")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#symbolDlg")).toBeHidden();
+  expect(await clockOf(page)).toEqual(before);
+  await expect(page.locator("#play .visually-hidden")).toHaveText("Auto");   // P did not start the replay
+  // a field that has the focus keeps its slash
+  await page.locator("#tags").fill("");
+  await page.locator("#tags").press("/");
+  await expect(page.locator("#symbolDlg")).toBeHidden();
+  await expect(page.locator("#tags")).toHaveValue("/");
+  // the backdrop
+  await page.locator("#symbolBtn").click();
+  await page.mouse.click(8, 600);
+  await expect(page.locator("#symbolDlg")).toBeHidden();
+  expect(await clockOf(page)).toEqual(before);
+  // and the sheet lists the key
+  await page.click("#keysBtn");
+  await expect(page.locator("#keysDlg tr", { hasText: "Symbol search" }).locator("kbd")).toHaveText("/");
+});
+
+test("the symbol button follows #symbol whoever sets it: the test API and code", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#symbol", "AUDUSD");
+  await expect(page.locator("#symbolBtn")).toHaveText("AUDUSD");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("AUDUSD");
+  await R(page, () => { document.getElementById("symbol").value = "EURUSD"; });
+  await expect(page.locator("#symbolBtn")).toHaveText("EURUSD");
+  await expect(page.locator("#symbolBtn")).toHaveAttribute("aria-label", "Symbol: EURUSD");
+});

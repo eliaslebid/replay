@@ -19,6 +19,25 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
 
   // `node e2e/shots.js <dir> <port> panels`: only the Drawings, Journal and Account views (70-…).
   if (process.argv[4] === "panels") { await panelViews(); await browser.close(); return; }
+  // `node e2e/shots.js <dir> <port> symbol`: only the symbol search (80-…).
+  if (process.argv[4] === "symbol") { await symbolSearch(); await browser.close(); return; }
+  async function symbolSearch() {
+    const open = async () => { await page.click("#symbolBtn"); await page.waitForSelector("#symbolDlg[open]"); await page.waitForTimeout(150); };
+    await page.setViewportSize({ width: 1600, height: 950 });
+    await page.goto(base + "/app/"); await page.evaluate(() => localStorage.clear()); await app();
+    await open(); await shot("80-symbol-search");
+    await page.keyboard.type("gb"); await page.waitForTimeout(100); await shot("81-symbol-search-gb");
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__replay.S.inst.symbol === "GBPUSD" && window.__replay.panes().every((p) => p.ready));
+    await page.waitForTimeout(600);
+    await open(); await page.keyboard.press("ArrowDown"); await shot("82-symbol-search-watchlist");
+    await page.keyboard.press("Escape");
+    await page.click("#themeBtn"); await page.waitForTimeout(300);
+    await open(); await shot("83-symbol-search-light"); await page.keyboard.press("Escape");
+    await page.click("#themeBtn");
+    await page.setViewportSize({ width: 800, height: 900 }); await app();
+    await open(); await shot("84-symbol-search-800"); await page.keyboard.press("Escape");
+  }
   async function panelViews() {
     const pshot = (name) => page.locator(".panel").screenshot({ path: out + "/" + name + ".png" });
     const fresh = async (theme) => {
@@ -97,6 +116,7 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.click('.ui-select[data-for="tf"]'); await shot("03-timeframes"); await page.keyboard.press("Escape");
   await page.click('.ui-date[data-for="start"]'); await shot("04-date"); await page.keyboard.press("Escape");
   await page.click("#indBtn"); await shot("05-indicators"); await page.keyboard.press("Escape");
+  await page.click("#symbolBtn"); await shot("05b-symbol-search"); await page.keyboard.press("Escape");
   await page.click("#styleBtn"); await shot("06-chart-settings");
   await page.click('.ui-color[data-for="csBodyUp"]'); await shot("07-colour-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await page.click('.ui-select[data-for="model"]'); await shot("08-ticket-model"); await page.keyboard.press("Escape");

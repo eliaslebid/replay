@@ -48,15 +48,6 @@
   if (wanted && session.id === wanted) Se.setCurrent(storage, wanted);
   $("sessLink").textContent = session.name;
   $("sessLink").title = "Sessions: " + session.name;
-  (function () {   // the instrument's button leads with a search icon, inside the kit's button
-    var b = $("symbol")._ui && $("symbol")._ui.button, i;
-    if (!b) return;
-    i = document.createElement("span");
-    i.className = "tbi";
-    i.setAttribute("aria-hidden", "true");
-    i.innerHTML = Icons.svg("search");
-    b.insertBefore(i, b.firstChild);
-  })();
   var lastState = null;
   function esc(s) {
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -1839,6 +1830,7 @@
     symSel.innerHTML = manifest.instruments.map(function (i) {
       return '<option value="' + i.symbol + '">' + i.symbol + "</option>";
     }).join("");
+    paintSymbolBtn();
 
     var tfSel = $("tf");
 
@@ -2385,6 +2377,98 @@
 
   $("symbol").onchange = function () { chartSymbol(this.value); };
 
+  /* --- symbol search: a dialog over the hidden #symbol, which keeps the value ------------ */
+  var SYM_NAMES = { EURUSD: "Euro / US Dollar", GBPUSD: "British Pound / US Dollar", AUDUSD: "Australian Dollar / US Dollar",
+    USDCAD: "US Dollar / Canadian Dollar", USDJPY: "US Dollar / Japanese Yen", XAUUSD: "Gold / US Dollar" };
+  /* The button shows #symbol's value whoever sets it: a pick, the test API, or code (restoreInputs). */
+  function paintSymbolBtn() {
+    var v = $("symbol").value;
+    $("symbolLab").textContent = v;
+    $("symbolBtn").setAttribute("aria-label", v ? "Symbol: " + v : "Symbol");
+  }
+  (function () {
+    var sel = $("symbol"), proto = HTMLSelectElement.prototype;
+    ["value", "selectedIndex"].forEach(function (prop) {
+      var d = Object.getOwnPropertyDescriptor(proto, prop);
+      Object.defineProperty(sel, prop, { configurable: true, enumerable: true,
+        get: function () { return d.get.call(sel); },
+        set: function (v) { d.set.call(sel, v); paintSymbolBtn(); } });
+    });
+    sel.addEventListener("input", paintSymbolBtn);
+    sel.addEventListener("change", paintSymbolBtn);
+  })();
+  /* One row per instrument of the manifest: the symbol, its name, the last price at the replay
+     clock when the session has its bars (else a dash: nothing is loaded for the list), and what a
+     pick does: Open (on the active chart), Watchlist (in the session), Add. */
+  function symbolRows() {
+    var cur = S.inst ? S.inst.symbol : $("symbol").value, mine = session.symbols || [];
+    $("symbolList").innerHTML = instruments.map(function (sym) {
+      var ser = SER[sym], i = ser && session.clockTs != null ? O.idxAt(ser.bars, session.clockTs) : -1;
+      var px = i >= 0 ? Number(ser.bars[i].close).toFixed(ser.inst.digits) : "—";
+      var tag = sym === cur ? ["Open", "is-open"] : mine.indexOf(sym) >= 0 ? ["Watchlist", "is-watch"] : ["Add", ""];
+      return "<button type='button' class='mi' role='option' tabindex='-1' aria-selected='" + (sym === cur) + "' data-sym='" + esc(sym) + "'>" +
+        "<span class='sym-id'>" + esc(sym) + "</span><span class='sym-name'>" + esc(SYM_NAMES[sym] || "") + "</span>" +
+        "<span class='sym-px'>" + px + "</span><span class='sym-tag " + tag[1] + "'>" + tag[0] + "</span></button>";
+    }).join("");
+    filterSymbols();
+  }
+  function shownSymbols() {
+    return Array.prototype.filter.call($("symbolList").querySelectorAll("[role=option]"), function (b) { return !b.hidden; });
+  }
+  function filterSymbols() {
+    var q = $("symbolSearch").value.trim().toLowerCase(), n = 0;
+    $("symbolList").querySelectorAll("[role=option]").forEach(function (b) {
+      var sym = b.dataset.sym, hit = !q || sym.toLowerCase().indexOf(q) >= 0 || (SYM_NAMES[sym] || "").toLowerCase().indexOf(q) >= 0;
+      b.hidden = !hit;
+      if (hit) n += 1;
+    });
+    $("symbolNone").hidden = n > 0;
+  }
+  function openSymbols() {
+    var d = $("symbolDlg");
+    if (d.open || !instruments.length) return;
+    hideChartPopups();
+    $("symbolSearch").value = "";
+    symbolRows();
+    d.showModal();
+    $("symbolBtn").setAttribute("aria-expanded", "true");
+    $("symbolSearch").focus();
+  }
+  function pickSymbol(sym) {
+    var sel = $("symbol");
+    $("symbolDlg").close();
+    if (!sym || sym === sel.value) return;
+    sel.value = sym;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));   // #symbol's onchange: chartSymbol
+  }
+  $("symbolBtn").onclick = openSymbols;
+  $("symbolDlg").addEventListener("close", function () {
+    $("symbolBtn").setAttribute("aria-expanded", "false");
+    if (!document.activeElement || document.activeElement === document.body) $("symbolBtn").focus();
+  });
+  $("symbolSearch").addEventListener("input", filterSymbols);
+  $("symbolList").addEventListener("click", function (e) {
+    var b = e.target.closest("[role=option]");
+    if (b) pickSymbol(b.dataset.sym);
+  });
+  $("symbolDlg").querySelector("[data-close]").onclick = function () { $("symbolDlg").close(); };
+  $("symbolDlg").addEventListener("pointerdown", function (e) { if (e.target === this) this.close(); });   // the backdrop
+  /* The field keeps the focus while typing; the arrows walk the rows (the list's own keys:
+     arrows, Home / End); a letter typed on a row goes back into the field. Every key stops here,
+     so the page's shortcuts stay out; Escape still closes the dialog (its default action). */
+  $("symbolDlg").addEventListener("keydown", function (e) {
+    var rows = shownSymbols(), at = rows.indexOf(document.activeElement), field = $("symbolSearch"), to = null;
+    e.stopPropagation();
+    if (e.key === "ArrowDown") to = at < 0 ? 0 : Math.min(at + 1, rows.length - 1);
+    else if (e.key === "ArrowUp") { if (at <= 0) { if (at === 0) { e.preventDefault(); field.focus(); } return; } to = at - 1; }
+    else if ((e.key === "Home" || e.key === "End") && at >= 0) to = e.key === "Home" ? 0 : rows.length - 1;
+    else if (e.key === "Enter" && e.target === field) { e.preventDefault(); if (rows.length) pickSymbol(rows[0].dataset.sym); return; }
+    else if (at >= 0 && e.key && e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) { field.focus(); return; }
+    else return;
+    e.preventDefault();
+    if (rows[to]) rows[to].focus();
+  });
+
   $("tf").onchange = function () { paneTimeframe(activePane(), this.value); paintTf(); };
 
   $("speed").onchange = function () {
@@ -2725,6 +2809,7 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
     if (e.key === "?") { e.preventDefault(); openKeys(); }
+    else if (e.key === "/") { e.preventDefault(); openSymbols(); }
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1); }
