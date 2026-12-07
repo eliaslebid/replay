@@ -230,8 +230,12 @@ test("indicator settings are backfilled and clamped", () => {
   assert.equal(s.prefs.ind.asia, false);
   assert.equal(s.prefs.ind.swing, 5);
   assert.equal(s.prefs.ind.emaLen, 2);
-  assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: { termsAnchor: "W" } } }).prefs.ind.termsAnchor, "W");
-  assert.equal(St.backfill({ v: 2, id: "d", prefs: { ind: { termsAnchor: "H4" } } }).prefs.ind.termsAnchor, "auto");
+  const anchor = (a) => St.backfill({ v: 2, id: "c", prefs: { ind: { termsAnchor: a } } }).prefs.ind.termsAnchor;
+  assert.equal(anchor("4h"), "4h");
+  assert.equal(anchor("1M"), "1M");
+  assert.equal(anchor("W"), "1w");   // 0.8.2 stored D / W / M
+  assert.equal(anchor("H4"), "auto");
+  assert.equal(anchor(42), "auto");
   assert.equal(St.backfill({ v: 2, id: "c", prefs: { ind: "junk" } }).prefs.ind.swing, 2);
   // A session saved before SMT existed has it off; a stored `true` is kept.
   assert.equal(St.backfill({ v: 2, id: "d", prefs: { ind: { structure: true } } }).prefs.ind.smt, false);

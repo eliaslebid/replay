@@ -33,11 +33,13 @@ test("every indicator on: the menu's order, app ones then the ports, under their
   assert.deepEqual(r.filter((x) => x.preset).map((x) => x.id), ["watermark", "fractals", "sessions", "ranges"]);
 });
 
-test("EMA reads its length; term levels need the swings on, as the chart does", () => {
+test("EMA reads its length; term levels are a row of their own, with or without the swings", () => {
   assert.deepEqual(L.rows(prefs({ ema: true })).map((x) => x.name), ["EMA 20"]);
   assert.deepEqual(L.rows(prefs({ ema: true, emaLen: 9 })).map((x) => x.name), ["EMA 9"]);
-  assert.deepEqual(L.rows(prefs({ terms: true })), []);
+  assert.deepEqual(L.rows(prefs({ terms: true })).map((x) => x.id), ["terms"]);
   assert.deepEqual(L.rows(prefs({ structure: true, terms: true })).map((x) => x.id), ["structure", "terms"]);
+  assert.deepEqual(L.rows(prefs({ structure: true, terms: true, hidden: { structure: true } })).map((x) => [x.id, x.hidden]),
+    [["structure", true], ["terms", false]]);
 });
 
 test("hidden flags come from the prefs, app and port alike", () => {

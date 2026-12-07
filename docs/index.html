@@ -297,12 +297,15 @@
                 low) is strictly beyond the candles on each side; the number of candles is the
                 <strong>swing strength</strong>, 1 to 5, 2 to begin with.</td></tr>
             <tr><td><strong>Term levels (ITH / LTH)</strong></td><td>ICT's short-, intermediate- and
-                long-term highs and lows, on top of the swings (it is set under them, and needs them on).
+                long-term highs and lows. It is its own switch: with <em>Swings, BOS and MSS</em> on as well, the labels combine (<em>ITH · LH</em>, <em>MSS · ITL</em>); on its own it draws only the term swings, their levels and their breaks. Both use the one swing strength.
                 Every swing is short term. A high becomes an <em>ITH</em> when it has a lower swing high
                 on each side, or when it trades into a bearish gap of the chart that nothing had entered
                 since the gap formed (ICT's "rebalance"). It becomes an <em>LTH</em> when it does that to
-                a gap of a longer timeframe, the <strong>LTH anchor</strong>: D1 up to the 1-hour chart,
-                W1 up to 4 hours, MN on D1 (Auto), or the one you pick. Lows are the mirror. An ITH that
+                a gap of a longer timeframe, the <strong>LTH anchor</strong>. It works on every chart
+                timeframe: <em>Auto</em> takes D1 up to the 1-hour chart, W1 up to 12 hours and MN on D1
+                and W1 (the panel says which), or pick any timeframe from M5 to MN that is longer than
+                the chart; on a chart your pick is not longer than, Auto is used. An MN chart has no
+                longer timeframe, so it has ITHs but no LTHs. Lows are the mirror. An ITH that
                 rebalanced but is not above the swing high on one side is marked <em>w</em>, weak, in a
                 muted colour. A level runs from each ITH or LTH that still stands to the newest bar; a
                 BOS or MSS through one names it (<em>MSS · ITL</em>). The nested kind is labelled only
@@ -755,15 +758,15 @@
         <table>
           <thead><tr><th>Instrument</th><th>Symbol</th><th class="num">M5 bars</th><th class="num">M1 bars</th></tr></thead>
           <tbody>
-            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">518,422</td><td class="num">2,578,705</td></tr>
-            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">518,307</td><td class="num">2,579,436</td></tr>
-            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">518,324</td><td class="num">2,574,482</td></tr>
-            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">518,209</td><td class="num">2,574,138</td></tr>
-            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">518,433</td><td class="num">2,579,501</td></tr>
-            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">491,641</td><td class="num">2,457,568</td></tr>
+            <tr><td>Euro / US Dollar</td><td><code>EURUSD</code></td><td class="num">518,446</td><td class="num">2,578,825</td></tr>
+            <tr><td>British Pound / US Dollar</td><td><code>GBPUSD</code></td><td class="num">518,331</td><td class="num">2,579,554</td></tr>
+            <tr><td>Australian Dollar / US Dollar</td><td><code>AUDUSD</code></td><td class="num">518,348</td><td class="num">2,574,601</td></tr>
+            <tr><td>US Dollar / Canadian Dollar</td><td><code>USDCAD</code></td><td class="num">518,233</td><td class="num">2,574,253</td></tr>
+            <tr><td>US Dollar / Japanese Yen</td><td><code>USDJPY</code></td><td class="num">518,457</td><td class="num">2,579,618</td></tr>
+            <tr><td>Gold / US Dollar</td><td><code>XAUUSD</code></td><td class="num">491,653</td><td class="num">2,457,628</td></tr>
           </tbody>
         </table>
-        <p>All six run from <strong>1 January 2020 to 4 December 2026</strong>: 3,083,336 five-minute bars and 15,343,830 one-minute bars in total. The one-minute set starts on 1 January 2020 for every instrument.</p>
+        <p>All six run from <strong>1 January 2020 to 6 December 2026</strong>: 3,083,468 five-minute bars and 15,344,479 one-minute bars in total. The one-minute set starts on 1 January 2020 for every instrument.</p>
         <h3>Provenance</h3>
         <p>Source is the publicly available historical feed published by Dukascopy Bank SA,
         retrieved as one-minute <strong>bid</strong> candles. Both sets ship: the one-minute months

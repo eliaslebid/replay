@@ -31,14 +31,21 @@
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
      is `true`, except those kept on unless switched off; the swing strength is a whole
-     number in 1-5, the EMA length one in 2-400; the term levels' anchor is auto, D, W or M
-     (auto when anything else). `hidden` holds the indicators kept on the chart but not drawn
+     number in 1-5, the EMA length one in 2-400; the term levels' anchor goes through anchorPref.
+     `hidden` holds the indicators kept on the chart but not drawn
      (the legend's eye): top-level keys set to `true`, nothing else. */
   var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "terms", "ema", "vwap", "smt"];
   var IND_KEPT_ON = ["smtFollow"];   // on unless switched off
   var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
-  var IND_PICK = { termsAnchor: ["auto", "D", "W", "M"] };
   var IND_TOP = ["asia", "pdhl", "midnight", "fvg", "structure", "terms", "ema", "vwap", "smt"];
+  var IND_PICK = {};
+  /* The term levels' anchor: "auto" or a timeframe id ("15m", "4h", "1d", "1w", "1M"; the
+     app checks it against the manifest). 0.8.2 stored D / W / M. */
+  var ANCHOR_OLD = { D: "1d", W: "1w", M: "1M" };
+  function anchorPref(v) {
+    if (ANCHOR_OLD[v]) return ANCHOR_OLD[v];
+    return typeof v === "string" && /^\d{1,3}[mhdwM]$/.test(v) ? v : "auto";
+  }
   function indPrefs(x) {
     var src = x && typeof x === "object" ? x : {}, out = {};
     IND_ON.forEach(function (k) { out[k] = src[k] === true; });
@@ -48,6 +55,7 @@
       out[k] = src[k] == null || src[k] === "" || !isFinite(v) ? r[2] : Math.min(r[1], Math.max(r[0], v));
     });
     Object.keys(IND_PICK).forEach(function (k) { out[k] = IND_PICK[k].indexOf(src[k]) >= 0 ? src[k] : IND_PICK[k][0]; });
+    out.termsAnchor = anchorPref(src.termsAnchor);
     var hid = src.hidden && typeof src.hidden === "object" ? src.hidden : {};
     out.hidden = {};
     IND_TOP.forEach(function (k) { if (hid[k] === true) out.hidden[k] = true; });

@@ -193,4 +193,10 @@ test("the structure overlay draws terms: labels, levels still standing, breaks t
   assert.ok(levels.length > 0 && levels.every((o) => o.to === end && /^(IT|LT)[HL]$/.test(o.text) && o.tone));
   for (const side of ["H", "L"]) assert.ok(levels.filter((o) => o.text === "IT" + side).length <= 6);
   assert.deepEqual(plain, I.run("structure", bars, { strength: 1, terms: false, anchorBars }));
+  // Without the swings indicator: the term swings only, no HH / LH, no BOS / MSS, every break its own.
+  const only = I.run("structure", bars, { strength: 1, terms: true, anchorBars, termsOnly: true });
+  assert.ok(only.every((o) => !/HH|HL|LH|LL|BOS|MSS/.test(o.text || "")));
+  assert.equal(only.filter((o) => o.k === "swing").length, labels.filter((o) => o.tone).length);
+  assert.ok(only.some((o) => o.k === "break" && / \u2715$/.test(o.text)));
+  assert.deepEqual(only.filter((o) => o.k === "level"), levels);
 });

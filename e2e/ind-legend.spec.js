@@ -388,3 +388,38 @@ test("right-click on a row opens its own menu, never the order menu; the eye clo
   await expect(page.locator("#ctxmenu")).toBeHidden();
   expect((await legend(page))[0].hidden).toBe(true);
 });
+
+test("term levels are a row of their own: shown, hidden and removed apart from the swings; settings focus their box", async ({ page }) => {
+  await open(page);
+  const terms = () => R(page, () => window.__replay.ind().filter((o) => /^(IT|LT)[HL]/.test(o.text || "")).length);
+  const swings = () => R(page, () => window.__replay.ind().filter((o) => o.k === "swing").length);
+  await menu(page, ["indTerms"]);
+  expect(await ids(page)).toEqual(["terms"]);
+  expect(await terms()).toBeGreaterThan(0);
+  await menu(page, ["indStructure"]);
+  expect(await ids(page)).toEqual(["structure", "terms"]);
+  // hiding the swings leaves the term levels drawn, and their row not dimmed
+  await btn(page, "Hide Swings, BOS and MSS").click();
+  expect((await legend(page)).map((r) => [r.id, r.hidden])).toEqual([["structure", true], ["terms", false]]);
+  expect(await terms()).toBeGreaterThan(0);
+  // hiding the term levels takes them off, whatever the swings do
+  await btn(page, "Show Swings, BOS and MSS").click();
+  const both = await swings();
+  await btn(page, "Hide Term levels (ITH / LTH)").click();
+  expect(await terms()).toBe(0);
+  expect(await swings()).toBeGreaterThan(0);
+  await btn(page, "Show Term levels (ITH / LTH)").click();
+  expect(await swings()).toBe(both);
+  // settings: the menu on the term levels' own box
+  await btn(page, "Settings of Term levels (ITH / LTH)").click();
+  await expect(page.locator("#indMenu")).toBeVisible();
+  await expect(page.locator("#indTerms")).toBeFocused();
+  await page.keyboard.press("Escape");
+  // removing the swings keeps the term levels, and the other way round
+  await btn(page, "Remove Swings, BOS and MSS").click();
+  expect(await ids(page)).toEqual(["terms"]);
+  expect(await terms()).toBeGreaterThan(0);
+  await btn(page, "Remove Term levels (ITH / LTH)").click();
+  await expect(pane(page)).toBeHidden();
+  expect(await R(page, () => [window.__replay.session.prefs.ind.structure, window.__replay.session.prefs.ind.terms])).toEqual([false, false]);
+});

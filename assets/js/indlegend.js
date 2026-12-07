@@ -20,15 +20,14 @@
     ["fvg", "Fair value gaps"], ["structure", "Swings, BOS and MSS"], ["terms", "Term levels (ITH / LTH)"],
     ["ema", "EMA"], ["vwap", "VWAP"], ["smt", "SMT divergence (DXY)"]];
 
-  /* One row per indicator that is on. Term levels are drawn with the swings only, so they
-     have a row only while the swings are on. */
+  /* One row per indicator that is on. */
   function rows(prefs) {
     var out = [];
     if (!prefs || !prefs.ind || !prefs.tv) return out;
     var ind = prefs.ind, hid = ind.hidden || {};
     APP.forEach(function (a) {
       var id = a[0];
-      if (ind[id] !== true || (id === "terms" && ind.structure !== true)) return;
+      if (ind[id] !== true) return;
       out.push({ id: id, name: id === "ema" ? "EMA " + ind.emaLen : a[1], kind: "app", hidden: hid[id] === true, preset: false });
     });
     TV.LIST.forEach(function (x) {
