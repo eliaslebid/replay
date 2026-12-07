@@ -127,7 +127,7 @@
     var MODES = [["r", "R"], ["pips", "pips"], ["price", "price"], ["cash", "$"]];
     function legRow(l, k) {
       var n = "TP" + (k + 1), x = root.Icons ? root.Icons.svg("x") : "×";
-      return "<div class='leg' data-k='" + k + "'><span class='tpn'>" + n + "</span>" +
+      return "<div class='leg' data-k='" + k + "' data-pct='" + esc(l.pct) + "'><span class='tpn'>" + n + "</span>" +
         "<div class='fld lvf'><input class='lv' value='" + esc(isNaN(l.value) ? "" : l.value) + "' inputmode='decimal' aria-label='" + n + " value' />" +
         "<select class='lm' data-ui='seg' aria-label='" + n + " mode'>" +
         MODES.map(function (m) { return "<option value='" + m[0] + "'" + (m[0] === l.mode ? " selected" : "") + ">" + m[1] + "</option>"; }).join("") +
@@ -141,7 +141,7 @@
         var k = +row.dataset.k;
         row.querySelector(".lv").oninput = function () { st.legs[k].value = parseFloat(this.value); refresh(); };
         row.querySelector(".lm").onchange = function () { st.legs[k].mode = this.value; refresh(); };
-        row.querySelector(".lp").oninput = function () { st.legs[k].pct = parseFloat(this.value) || 0; refresh(); };
+        row.querySelector(".lp").oninput = function () { st.legs[k].pct = parseFloat(this.value) || 0; row.setAttribute("data-pct", String(st.legs[k].pct)); refresh(); };
         row.querySelectorAll(".chip").forEach(function (c) { c.onclick = function () { st.legs[k].pct = +c.dataset.p; drawLegs(); refresh(); }; });
         var rm = row.querySelector(".rm");
         if (rm) rm.onclick = function () { st.legs.splice(k, 1); drawLegs(); refresh(); };
@@ -165,8 +165,10 @@
     function card(o, c, riskPips, est) {
       var rewPips = o.targets.reduce(function (a, t) { return a + t.pct * Math.abs(t.price - o.entry) / c.pip; }, 0);
       var tp = o.targets.length;
-      return "<div class='rrbar' aria-hidden='true'><i class='r' style='flex-grow:" + esc(est.loss) + "'></i>" +
-        (tp ? "<i class='w' style='flex-grow:" + esc(est.profit) + "'></i>" : "") + "</div>" +
+      // shares of the bar that always sum to 1, so it fills its width whatever the amounts
+      var sum = est.loss + (tp ? est.profit : 0), rs = tp && sum > 0 ? est.loss / sum : 1;
+      return "<div class='rrbar' aria-hidden='true'><i class='r' style='flex:" + esc(rs) + " 1 0'></i>" +
+        (tp ? "<i class='w' style='flex:" + esc(1 - rs) + " 1 0'></i>" : "") + "</div>" +
         "<div class='g2'><div class='rk'><span>Risk · " + esc(riskPips.toFixed(1)) + " pips</span><b class='dn'>−" + esc(money(est.loss)) + "</b></div>" +
         "<div class='rw'><span>" + (tp ? "Reward · " + esc(rewPips.toFixed(1)) + " pips" : "Reward") + "</span>" +
         (tp ? "<b class='up'>+" + esc(money(est.profit)) + " <small>" + esc(est.r.toFixed(2)) + "R</small></b>" : "<b class='t3'>no target</b>") + "</div></div>" +
@@ -242,7 +244,7 @@
         checks: strat() ? checks() : null, strategyId: strat() ? strat().id : null });
       if (id !== null) clearChecks();
     }
-    document.querySelectorAll("#riskQuick button").forEach(function (b) {
+    document.querySelectorAll("#riskQuick button[data-risk]").forEach(function (b) {
       b.onclick = function () { $("sizeMode").value = "pct"; $("sizeValue").value = b.dataset.risk; refresh(); };
     });
     $("qBuy").onclick = function () { quick("long"); };

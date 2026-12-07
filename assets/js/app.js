@@ -543,7 +543,7 @@
     b.addEventListener("click", function () {
       var e = $("entry"), v = parseFloat(e.value), c = curBar();
       if (!isFinite(v)) { if (!c) return; v = c.close; }
-      e.value = (v + +b.dataset.step * pip()).toFixed(digits());
+      e.value = Math.max(pip(), v + +b.dataset.step * pip()).toFixed(digits());   // never below one pip
       e.dispatchEvent(new Event("input", { bubbles: true }));
     });
   });

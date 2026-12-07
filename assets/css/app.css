@@ -452,12 +452,14 @@ tbody tr:hover { background: var(--ink-3); }
 .ui-seg button[aria-checked="true"] { background: var(--c3); color: var(--t1); }
 .ui-seg button:focus-visible { outline: 2px solid var(--am); outline-offset: -1px; }
 /* quick risk chips, and what the risk is a share of */
+.ticket .riskrow { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
 .ticket .chips { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.ticket .riskrow > .chips { margin-top: 0; }
 .ticket .chipb { height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--ln); background: transparent; color: var(--t2); font: 500 11px var(--ff); }
 .ticket .chipb:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
 .ticket .chipb[aria-pressed="true"] { border-color: var(--am); color: var(--am); background: var(--am-bg); }
 .ticket .riskof { font-size: 11px; color: var(--t3); }
-.ticket .chips .ui-select { flex: none; height: 24px; padding: 0 6px 0 8px; gap: 4px; font-size: 11px; color: var(--t2); background: transparent; }
+.ticket .riskrow > .ui-select { flex: none; height: 24px; padding: 0 6px 0 8px; gap: 4px; font-size: 11px; color: var(--t2); background: transparent; }
 /* take-profit legs */
 .ticket .legs { display: flex; flex-direction: column; gap: 6px; }
 .ticket .leg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -471,7 +473,7 @@ tbody tr:hover { background: var(--ink-3); }
 .ticket .leg .rm:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
 .ticket .leg .rm .ic { width: 14px; height: 14px; }
 .ticket .leg .chips { flex-basis: 100%; margin: 0 0 2px 30px; gap: 4px; }
-.ticket .leg:only-child .chips { display: none; }   /* one leg is the whole position: nothing to split */
+.ticket .leg:only-child[data-pct="100"] .chips { display: none; }   /* one leg at 100% is the whole position: nothing to split */
 .ticket .leg .chip { height: 20px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--ln); background: transparent; color: var(--t3); font: 500 10px var(--ff); }
 .ticket .leg .chip:hover:not(:disabled) { border-color: var(--t3); color: var(--t1); }
 .ticket .addleg { align-self: flex-start; height: 24px; margin-top: 6px; padding: 0 8px; display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--t2); border-color: var(--ln); }

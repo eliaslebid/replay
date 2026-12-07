@@ -1816,7 +1816,9 @@ test("the risk / reward card: a bar in the ratio of the risk to the reward, the 
     const s = document.getElementById("sizing"), r = s.querySelector(".rrbar .r").getBoundingClientRect().width, w = s.querySelector(".rrbar .w").getBoundingClientRect().width;
     return { r, w, risk: s.querySelector(".rk b").textContent, rew: s.querySelector(".rw b").textContent, text: s.textContent };
   });
-  const money = (t) => parseFloat(t.replace(/[^\d.]/g, ""));
+  // the money figure only: the reward also carries its R ("+$300.00 3.00R")
+  const money = (t) => parseFloat(/\$([\d,]+\.\d\d)/.exec(t)[1].replace(/,/g, ""));
+  expect(money("+$1,300.00 3.00R")).toBe(1300);
   const share = money(card.risk) / (money(card.risk) + money(card.rew));
   expect(Math.abs(card.r / (card.r + card.w) - share)).toBeLessThan(0.02);
   expect(Math.abs(share - 0.25)).toBeLessThan(0.02);
@@ -1826,6 +1828,112 @@ test("the risk / reward card: a bar in the ratio of the risk to the reward, the 
   expect(card.text).toMatch(/30\.0 pips/);
   expect(card.text).toMatch(/3\.00R/);
   expect(card.text).toMatch(/\d+\.\d\d lots/);
+});
+
+test("the risk-base dropdown picks the base and leaves the size alone; each quick-risk chip still sets the size", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#sizeMode", "pct");
+  await page.fill("#sizeValue", "1");
+  const from = await page.locator("#riskBase").inputValue();
+  await page.click('.ui-select[data-for="riskBase"]');
+  const list = page.locator(".ui-pop [role=listbox]");
+  await list.locator("[role=option]", { hasText: "current" }).click();
+  await expect(page.locator("#riskBase")).toHaveValue("current");
+  expect(from).not.toBe("current");
+  await expect(page.locator("#sizeValue")).toHaveValue("1");
+  await expect(page.locator("#sizeMode")).toHaveValue("pct");
+  await expect(page.locator("#ticketError")).toHaveText("");
+  await expect(page.locator("#riskQuick .ui-select, #riskQuick select")).toHaveCount(0);   // the dropdown is not one of the chips
+  await expect(page.locator("#riskQuick button")).toHaveCount(4);
+  await page.selectOption("#sizeMode", "lots");
+  for (const r of ["0.25", "0.5", "1", "2"]) {
+    await page.click("#riskQuick button[data-risk='" + r + "']");
+    await expect(page.locator("#sizeValue")).toHaveValue(r);
+    await expect(page.locator("#sizeMode")).toHaveValue("pct");
+  }
+});
+
+test("the risk / reward bar fills its width for small amounts and keeps the ratio", async ({ page }) => {
+  await open(page);
+  await page.selectOption("#sizeMode", "lots");
+  await page.fill("#sizeValue", "0.01");
+  await page.selectOption("#slMode", "pips");
+  await page.fill("#slValue", "3");
+  await expect(page.locator("#sizing")).toContainText("0.01 lots");
+  const g = await R(page, () => {
+    const s = document.getElementById("sizing"), bar = s.querySelector(".rrbar"), r = bar.querySelector(".r").getBoundingClientRect(), w = bar.querySelector(".w").getBoundingClientRect();
+    const cs = getComputedStyle(bar);
+    return { inner: bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap: parseFloat(cs.columnGap) || 0, r: r.width, w: w.width,
+      risk: s.querySelector(".rk b").textContent, rew: s.querySelector(".rw b").textContent };
+  });
+  const money = (t) => parseFloat(/\$([\d,]+\.\d\d)/.exec(t)[1].replace(/,/g, ""));
+  expect(money(g.risk) + money(g.rew)).toBeLessThan(1);   // the case that used to shrink
+  expect(Math.abs(g.r + g.w + g.gap - g.inner)).toBeLessThanOrEqual(1);
+  const want = money(g.risk) / (money(g.risk) + money(g.rew));
+  expect(Math.abs(g.r / (g.r + g.w) - want)).toBeLessThan(0.03);
+});
+
+test("a sole leg under 100% shows its share chips; 100 clears the error and hides them", async ({ page }) => {
+  await open(page);
+  await expect(page.locator("#legs .leg .chips")).toBeHidden();
+  await page.click("#addLeg");
+  await expect(page.locator("#legs .leg")).toHaveCount(2);
+  await page.locator("#legs .leg").nth(1).locator(".rm").click();
+  await expect(page.locator("#legs .leg")).toHaveCount(1);
+  expect(await page.locator("#legs .leg .lp").inputValue()).not.toBe("100");
+  await expect(page.locator("#ticketError")).not.toHaveText("");
+  await expect(page.locator("#legs .leg .chips")).toBeVisible();
+  await page.locator("#legs .leg .chip[data-p='100']").click();
+  await expect(page.locator("#legs .leg .lp")).toHaveValue("100");
+  await expect(page.locator("#ticketError")).toHaveText("");
+  await expect(page.locator("#legs .leg .chips")).toBeHidden();
+  // typed shares count too
+  await page.locator("#legs .leg .lp").fill("60");
+  await expect(page.locator("#legs .leg .chips")).toBeVisible();
+  await page.locator("#legs .leg .lp").fill("100");
+  await expect(page.locator("#legs .leg .chips")).toBeHidden();
+});
+
+test("the entry steppers step from the close when the entry is empty and never go below one pip", async ({ page }) => {
+  await open(page);
+  await page.click('#typeseg button[data-type="limit"]');
+  const info = await R(page, () => { const r = window.__replay; return { close: r.S.bars[r.S.cursor].close, pip: r.S.inst.pip, digits: r.S.inst.digits }; });
+  await page.fill("#entry", "");
+  await page.click('.fld button[data-step="1"]');
+  await expect(page.locator("#entry")).toHaveValue((info.close + info.pip).toFixed(info.digits));
+  await page.fill("#entry", "");
+  await page.click('.fld button[data-step="-1"]');
+  await expect(page.locator("#entry")).toHaveValue((info.close - info.pip).toFixed(info.digits));
+  await page.fill("#entry", (info.pip * 1.5).toFixed(info.digits + 1));
+  await page.click('.fld button[data-step="-1"]');
+  await expect(page.locator("#entry")).toHaveValue(info.pip.toFixed(info.digits));
+  await page.click('.fld button[data-step="-1"]');
+  await expect(page.locator("#entry")).toHaveValue(info.pip.toFixed(info.digits));
+});
+
+test("a segmented control: ArrowLeft, Home, End and wrap from the keyboard; it still works after the legs are drawn again", async ({ page }) => {
+  await open(page);
+  const opts = await R(page, () => [...document.getElementById("slMode").options].map((o) => o.value));
+  await page.selectOption("#slMode", opts[0]);
+  await seg(page, "slMode").locator('[aria-checked="true"]').focus();
+  await page.keyboard.press("ArrowLeft");   // wraps to the last
+  await expect(page.locator("#slMode")).toHaveValue(opts[opts.length - 1]);
+  await page.keyboard.press("ArrowRight");  // wraps to the first
+  await expect(page.locator("#slMode")).toHaveValue(opts[0]);
+  await page.keyboard.press("End");
+  await expect(page.locator("#slMode")).toHaveValue(opts[opts.length - 1]);
+  await expect(seg(page, "slMode").locator('[aria-checked="true"]')).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(page.locator("#slMode")).toHaveValue(opts[0]);
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#slMode")).toHaveValue(opts[0]);
+  // the legs are drawn again when one is added: the first leg's control still picks
+  await page.click("#addLeg");
+  await expect(page.locator("#legs .leg .ui-seg")).toHaveCount(2);
+  await page.locator("#legs .leg").first().locator(".ui-seg [data-value=price]").click();
+  await expect(page.locator("#legs .leg").first().locator(".lm")).toHaveValue("price");
+  await expect(page.locator("#legs .leg").first().locator('.ui-seg [data-value=price]')).toHaveAttribute("aria-checked", "true");
 });
 
 test("the Order panel fits 1440×900 without a vertical scroll with one target leg", async ({ page }) => {
