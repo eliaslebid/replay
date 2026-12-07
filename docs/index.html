@@ -272,6 +272,7 @@
         <a href="#smt">SMT divergence</a> and five <a href="#tradingview">indicators from
         TradingView</a>, all off to begin with. They are drawn on every chart of a <a href="#layouts">layout</a>, the choice
         is kept with the session, and each is computed from the bars revealed so far and nothing else.
+        Each one that is on has a row in the <a href="#legend">legend</a> at the top left of the chart.
         Stepping forward never changes what one of the app's own indicators drew at an earlier time, and a swing
         appears only once the bars that confirm it have printed. The TradingView ports follow their
         scripts' own rules instead, which can replace or remove an earlier drawing: a range with history
@@ -338,7 +339,55 @@
         research definition. On the chart, gaps, structure, EMA and VWAP are drawn from the newest 1,500
         candles, so as that window moves the oldest labels in it, the start of the EMA and the first
         day's VWAP can shift. Indicators are not
-        drawings: they cannot be selected, moved or deleted, and they are not in the Drawings box.</p>
+        drawings: they cannot be selected or moved, <kbd>Delete</kbd> does not remove them, and they are
+        not in the Drawings box. The <a href="#legend">legend</a> hides them or switches them off.</p>
+        
+        <h3 id="legend">The legend on the chart</h3>
+        <p>Every indicator that is on has a row in a legend at the top left of each chart, under the
+        line with the candle's open, high, low and close: the app's own and the five
+        <a href="#tradingview">TradingView ports</a>, in the Indicators panel's order. Settings such as
+        <em>include filled gaps</em>, the swing strength or the EMA's length are not rows of their own;
+        the EMA row carries its length (<em>EMA 20</em>). With no indicator on there is no legend, and the
+        <a href="#smt">dollar index pane</a> has none.</p>
+        <p><strong>Values.</strong> Beside the name of an indicator that plots a value, the legend prints
+        it at the candle under the crosshair, or at the newest candle when there is no crosshair, with
+        the instrument's decimals. EMA and VWAP show their line's value at that candle. <em>WICK.ED
+        Fractals</em> shows two numbers, as TradingView does: 1 when a down-fractal triangle sits on that
+        candle and 0 when not, then the same for an up-fractal (<em>0.00000 1.00000</em> on EURUSD). The
+        other indicators show their name only, and a hidden one shows no values.</p>
+        <p><strong>The buttons.</strong> Pointing at a row, or moving the keyboard focus into it, shows
+        four buttons after the values:</p>
+        <ul>
+          <li><strong>The eye</strong> hides the indicator: it is no longer drawn but stays on, and its
+              row stays, dimmed, with a crossed eye that shows without pointing at it. Hidden is kept
+              with the session, so it survives a reload; the eye again draws the indicator. Hiding
+              <em>Swings, BOS and MSS</em> while <em>Term levels</em> is on leaves the term levels drawn
+              on their own, and hiding SMT leaves the index pane as it is.</li>
+          <li><strong>Settings</strong> opens a TradingView port's settings dialog, the same one as its
+              gear in the Indicators panel. For one of the app's own indicators it opens the Indicators
+              panel with the focus on that indicator's tick box. A double-click on the name does the
+              same.</li>
+          <li><strong>The bin</strong> switches the indicator off, as unticking it in the panel does: the
+              row goes, the tick box is cleared, and its settings are kept for the next time it is
+              switched on, when it is drawn again.</li>
+          <li><strong>⋯</strong> opens a menu: <em>Settings…</em>; <em>Reset settings</em> (the
+              TradingView ports), which puts back the script's defaults; <em>Apply site preset</em>
+              (the ports that have one), which loads the values this site's author uses; <em>Hide</em>
+              or <em>Show</em>; and <em>Remove</em>. Reset and the preset take effect and are saved at
+              once, with no Ok to press. A right-click on a row opens the same menu instead of the
+              chart's own. <kbd>Esc</kbd> or a click elsewhere closes it; while it is open
+              <kbd>Esc</kbd> does nothing else and the replay keys do nothing.</li>
+        </ul>
+        <p>With a legend button focused, <kbd>Space</kbd> and <kbd>Enter</kbd> press it, and
+        <kbd>Delete</kbd> does not remove the selected drawing. The legend takes the pointer only on its rows
+        and its chevron, each as wide as its content, so the chart beside them can still be dragged and
+        drawn on.</p>
+        <p><strong>Folding.</strong> The chevron under the rows folds the list to the chevron and the
+        number of indicators, and unfolds it again. Folded or not is kept with the session.</p>
+        <p><strong>Several charts.</strong> The rows come from the session's settings, so in a
+        <a href="#layouts">layout</a> of two or four charts every chart shows the same rows, and hiding,
+        removing or folding on one applies to all of them. The values follow each chart's own crosshair
+        and candles.</p>
         
         <h3 id="smt">The dollar index pane and SMT divergence</h3>
         <p>The <strong>DXY</strong> button in the toolbar puts the US dollar index in its own pane under
@@ -441,7 +490,8 @@
         spellings (<em>Indicies</em>, and the watermark's <em>Tittle</em> field). The credits are in
         <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</p>
         <p><strong>Settings.</strong> The tick box beside a name switches the indicator on; the gear
-        beside it opens its settings. The dialog is TradingView's Inputs tab rebuilt with the app's
+        beside it, or the settings button on its row in the <a href="#legend">legend</a>, opens its
+        settings. The dialog is TradingView's Inputs tab rebuilt with the app's
         controls: the same fields, in the same order and groups, with a colour field and an opacity in
         percent wherever the script has a colour. Every change shows on the chart at once, also for an
         indicator that is switched off, and nothing is saved until <strong>Ok</strong>.

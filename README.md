@@ -28,6 +28,9 @@ against you.
 - **Five TradingView indicators** — AG FX - Watermark, WICK.ED Fractals and three BTA
   Trading scripts (AM / PM, Sessions / Opens, Ranges), with their own inputs and a
   settings dialog; credits in `assets/js/THIRD-PARTY-NOTICES.txt`
+- **An indicator legend** on every chart, after TradingView's — a row per indicator with
+  its values at the crosshair, hide / show, settings, remove and a menu, and a chevron
+  that folds the list
 - **Layouts** of 1, 2 or 4 charts on one clock, with symbol, timeframe, crosshair and
   drawing sync
 - **Journal** with win rate, expectancy, profit factor, max drawdown, CSV export,
