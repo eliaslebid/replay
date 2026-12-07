@@ -526,6 +526,7 @@ test("an element removed from the page while held leaves no tip and no error", a
 
 const { answerNext } = require("./ask");
 const { arm } = require("./arm");
+const { panel } = require("./panel");
 
 test("confirm and prompt are the app's own dialogs and resolve like the browser's did", async ({ page }) => {
   await open(page);
@@ -563,6 +564,7 @@ test("confirm and prompt are the app's own dialogs and resolve like the browser'
 test("the journal reset asks in the app's dialog", async ({ page }) => {
   await open(page);
   await R(page, () => { window.__replay.session.journal.push({ id: "t1", r: 1, pnl: 10, sym: "EURUSD", dir: "long" }); });
+  await panel(page, "journal");
   await page.click("#reset");
   await expect(page.locator("dialog.ui-ask[open] h2")).toContainText("Clear all 1 logged trade");
   await page.locator('dialog.ui-ask [data-ask="cancel"]').click();
@@ -575,6 +577,7 @@ test("the replay stands still while the journal reset asks, and carries on after
   await page.selectOption("#speed", "60");
   await page.click("#play");
   await expect(page.locator("#play")).toHaveText("Pause");
+  await panel(page, "journal");
   await page.click("#reset");
   await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
   const bar = await R(page, () => window.__replay.S.cursor);
@@ -892,9 +895,8 @@ for (const clk of ["m5", "m1"]) {
       expect(g.off, "every child on the bar's centre line").toBeLessThanOrEqual(2);   // the children differ in height, so the centre line stands for "top within 2px"
       expect(g.h).toBeLessThanOrEqual(42);
       expect(g.sw).toBeLessThanOrEqual(g.cw + 1);
-      // The next phase takes about 28px from the chart column: the tightest layout keeps 36px for it.
-      const need = vp.width === 1280 && clk === "m1" ? 36 : 8;
-      expect(g.slack).toBeGreaterThanOrEqual(need);
+      // The panel (320px) and its dock (44px) leave the chart column 28px narrower than the old panel did: 8px of slack is the floor everywhere.
+      expect(g.slack).toBeGreaterThanOrEqual(8);
       expect(g.panelhead).toBe(0);
       for (const sel of ["#sessLink", 'a[href="analytics/"]', "a.mark"]) {
         await expect(page.locator(".topbar " + sel)).toBeVisible();
@@ -1473,5 +1475,157 @@ test("the selected positions tab has no fill in either theme, only the underline
     // The colours ease over a moment after the theme changes.
     await expect.poll(() => R(page, () => { const t = document.querySelector('#positions .ptabs [aria-selected="true"]'), c = getComputedStyle(t); return [c.backgroundColor, c.borderBottomColor]; }), theme)
       .toEqual(["rgba(0, 0, 0, 0)", am]);
+  }
+});
+
+/* ---- the right panel: four panels behind a dock ---------------------------------------- */
+// Every id of the old side panel, in the view it now lives in (the banners stay above the views).
+const VIEW_IDS = {
+  order: ["watchBox", "watch", "dirseg", "typeseg", "entry", "sizeValue", "sizeMode", "riskQuick", "slValue", "slMode", "riskBase", "legs", "addLeg",
+    "beOn", "beValue", "beOffset", "tags", "model", "checklist", "sizing", "ticketError", "enter"],
+  drawings: ["tree", "treeEmpty"],
+  journal: ["reset", "mixedWarn", "stats", "tradelog", "logempty", "export", "share"],
+  account: ["startBal", "costPreset", "customCosts", "cSpreadKz", "cSpreadOff", "cMkt", "cStop", "cComm", "propBox", "propDailyFloor", "propMaxFloor", "propTargetAt"],
+};
+const dockBtn = (page, name) => page.locator('#dock button[data-panel="' + name + '"]');
+const view = (page, name) => page.locator('.panel .pview[data-panel="' + name + '"]');
+const uiPanel = async (page) => { const v = JSON.parse((await stored(page)) || "{}"); return "panel" in v ? v.panel : undefined; };
+
+test("the dock holds four panels with Order open; one view shows at a time and every id of the old panel is in its view", async ({ page }) => {
+  await open(page);
+  await expect(page.locator("nav#dock.dock")).toHaveAttribute("aria-label", "Side panels");
+  const btns = page.locator("#dock button[data-panel]");
+  await expect(btns).toHaveCount(4);
+  const d = await btns.evaluateAll((bs) => bs.map((b) => ({ name: b.dataset.panel, title: b.getAttribute("title"), d: b.querySelector("svg path").getAttribute("d") })));
+  expect(d.map((b) => b.name)).toEqual(["order", "drawings", "journal", "account"]);
+  const paths = await R(page, () => ["ticket", "layers", "book", "wallet"].map((n) => Icons.PATHS[n]));
+  expect(d.map((b) => b.d)).toEqual(paths);
+  for (const b of d) expect(b.title).toBeTruthy();
+  await expect(dockBtn(page, "order")).toHaveAttribute("aria-pressed", "true");
+  for (const n of ["drawings", "journal", "account"]) await expect(dockBtn(page, n)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".panel .pview:visible")).toHaveCount(1);
+  await expect(view(page, "order")).toBeVisible();
+  // each view: a header with its title and a close button
+  const heads = await R(page, () => [...document.querySelectorAll(".panel .pview")].map((v) => ({ name: v.dataset.panel,
+    first: v.firstElementChild.matches("header.phd"), title: v.querySelector(".phd h2").textContent.trim(),
+    close: v.querySelectorAll('.phd button.pclose[aria-label="Close the panel"]').length })));
+  expect(heads).toEqual([["order", "Order"], ["drawings", "Drawings"], ["journal", "Journal"], ["account", "Account"]].map(([name, title]) => ({ name, first: true, title, close: 1 })));
+  const where = await R(page, (ids) => {
+    const out = {};
+    for (const n of Object.keys(ids)) for (const id of ids[n]) { const e = document.getElementById(id); out[id] = e ? (e.closest(".pview") || {}).dataset.panel || "none" : "missing"; }
+    for (const id of ["staleBanner", "propBanner"]) { const e = document.getElementById(id); out[id] = e ? (e.parentElement.matches("aside.panel") ? "panel" : "elsewhere") : "missing"; }
+    return out;
+  }, VIEW_IDS);
+  const want = { staleBanner: "panel", propBanner: "panel" };
+  for (const n of Object.keys(VIEW_IDS)) for (const id of VIEW_IDS[n]) want[id] = n;
+  expect(where).toEqual(want);
+  await expect(page.locator("#enter")).toHaveText("Place order");
+  // the disclaimer closes the Account view; the hints left the panel
+  expect(await R(page, () => { const a = document.querySelector('.pview[data-panel="account"]'), p = a.querySelector(".pbody").lastElementChild;
+    return { text: /Educational practice only/.test(p.textContent), links: [...p.querySelectorAll("a")].map((l) => l.getAttribute("href")), hints: document.querySelectorAll(".panel .hint").length }; }))
+    .toEqual({ text: true, links: ["../docs/", "../"], hints: 1 });
+  expect(await uiPanel(page)).toBeUndefined();   // nothing stored before a click
+});
+
+test("a click on a dock button switches the view; a second click collapses the panel, the chart takes its width, and the choice survives a reload", async ({ page }) => {
+  await open(page);
+  await dockBtn(page, "journal").click();
+  await expect(view(page, "journal")).toBeVisible();
+  await expect(view(page, "order")).toBeHidden();
+  await expect(page.locator(".panel .pview:visible")).toHaveCount(1);
+  await expect(dockBtn(page, "journal")).toHaveAttribute("aria-pressed", "true");
+  await expect(dockBtn(page, "order")).toHaveAttribute("aria-pressed", "false");
+  expect(await uiPanel(page)).toBe("journal");
+  expect(await R(page, () => window.__replay.panelOpen())).toBe("journal");
+  const size = () => R(page, () => ({ panes: document.getElementById("panes").getBoundingClientRect().width,
+    panel: document.querySelector(".panel").getBoundingClientRect().width,
+    canvas: Math.max.apply(null, [...document.querySelectorAll("#chart canvas")].map((c) => c.getBoundingClientRect().width)) }));
+  const before = await size();
+  expect(before.panel).toBeGreaterThan(300);
+  await dockBtn(page, "journal").click();
+  await expect(page.locator(".appmain.panel-closed")).toHaveCount(1);
+  await expect(page.locator(".panel .pview:visible")).toHaveCount(0);
+  await expect(dockBtn(page, "journal")).toHaveAttribute("aria-pressed", "false");
+  expect(await R(page, () => window.__replay.panelOpen())).toBeNull();
+  await expect.poll(async () => Math.abs((await size()).panes - before.panes - before.panel)).toBeLessThanOrEqual(2);
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await expect.poll(async () => (await size()).canvas).toBeGreaterThan(before.canvas + 200);
+  expect(await uiPanel(page)).toBeNull();
+  // the dock stays at the right edge
+  expect(await R(page, () => document.getElementById("dock").getBoundingClientRect().right)).toBeLessThanOrEqual(1440 + 0.5);
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(page.locator(".appmain.panel-closed")).toHaveCount(1);
+  await dockBtn(page, "account").click();
+  await expect(view(page, "account")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(view(page, "account")).toBeVisible();
+  await expect(view(page, "order")).toBeHidden();
+  await expect(dockBtn(page, "account")).toHaveAttribute("aria-pressed", "true");
+  // the close button in the header collapses it too
+  await view(page, "account").locator(".pclose").click();
+  await expect(page.locator(".appmain.panel-closed")).toHaveCount(1);
+  expect(await uiPanel(page)).toBeNull();
+});
+
+test("the replay bar stays on the charts when the panel collapses and opens again", async ({ page }) => {
+  await open(page);
+  await dragGrip(page, 0, 0, { x: 1100, y: 500 });   // as far right as it goes
+  for (const step of ["close", "open"]) {
+    await dockBtn(page, "order").click();
+    await expect(page.locator(".appmain.panel-closed")).toHaveCount(step === "close" ? 1 : 0);
+    await expect.poll(async () => { const p = await box(page, "#panes"), b = await box(page, "#replaybar"); return b.r <= p.r + 1 && b.x >= p.x - 1; }, step).toBe(true);
+  }
+});
+
+test("the Order panel opens by itself when an order is started from the keyboard, the quick order or the chart's menu", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  const onJournal = async () => { await dockBtn(page, "journal").click(); await expect(view(page, "order")).toBeHidden(); await R(page, () => document.activeElement.blur()); };
+  await onJournal();
+  await page.keyboard.press("s");
+  await expect(view(page, "order")).toBeVisible();
+  await expect(page.locator('#dirseg button[data-dir="short"]')).toHaveAttribute("aria-pressed", "true");
+  await onJournal();
+  await page.keyboard.press("b");
+  await expect(view(page, "order")).toBeVisible();
+  await expect(page.locator('#dirseg button[data-dir="long"]')).toHaveAttribute("aria-pressed", "true");
+  // the quick order with a size it refuses: the error shows in the ticket
+  await onJournal();
+  await page.fill("#qLots", "0");
+  await page.click("#qBuy");
+  await expect(view(page, "order")).toBeVisible();
+  await expect(page.locator("#ticketError")).toHaveText("Size must be at least 0.01 lots.");
+  await page.fill("#qLots", "1");
+  // the chart's menu prefills a limit or stop order
+  await onJournal();
+  const c = await page.locator("#chart").boundingBox();
+  await page.mouse.click(c.x + c.width * 0.5, c.y + c.height * 0.3, { button: "right" });
+  await expect(page.locator("#ctxmenu")).toBeVisible();
+  await page.locator("#ctxmenu button[data-k]").first().click();
+  await expect(view(page, "order")).toBeVisible();
+  await expect(page.locator('#typeseg button[data-type="market"]')).toHaveAttribute("aria-pressed", "false");
+  // Enter places from the ticket: the ticket is shown
+  await page.click('#typeseg button[data-type="market"]');
+  await onJournal();
+  await page.keyboard.press("Enter");
+  await expect(view(page, "order")).toBeVisible();
+  await expect.poll(() => R(page, () => window.__replay.state().open.length)).toBe(1);
+});
+
+test("at 800 wide the dock goes and the four panels stack under the chart, whatever was chosen", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  await open(page);
+  for (const pick of [undefined, null, "journal"]) {
+    if (pick !== undefined) { await R(page, (p) => localStorage.setItem("smcreplay.ui", JSON.stringify({ panel: p })), pick); await page.reload(); await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 }); }
+    await expect(page.locator("#dock")).toBeHidden();
+    await expect(page.locator(".panel .pview:visible")).toHaveCount(4);
+    await expect(page.locator(".panel .pclose:visible")).toHaveCount(0);
+    const g = await R(page, () => ({ tops: [...document.querySelectorAll(".panel .pview")].map((v) => v.getBoundingClientRect().top),
+      wrap: document.querySelector(".chartwrap").getBoundingClientRect().bottom, sw: document.scrollingElement.scrollWidth, cw: document.scrollingElement.clientWidth }));
+    for (let i = 1; i < 4; i++) expect(g.tops[i]).toBeGreaterThan(g.tops[i - 1]);
+    expect(g.tops[0]).toBeGreaterThanOrEqual(g.wrap - 0.5);
+    expect(g.sw).toBeLessThanOrEqual(g.cw);
   }
 });

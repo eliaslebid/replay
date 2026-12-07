@@ -83,7 +83,7 @@ test("at 1440 wide the toolbar and the range bar are one row each, the column re
     const mid = (e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
     const kids = [...document.querySelectorAll("#replaybar > *")].filter((e) => e.offsetWidth > 0);
     return { top: box(".topbar"), rail: box(".rail"), chart: box("#panes"), range: box("#rangebar"), pos: box("#positions"), play: box("#replaybar"),
-      quick: box("#quicktrade"), panel: box(".panel"), h: window.innerHeight,
+      quick: box("#quicktrade"), panel: box(".panel"), dock: box("#dock"), h: window.innerHeight, w: window.innerWidth,
       playOff: Math.max.apply(null, kids.map((e) => Math.abs(mid(e) - mid(kids[0])))),
       fit: inside(".topbar > *", ".topbar") && inside("#rangebar > *", "#rangebar") && inside("#replaybar > *", "#replaybar") && inside("#quicktrade > *", "#quicktrade") };
   });
@@ -116,6 +116,9 @@ test("at 1440 wide the toolbar and the range bar are one row each, the column re
   expect(g.quick.right).toBeLessThanOrEqual(g.chart.left + g.chart.w / 2);
   expect(g.quick.bottom).toBeLessThanOrEqual(g.chart.top + g.chart.h / 2);
   expect(g.panel.left).toBeGreaterThanOrEqual(g.chart.right - 0.5);
+  expect(g.dock.left).toBeGreaterThanOrEqual(g.panel.right - 0.5);   // the dock to the right of the panel, inside the window
+  expect(g.dock.right).toBeLessThanOrEqual(g.w + 0.5);
+  expect(g.dock.w).toBeGreaterThan(30);
   expect(g.chart.h).toBeGreaterThan(500);
 });
 

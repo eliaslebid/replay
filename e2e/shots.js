@@ -13,6 +13,8 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     await page.waitForFunction(() => window.__replay.panes().every((p) => p.ready));
     await page.waitForTimeout(800);
   };
+  // Open a view of the side panel (a no-op when it shows already).
+  const pv = async (name) => { if (!(await page.locator('.pview[data-panel="' + name + '"]').isVisible())) await page.click('#dock button[data-panel="' + name + '"]'); };
   const next = async (n) => { for (let i = 0; i < n; i++) await page.keyboard.press("n"); await page.waitForTimeout(300); };
 
   await app(); await shot("01-workspace");
@@ -31,7 +33,7 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.click("#qBuy"); await next(6); await shot("10-position");
   await page.click('.ptable button[data-a="close"]'); await next(3);
 
-  await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("11-confirm"); await page.keyboard.press("Escape");
+  await pv("journal"); await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("11-confirm"); await page.keyboard.press("Escape");
 
   const tool = "textLabel";
   const group = await page.evaluate((t) => window.ReplayTools.group(t), tool);
@@ -50,7 +52,7 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
   await page.click('#layoutPop [data-layout="2"]'); await page.waitForTimeout(1200); await shot("16b-light-menu-split"); await page.keyboard.press("Escape");
   await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(800);
   await page.click("#styleBtn"); await page.click('.ui-color[data-for="csBodyUp"]'); await shot("17-light-palette"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
-  await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("18-light-confirm"); await page.keyboard.press("Escape");
+  await pv("journal"); await page.click("#reset"); await page.waitForSelector("dialog.ui-ask[open]"); await shot("18-light-confirm"); await page.keyboard.press("Escape"); await pv("order");
   await page.click("#themeBtn");
 
   await page.goto(base + "/app/sessions/"); await page.waitForTimeout(600); await full("19-sessions");
@@ -141,6 +143,29 @@ const out = process.argv[2] || "shots", base = "http://localhost:" + (process.ar
     const fly = page.locator(".rail button.rmore").first();
     await fly.click(); await page.waitForTimeout(200); await shot("45-flyout-" + theme); await page.keyboard.press("Escape");
     await page.click("#indBtn"); await page.waitForTimeout(200); await shot("46-indicators-" + theme); await page.keyboard.press("Escape");
+    if (theme === "light") await page.click("#themeBtn");
+  }
+  // The side panel: each of its four views and the panel collapsed, at 1600 and 1280, in both themes,
+  // with a closed trade, a drawing and a resting order so the views are not empty; then 800 wide, stacked.
+  for (const w of [1600, 1280]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(() => localStorage.clear());
+      await app(); if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+      await page.click("#qBuy"); await next(3); await page.click('.ptable button[data-a="close"]'); await next(1);
+      await book();
+      for (const name of ["order", "drawings", "journal", "account"]) { await pv(name); await page.mouse.move(5, 5); await page.waitForTimeout(250); await shot("50-panel-" + name + "-" + w + "-" + theme); }
+      await page.click('#dock button[data-panel="account"]'); await page.mouse.move(700, 400); await page.waitForTimeout(500); await shot("51-panel-collapsed-" + w + "-" + theme);
+      await pv("order"); await page.selectOption("#layoutSel", "4"); await page.waitForTimeout(1500); await shot("52-panel-four-" + w + "-" + theme);
+      await page.selectOption("#layoutSel", "1"); await page.waitForTimeout(600);
+      if (theme === "light") await page.click("#themeBtn");
+    }
+  }
+  await page.setViewportSize({ width: 800, height: 900 });
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate(() => localStorage.clear());
+    await app(); if (theme === "light") { await page.click("#themeBtn"); await page.waitForTimeout(300); }
+    await book(); await full("53-panel-stacked-800-" + theme);
     if (theme === "light") await page.click("#themeBtn");
   }
   await browser.close();

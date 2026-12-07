@@ -17,7 +17,8 @@
 
   --bar-h: 40px;
   --rail-w: 48px;
-  --panel-w: 336px;
+  --panel-w: 320px;
+  --dock-w: 44px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -128,17 +129,19 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .tag.ny { color: var(--bl); border-color: var(--bl); border-color: color-mix(in srgb, var(--bl) 45%, transparent); }
 
 /* --- layout --------------------------------------------------------------- */
-/* Chart column and side panel. The chart column is, top to bottom: toolbar, rail and
-   charts (the replay bar and the quick order float on them), range bar, positions. */
+/* Chart column, side panel and the dock of its four views. The chart column is, top to bottom: toolbar,
+   rail and charts (the replay bar and the quick order float on them), range bar, positions. With no
+   view open the panel's column is 0 and the charts take its width. */
 .appmain {
-  display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--panel-w) var(--dock-w);
   /* The row must be allowed to shrink below its content, or the rail's height pushes
      the positions and the bottom of the side panel under the window. */
   grid-template-rows: minmax(0, 1fr);
   height: 100vh; height: 100dvh;
 }
+.appmain.panel-closed { grid-template-columns: minmax(0, 1fr) 0 var(--dock-w); }
 .chartwrap {
-  position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0;
+  grid-column: 1; position: relative; border-right: 1px solid var(--line); min-width: 0; min-height: 0;
   display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "top top" "rail chart" "range range" "pos pos";
 }
@@ -184,8 +187,43 @@ button:disabled { opacity: .38; cursor: not-allowed; }
 .rangebar .clock .tag { margin-left: 2px; }
 .rangebar .clkbadge { margin-right: 2px; }
 
-/* --- side panel ----------------------------------------------------------- */
-.panel { overflow-y: auto; background: var(--ink-2); padding: 12px; }
+/* --- side panel (the mockup's .side, .side-h, .side-b) and its dock (.dock) ----- */
+/* One view at a time: its header stays, its body scrolls. The others carry [hidden] and stay
+   in the document, so the code that fills them never needs to know which one shows. */
+.panel {
+  grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--c1); border-right: 1px solid var(--ln);
+}
+.appmain.panel-closed > .panel { display: none; }
+.panel > .banner { flex: none; margin: 10px 12px 0; }
+.pview { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pview[hidden] { display: none; }
+.phd {
+  flex: none; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--ln);
+}
+.phd h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--t1); }
+.phd .pclose, .phd #reset { height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--t2); flex: none; }
+.phd .pclose { width: 26px; padding: 0; display: grid; place-items: center; }
+.phd .pclose .ic { width: 14px; height: 14px; }
+.phd #reset { padding: 0 8px; font-size: 12px; }
+.phd .pclose:hover:not(:disabled), .phd #reset:hover:not(:disabled) { background: var(--c3); color: var(--t1); }
+.pbody { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; }
+.pbody > * { margin-top: 0; margin-bottom: 0; flex: none; }
+/* A view is the card: the boxes inside it lose their own frame and keep a caption. */
+.pview .box { background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
+.pview .box h2 { font-size: 10px; letter-spacing: .12em; margin: 0 0 8px; }
+.pview .box > :first-child { margin-top: 0; }
+/* An empty list or figure grid, or the custom costs while another preset is chosen, takes no room. */
+.pview .tree:empty, .pview .statgrid:empty, .fields[hidden] { display: none; }
+.dock {
+  grid-column: 3; grid-row: 1; min-height: 0; overflow-y: auto; scrollbar-width: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: var(--c1);
+}
+.dock button { width: 36px; height: 34px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--t2); flex: none; display: grid; place-items: center; }
+.dock button .ic { width: 20px; height: 20px; }
+.dock button:hover:not(:disabled) { color: var(--t1); background: var(--c3); }
+.dock button[aria-pressed="true"], .dock button[aria-pressed="true"]:hover:not(:disabled) { background: var(--am-bg); color: var(--am); }
 .box {
   background: var(--ink); border: 1px solid var(--line);
   border-radius: 9px; padding: 13px; margin-bottom: 12px;
@@ -276,7 +314,15 @@ tbody tr:hover { background: var(--ink-3); }
 }
 @media (max-width: 900px) {
   body { overflow: auto; }
-  .appmain { grid-template-columns: 1fr; height: auto; }
+  .appmain, .appmain.panel-closed { grid-template-columns: 1fr; height: auto; }
+  /* No dock: the four views stack under the chart, each under its title. */
+  .chartwrap, .panel { grid-column: 1; grid-row: auto; }
+  .appmain.panel-closed > .panel { display: flex; }
+  .dock, .phd .pclose { display: none; }
+  .panel { border-right: 0; }
+  .pview, .pview[hidden] { display: block; }
+  .pview + .pview { border-top: 1px solid var(--ln); }
+  .pbody { overflow: visible; }
   /* The replay bar and the quick order leave the chart for rows of their own under it. */
   .chartwrap { border-right: 0; border-bottom: 1px solid var(--line); grid-template-rows: auto 58vh auto auto auto auto;
     grid-template-areas: "top top" "rail chart" "play play" "quick quick" "range range" "pos pos"; }
@@ -433,7 +479,7 @@ tbody tr:hover { background: var(--ink-3); }
 .chartwrap:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 63px; }
 .chartwrap.multi:has(> .favbar:not([hidden])) > .quicktrade { margin-top: 90px; }
 .quicktrade > button {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 4px; min-width: 0;
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 2px 3px; min-width: 0;
   border: 0; border-radius: 0; background: transparent; text-align: left; line-height: 1.15;
 }
 .quicktrade > button:focus-visible { outline-offset: -2px; }   /* the strip clips what is outside it */
@@ -444,12 +490,12 @@ tbody tr:hover { background: var(--ink-3); }
 .quicktrade .qs:hover:not(:disabled) { background: var(--dn-bg); }
 .quicktrade .qb { color: var(--up); align-items: flex-end; text-align: right; }
 .quicktrade .qb:hover:not(:disabled) { background: var(--up-bg); }
-.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 3px;
+.quicktrade .ql { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 1px 2px;
   border-left: 1px solid var(--ln); border-right: 1px solid var(--ln); }
 .quicktrade #qLots { width: 40px; height: 17px; padding: 0 4px; border: 0; border-radius: 4px; background: transparent;
   font: 500 12px var(--ff); color: var(--t1); text-align: center; }
 .quicktrade #qLots:hover, .quicktrade #qLots:focus { background: var(--c3); }
-.quicktrade .qbr { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 9px; letter-spacing: 0; color: var(--t3); white-space: nowrap; cursor: pointer; }
+.quicktrade .qbr { display: inline-flex; align-items: center; gap: 2px; margin: 0; font-size: 9px; letter-spacing: 0; word-spacing: -1px; color: var(--t3); white-space: nowrap; cursor: pointer; }
 .quicktrade .qbr input { width: 10px; height: 10px; margin: 0; border-radius: 2px; }
 
 @media (max-width: 900px) {
@@ -752,7 +798,7 @@ body.page { overflow: auto; height: auto; min-height: 100%; display: block; }
 
 /* --- chart settings: candle colours ------------------------------------------------ */
 /* The chart stays in view and undimmed while its colours are changed. */
-.styledlg { width: min(360px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + 16px) auto auto; }
+.styledlg { width: min(360px, calc(100vw - 24px)); margin: 60px calc(var(--panel-w) + var(--dock-w) + 16px) auto auto; }
 .styledlg::backdrop { background: transparent; }
 @media (max-width: 900px) { .styledlg { margin: auto; } }
 .styledlg h3 { margin: 12px 0 6px; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); }

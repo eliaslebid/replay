@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { answerNext } = require("./ask");
 const { arm } = require("./arm");
+const { panel } = require("./panel");
 
 function watchErrors(page) {
   const errors = [];
@@ -63,6 +64,7 @@ test("hide, lock and remove from the tree", async ({ page }) => {
   await open(page);
   await draw(page, "segment", [[0.4, 0.4], [0.6, 0.3]]);
   const id = await R(page, () => window.__replay.drawings()[0].id);
+  await panel(page, "drawings");
   await page.click('#tree li button[data-act="visible"]');
   expect(await R(page, (i) => window.__replay.chart.getOverlayById(i).visible, id)).toBe(false);
   await page.click('#tree li button[data-act="visible"]');
@@ -91,6 +93,7 @@ test("dragging an unlocked line records a modify that undo reverts; a locked lin
   expect(v1).not.toBe(v0);
   await page.keyboard.press("Meta+z");
   expect(await R(page, () => window.__replay.drawings()[0].points[0].value)).toBe(v0);
+  await panel(page, "drawings");
   await page.click('#tree li button[data-act="lock"]');
   await drag();
   expect(await R(page, () => window.__replay.drawings()[0].points[0].value)).toBe(v0);

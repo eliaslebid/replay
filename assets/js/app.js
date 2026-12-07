@@ -177,6 +177,7 @@
     var lv = { dir: dir, entry: p[0].value, sl: p[1].value, tp: p[2].value };
     btn.onclick = function () {
       btn.hidden = true;
+      showOrder();
       ticket.setDraftFromLevels(lv);
     };
   }
@@ -2273,6 +2274,44 @@
     foldPositions(shut);
     writeUi("pos", !shut);
   };
+  /* The side panel shows one of its four views, or none (the charts take its width). The
+     choice is kept per browser once the user has made one; Order is the first view. */
+  var PANELS = ["order", "drawings", "journal", "account"], openPanel = "order";
+  function showPanel(name, user) {
+    if (PANELS.indexOf(name) < 0) name = null;
+    openPanel = name;
+    document.querySelectorAll(".panel .pview").forEach(function (v) { v.hidden = v.getAttribute("data-panel") !== name; });
+    document.querySelectorAll("#dock button[data-panel]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-panel") === name)); });
+    document.querySelector(".appmain").classList.toggle("panel-closed", !name);
+    if (user) writeUi("panel", name);
+  }
+  /* An order started from somewhere else (a key, the chart's menu, a position tool, the quick
+     order's refusal) shows the ticket it went to. */
+  function showOrder() { if (openPanel !== "order") showPanel("order", true); }
+  if (ui0.panel === null || PANELS.indexOf(ui0.panel) >= 0) showPanel(ui0.panel, false);   // anything else: the first view
+  $("dock").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-panel]");
+    if (b) showPanel(openPanel === b.getAttribute("data-panel") ? null : b.getAttribute("data-panel"), true);
+  });
+  $("dock").addEventListener("keydown", function (e) {
+    if (e.key === " " || e.key === "Enter") e.stopPropagation();   // the button's own, not the replay's shortcuts
+  });
+  document.querySelectorAll(".panel .pclose").forEach(function (b) {
+    b.onclick = function () {
+      var name = b.closest(".pview").getAttribute("data-panel");
+      showPanel(null, true);
+      var d = document.querySelector('#dock button[data-panel="' + name + '"]');
+      if (d && d.offsetParent) d.focus();   // the button that opens it again, not the hidden one
+    };
+  });
+  (function () {
+    var err = $("ticketError"), last = err.textContent;
+    new MutationObserver(function () {
+      var t = err.textContent;
+      if (t && t !== last && !loading()) showOrder();
+      last = t;
+    }).observe(err, { childList: true, characterData: true, subtree: true });
+  })();
   /* A tab of the folded table means "show me this": it unfolds (positions.js switches the tab). */
   document.querySelector("#positions .ptabs").addEventListener("click", function (e) {
     if (!e.target.closest || !e.target.closest("[role=tab]") || !$("positions").classList.contains("is-collapsed")) return;
@@ -2616,6 +2655,7 @@
         var it = items[+b.dataset.k], sign = it[0] === "long" ? 1 : -1;
         // A stop order's entry is beyond the close, so its stop must clear the close too.
         var stop = defaultStopPips() * pip() + (it[2] ? Math.abs(price - curBar().close) : 0);
+        showOrder();
         ticket.setDraftFromLevels({ dir: it[0], entry: price, sl: price - sign * stop, tp: price + sign * 2 * stop });
       };
     });
@@ -2642,8 +2682,8 @@
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
     else if (k === " " || e.key === "Spacebar") { e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1); }
     else if (k === "p") { e.preventDefault(); toggleAuto(); }
-    else if (k === "b") { ticket.setDir("long"); }
-    else if (k === "s") { ticket.setDir("short"); }
+    else if (k === "b") { showOrder(); ticket.setDir("long"); }
+    else if (k === "s") { showOrder(); ticket.setDir("short"); }
     else if (k === "r") { randomDate(); }
     else if (k === "j") { jump("session"); }
     else if (k === "e") { (lastState ? lastState.open : []).forEach(function (x) { act(x.order.id, "close", "all"); }); }
@@ -2652,7 +2692,7 @@
       // On a focused button or link Enter already activates it natively (the Place button included);
       // acting here as well would fire its handler twice, or press a second button's action.
       if (tag === "button" || tag === "a" || (e.target.closest && e.target.closest("tr.jrow"))) return;
-      if (!$("enter").disabled) { e.preventDefault(); $("enter").onclick(); }
+      if (!$("enter").disabled) { e.preventDefault(); showOrder(); $("enter").onclick(); }
     }
   });
 
@@ -2674,6 +2714,7 @@
     get chart() { return activePane().chart; }, get S() { return activePane().view; },
     get start() { return loadedStart; }, get keepId() { return keepId; },
     panes: function () { return panes.map(paneInfo); },
+    panel: function (name) { showPanel(name, true); }, panelOpen: function () { return openPanel; },
     activate: function (k) { activate(k); },
     paneChart: function (k) { return panes[k] ? panes[k].chart : null; },
     ind: function () { return activePane().view.ind; },

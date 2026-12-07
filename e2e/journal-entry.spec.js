@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { answerNext } = require("./ask");
+const { panel } = require("./panel");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function oneTrade(page) {
@@ -36,6 +37,7 @@ test("closing a trade stores a snapshot; notes and tags persist; the dialog walk
     return bmp.width;
   })).toBeLessThanOrEqual(960);
 
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await expect(page.locator("#tradeDlg")).toBeVisible();
   await expect(page.locator("#tdTitle")).toContainText("#1 EURUSD long");
@@ -62,6 +64,7 @@ test("closing a trade stores a snapshot; notes and tags persist; the dialog walk
 
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await expect(page.locator("#tdNotes")).toHaveValue("took it late, b s e n");
   await expect(page.locator("#tdTags")).toHaveValue("late, london");
@@ -79,6 +82,7 @@ test("notes with markup stay text; Enter on a focused row opens it without placi
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await oneTrade(page);
   const evil = '"><img src=x onerror="window.__xss=1">';
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().focus();
   const orders = await R(page, () => window.__replay.session.book.orders.length);
   await page.keyboard.press("Enter");
@@ -118,6 +122,7 @@ test("Reset clears the snapshots with the journal", async ({ page }) => {
   const id = await R(page, () => window.__replay.session.id);
   expect(await R(page, (s) => window.__replay.shots.count(s), id)).toBe(1);
   await answerNext(page, true);
+  await panel(page, "journal");
   await page.click("#reset");
   await expect(page.locator("#tradelog tr.jrow")).toHaveCount(0);
   await expect.poll(() => R(page, (s) => window.__replay.shots.count(s), id)).toBe(0);
@@ -146,6 +151,7 @@ test("formula-looking notes and tags are written to the CSV with a leading quote
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await oneTrade(page);
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await expect(page.locator("#tdNotes")).toHaveAttribute("maxlength", "4000");
   await page.fill("#tdNotes", "=1+1");
@@ -175,6 +181,7 @@ test("the CSV export copes with a row without stop or cash and quotes every text
   await page.reload();
   await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await expect(page.locator("#tradelog tr.jrow")).toHaveCount(1);
+  await panel(page, "journal");
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#export")]);
   const line = require("fs").readFileSync(await dl.path(), "utf8").split("\n")[1];
   expect(line.startsWith(`1,"'=X","long","market",2025-03-03 09:00,2025-03-03 09:00,,,,2025-03-03 09:10,"'\tstop",1.0000,`)).toBe(true);

@@ -11,10 +11,18 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1000, height: 900 }]) {
       h: window.innerHeight,
       pos: document.getElementById("positions").getBoundingClientRect().bottom,
       panel: document.querySelector(".panel").getBoundingClientRect().bottom,
+      panelRight: document.querySelector(".panel").getBoundingClientRect().right,
+      dock: document.getElementById("dock").getBoundingClientRect().toJSON(),
+      w: window.innerWidth,
       chart: document.getElementById("chart").getBoundingClientRect().height,
     }));
     expect(m.pos).toBeLessThanOrEqual(m.h + 0.5);
     expect(m.panel).toBeLessThanOrEqual(m.h + 0.5);
+    // the dock to the right of the panel, ending inside the window
+    expect(m.dock.left).toBeGreaterThanOrEqual(m.panelRight - 0.5);
+    expect(m.dock.right).toBeLessThanOrEqual(m.w + 0.5);
+    expect(m.dock.bottom).toBeLessThanOrEqual(m.h + 0.5);
+    expect(m.dock.width).toBeGreaterThan(30);
     expect(m.chart).toBeGreaterThan(300);
   });
 }

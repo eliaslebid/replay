@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { panel } = require("./panel");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 function watchErrors(page) {
   const errors = [];
@@ -102,6 +103,7 @@ test("a trade taken on M1 is journalled with its clock, and the share link carri
   const row = await R(page, () => window.__replay.session.journal[0]);
   expect(row.clock).toBe("m1");
   expect(row.exitTime % 60).toBe(0);
+  await panel(page, "journal");
   await page.click("#share");
   const url = await R(page, () => navigator.clipboard.readText());
   expect(url).toContain("clk=m1");

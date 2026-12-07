@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { panel } = require("./panel");
 
 async function open(page) {
   const errors = [];
@@ -178,6 +179,7 @@ test("ticket: tags and model are stored on the placed order", async ({ page }) =
 
 test("cost preset is snapshotted per order and shown in the journal", async ({ page }) => {
   await open(page);
+  await panel(page, "account");
   await page.selectOption("#costPreset", "off");
   await page.click("#qBuy");
   await page.locator('#positions tr[data-id] button[data-a="close"]').click();
@@ -185,11 +187,13 @@ test("cost preset is snapshotted per order and shown in the journal", async ({ p
   await page.selectOption("#costPreset", "research");
   await page.click("#qSell");
   await page.locator('#positions tr[data-id] button[data-a="close"]').click();
+  await panel(page, "journal");
   await expect(page.locator("#mixedWarn")).toBeVisible();
 });
 
 test("starting balance is editable only while flat", async ({ page }) => {
   await open(page);
+  await panel(page, "account");
   await page.fill("#startBal", "50000");
   await page.locator("#startBal").blur();
   await expect(page.locator("#acct .bal")).toContainText("50,000.00");

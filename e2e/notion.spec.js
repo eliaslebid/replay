@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { panel } = require("./panel");
 const R = (page, fn, arg) => page.evaluate(fn, arg);
 
 async function tradeAndOpen(page) {
@@ -20,6 +21,7 @@ test("on a static host the relay is never asked and the button never shows", asy
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   page.on("request", (q) => { if (q.url().indexOf("/notion") !== -1) asked.push(q.url()); });
   await tradeAndOpen(page);
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await expect(page.locator("#tradeDlg")).toBeVisible();
   await expect(page.locator("#tdNotion")).toBeHidden();
@@ -35,6 +37,7 @@ test("with the relay on, a row is posted once and marked as sent", async ({ page
   });
   await tradeAndOpen(page);
   await R(page, () => window.__replay.setRelay(true));
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await expect(page.locator("#tdNotion")).toBeVisible();
   await page.click("#tdNotion");
@@ -52,6 +55,7 @@ test("a refusal is shown, and nothing is marked", async ({ page }) => {
     body: JSON.stringify({ written: false, reason: "Set NOTION_BACKTEST_DB_ID in .env" }) }));
   await tradeAndOpen(page);
   await R(page, () => window.__replay.setRelay(true));
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await page.click("#tdNotion");
   await expect(page.locator("#toast")).toContainText("NOTION_BACKTEST_DB_ID");
@@ -64,6 +68,7 @@ test("a refusal with a detail body shows the detail", async ({ page }) => {
     body: JSON.stringify({ detail: "The Notion relay only accepts requests from this machine." }) }));
   await tradeAndOpen(page);
   await R(page, () => window.__replay.setRelay(true));
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await page.click("#tdNotion");
   await expect(page.locator("#toast")).toContainText("only accepts requests from this machine");
@@ -74,6 +79,7 @@ test("an error with no JSON body shows the HTTP status", async ({ page }) => {
   await page.route("**/replay/notion", (route) => route.fulfill({ status: 502, contentType: "text/plain", body: "bad gateway" }));
   await tradeAndOpen(page);
   await R(page, () => window.__replay.setRelay(true));
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await page.click("#tdNotion");
   await expect(page.locator("#toast")).toContainText("HTTP 502");
@@ -98,6 +104,7 @@ test("leaving a row while its send is in flight and coming back does not allow a
   await page.click("#next1");
   expect(await R(page, () => window.__replay.session.journal.length)).toBe(2);
   await R(page, () => window.__replay.setRelay(true));
+  await panel(page, "journal");
   await page.locator("#tradelog tr.jrow").first().click();
   await page.click("#tdNotion");
   await expect(page.locator("#tdNotion")).toBeDisabled();
