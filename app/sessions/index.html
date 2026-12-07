@@ -100,14 +100,22 @@
   </div>
 </main>
 
-<dialog id="renameDlg" class="keys" aria-label="Rename session">
-  <h2>Rename session</h2>
-  <div class="field"><label for="renameInput">Name</label><input id="renameInput" type="text" maxlength="60" autocomplete="off" /></div>
-  <p class="error" id="renameError" role="alert"></p>
-  <div class="actions">
-    <button id="renameOk" class="btn-amber">Rename</button>
-    <button id="renameCancel" class="btn-ghost">Cancel</button>
+<dialog id="renameDlg" class="dlg renamedlg" aria-labelledby="renameTitle">
+  <header>
+    <h2 id="renameTitle">Rename session</h2>
+    <form method="dialog"><button class="dlg-x" aria-label="Close" title="Close (Esc)" data-icon="x"></button></form>
+  </header>
+  <div class="dlg-body">
+    <label class="lbl" for="renameInput">Name</label>
+    <div class="fld"><input id="renameInput" type="text" maxlength="60" autocomplete="off" /></div>
+    <p class="error" id="renameError" role="alert"></p>
   </div>
+  <footer>
+    <div class="dlg-acts">
+      <button type="button" id="renameCancel" class="btn-ghost">Cancel</button>
+      <button type="button" id="renameOk" class="btn-amber">Rename</button>
+    </div>
+  </footer>
 </dialog>
 
 <script>window.REPLAY_ROOT = "../../";</script>

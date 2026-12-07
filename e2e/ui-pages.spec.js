@@ -410,3 +410,56 @@ for (const w of [430, 470, 510, 1280]) {
     expect(cols).toBe(w < 560 ? 2 : 4);
   });
 }
+
+test("the rename dialog is the shared dialog: header with a title and a named close, a body, a footer; the close button, Escape and a primary press on the backdrop dismiss it and keep a typed name out of the session", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, "/app/sessions/");
+  await newSession(page, "Alpha");
+  const dlg = page.locator("#renameDlg");
+  const stored = () => R(page, () => { const i = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")); return JSON.parse(localStorage.getItem("smcreplay.s." + i.current)).name; });
+  await card(page, "Alpha").locator("[data-act=rename]").click();
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toHaveClass(/\bdlg\b/);
+  await expect(dlg).not.toHaveClass(/\bkeys\b/);
+  await expect(dlg.locator(":scope > header > h2")).toHaveText("Rename session");
+  await expect(dlg.locator(":scope > header .dlg-x")).toHaveAttribute("aria-label", "Close");
+  await expect(dlg.locator(":scope > header .dlg-x svg")).toHaveCount(1);
+  await expect(dlg.locator(":scope > .dlg-body #renameInput")).toBeVisible();
+  await expect(dlg.locator(":scope > footer #renameOk")).toBeVisible();
+  await expect(dlg.locator(":scope > footer #renameCancel")).toBeVisible();
+  expect(await dlg.evaluate((d) => { const s = getComputedStyle(d); return { bg: s.backgroundColor, r: s.borderTopLeftRadius }; }))
+    .toEqual(await R(page, () => { const d = document.createElement("i"); d.style.color = "var(--pop)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return { bg: c, r: "12px" }; }));
+  await page.keyboard.press("Escape");
+  await expect(dlg).toBeHidden();
+
+  const box = async () => { const r = await dlg.boundingBox(); return { x: Math.max(4, r.x / 2), y: Math.min(700, r.y + r.height + 40) }; };
+  for (const how of ["close", "escape", "backdrop", "cancel"]) {
+    await card(page, "Alpha").locator("[data-act=rename]").click();
+    await expect(dlg, how).toBeVisible();
+    await page.fill("#renameInput", "Typed " + how);
+    if (how === "close") await dlg.locator(".dlg-x").click();
+    else if (how === "escape") await page.keyboard.press("Escape");
+    else if (how === "cancel") await page.click("#renameCancel");
+    else {
+      const p = await box();
+      await page.mouse.click(p.x, p.y, { button: "right" });
+      await expect(dlg, "a right press leaves it open").toBeVisible();
+      const head = await dlg.locator(":scope > header h2").boundingBox();
+      await page.mouse.move(head.x + 4, head.y + 4);
+      await page.mouse.down();
+      await page.mouse.move(p.x, p.y, { steps: 4 });
+      await page.mouse.up();
+      await expect(dlg, "a press that starts inside leaves it open").toBeVisible();
+      await page.mouse.click(p.x, p.y);
+    }
+    await expect(dlg, how).toBeHidden();
+    await expect(card(page, "Alpha"), how).toHaveCount(1);
+    expect(await stored(), how).toBe("Alpha");
+  }
+  await card(page, "Alpha").locator("[data-act=rename]").click();
+  await expect(page.locator("#renameInput")).toHaveValue("Alpha");
+  await page.fill("#renameInput", "Beta");
+  await page.click("#renameOk");
+  await expect(dlg).toBeHidden();
+  expect(await stored()).toBe("Beta");
+});

@@ -348,6 +348,12 @@
     $("newSymbols").addEventListener("change", syncDateRange);
     $("renameOk").onclick = renameOk;
     $("renameCancel").onclick = function () { $("renameDlg").close(); };
+    if (window.Icons) window.Icons.fill($("renameDlg"));
+    /* A primary press outside the dialog (on the backdrop) closes it, as the workspace's dialogs do. */
+    $("renameDlg").addEventListener("pointerdown", function (e) {
+      var r = this.getBoundingClientRect();
+      if (e.button === 0 && e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
+    });
     $("renameInput").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); renameOk(); } });
     $("importFile").addEventListener("change", onImport);
     wireDrop();
