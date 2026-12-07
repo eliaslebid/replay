@@ -362,11 +362,23 @@ test("on a focused legend button Space presses it and the replay keys and Delete
   await expect(btn(page, "Show EMA 20")).toBeFocused();
   await page.keyboard.press("Delete");
   await page.keyboard.press("Backspace");
-  await page.keyboard.press("n");
   expect(await R(page, () => window.__replay.drawings().length)).toBe(1);
   expect(await R(page, () => window.__replay.session.clockTs)).toBe(clock);
   await page.keyboard.press("Enter");
   expect((await legend(page))[0].hidden).toBe(false);
+});
+
+test("after a mouse click on a legend button the stepping keys still step", async ({ page }) => {
+  await open(page);
+  await menu(page, ["indEma"]);
+  await btn(page, "Hide EMA 20").click();
+  await expect(btn(page, "Show EMA 20")).toBeFocused();
+  const c0 = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.press("n");
+  await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 + 1);
+  await pane(page).locator(".iltoggle").click();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c0 + 2);
 });
 
 test("right-click on a row opens its own menu, never the order menu; the eye closes it; undo waits while it is open", async ({ page }) => {

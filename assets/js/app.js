@@ -2729,8 +2729,10 @@
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
     if ($("keysDlg").open || $("tradeDlg").open || $("styleDlg").open || tvDlgOpen() || legendMenuOpen()) return;   // the sheet is modal: its Close button has focus, so Enter/Space must not trade
-    // On a legend button Space and Enter press it, and Delete must not take a drawing.
-    if (e.target.closest && e.target.closest(".indlegend")) return;
+    // On a legend button Space and Enter press it, and Delete / Backspace must not take a drawing;
+    // the other replay keys act as on any focused button.
+    if (e.target.closest && e.target.closest(".indlegend") &&
+      (e.key === " " || e.key === "Spacebar" || e.key === "Enter" || e.key === "Delete" || e.key === "Backspace")) return;
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key.toLowerCase();
