@@ -2314,8 +2314,9 @@
     document.querySelector(".appmain").classList.toggle("panel-closed", !name);
     if (user) writeUi("panel", name);
   }
-  /* An order started from somewhere else (a key, the chart's menu, a position tool, the quick
-     order's refusal) shows the ticket it went to. */
+  /* An order the user starts from somewhere else (a key, the chart's menu, a position tool, Enter,
+     the quick order's refusal) shows the ticket it went to. An error the replay brings to the ticket
+     on its own changes nothing: the user is looking at another view on purpose. */
   function showOrder() { if (openPanel !== "order") showPanel("order", true); }
   if (ui0.panel === null || PANELS.indexOf(ui0.panel) >= 0) showPanel(ui0.panel, false);   // anything else: the first view
   $("dock").addEventListener("click", function (e) {
@@ -2333,14 +2334,10 @@
       if (d && d.offsetParent) d.focus();   // the button that opens it again, not the hidden one
     };
   });
-  (function () {
-    var err = $("ticketError"), last = err.textContent;
-    new MutationObserver(function () {
-      var t = err.textContent;
-      if (t && t !== last && !loading()) showOrder();
-      last = t;
-    }).observe(err, { childList: true, characterData: true, subtree: true });
-  })();
+  // After ticket.js's own handler (registered earlier): a refused quick order shows its reason, every time.
+  ["qBuy", "qSell"].forEach(function (id) {
+    $(id).addEventListener("click", function () { if ($("ticketError").textContent && !loading()) showOrder(); });
+  });
   /* A tab of the folded table means "show me this": it unfolds (positions.js switches the tab). */
   document.querySelector("#positions .ptabs").addEventListener("click", function (e) {
     if (!e.target.closest || !e.target.closest("[role=tab]") || !$("positions").classList.contains("is-collapsed")) return;

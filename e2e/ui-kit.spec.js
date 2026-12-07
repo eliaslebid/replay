@@ -1836,3 +1836,88 @@ test("the Order panel fits 1440×900 without a vertical scroll with one target l
   const b = await R(page, () => { const e = document.querySelector('.pview[data-panel="order"] .pbody'); return { sh: e.scrollHeight, ch: e.clientHeight }; });
   expect(b.sh).toBeLessThanOrEqual(b.ch);
 });
+
+/* ---- the panels: what opens the Order view, and what stores the choice ------------------- */
+const canvasW = (page) => R(page, () => Math.max.apply(null, [...document.querySelectorAll("#chart canvas")].map((c) => c.getBoundingClientRect().width)));
+
+test("a quick order refused twice opens the Order panel both times, with the error on show", async ({ page }) => {
+  await open(page);
+  await page.fill("#qLots", "0");
+  for (const n of [1, 2]) {
+    await dockBtn(page, "order").click();   // collapse it
+    await expect(page.locator(".appmain.panel-closed")).toHaveCount(1);
+    await page.click("#qBuy");
+    await expect(view(page, "order"), "refusal " + n).toBeVisible();
+    await expect(page.locator("#ticketError")).toHaveText("Size must be at least 0.01 lots.");
+  }
+  await dockBtn(page, "journal").click();
+  await page.click("#qSell");
+  await expect(view(page, "order")).toBeVisible();
+  expect(await uiPanel(page)).toBe("order");
+});
+
+test("an error the replay brings to the ticket does not switch the panel or store a choice", async ({ page }) => {
+  await open(page);
+  await dockBtn(page, "journal").click();
+  await expect(view(page, "journal")).toBeVisible();
+  const before = await stored(page);
+  await R(page, () => { document.getElementById("slMode").value = "pips"; document.getElementById("slValue").value = "-5"; document.activeElement.blur(); });
+  await page.keyboard.press("n");
+  await expect(page.locator("#ticketError")).not.toHaveText("");
+  await page.keyboard.press("n");
+  await page.waitForTimeout(200);
+  await expect(view(page, "journal")).toBeVisible();
+  await expect(view(page, "order")).toBeHidden();
+  expect(await stored(page)).toBe(before);
+});
+
+test("a position tool's Place order opens the Order panel", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  await require("./arm").arm(page, "longPosition");
+  const b = await page.locator("#chart").boundingBox();
+  await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.5);
+  await expect(page.locator("#posPlace")).toBeVisible();
+  await dockBtn(page, "journal").click();
+  await expect(view(page, "order")).toBeHidden();
+  await page.click("#posPlace");
+  await expect(view(page, "order")).toBeVisible();
+  await expect(page.locator("#slMode")).toHaveValue("price");
+});
+
+test("the chart settings sit at the chart's top right whether the panel is open or collapsed", async ({ page }) => {
+  await open(page);
+  for (const state of ["open", "closed"]) {
+    if (state === "closed") await dockBtn(page, "order").click();
+    await page.click("#styleBtn");
+    await expect(page.locator("#styleDlg")).toBeVisible();
+    const g = await R(page, () => ({ dlg: document.getElementById("styleDlg").getBoundingClientRect().right, chart: document.querySelector(".chartwrap").getBoundingClientRect().right }));
+    expect(Math.abs(g.chart - 16 - g.dlg), state + " " + JSON.stringify(g)).toBeLessThanOrEqual(2);
+    await page.click("#styleClose");
+    await expect(page.locator("#styleDlg")).toBeHidden();
+  }
+});
+
+test("opening the panel again gives the chart its old width back", async ({ page }) => {
+  await open(page);
+  await expect.poll(() => R(page, () => window.__replay.panes()[0].ready)).toBe(true);
+  const w0 = await canvasW(page);
+  await dockBtn(page, "order").click();
+  await expect.poll(() => canvasW(page)).toBeGreaterThan(w0 + 200);
+  await dockBtn(page, "order").click();
+  await expect.poll(async () => Math.abs((await canvasW(page)) - w0)).toBeLessThanOrEqual(2);
+});
+
+test("a stored panel other than Order survives a reload and a replay step", async ({ page }) => {
+  await open(page);
+  await dockBtn(page, "account").click();
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  await expect(view(page, "account")).toBeVisible();
+  await R(page, () => document.activeElement.blur());
+  await page.keyboard.press("n");
+  await page.click("#next1");
+  await page.waitForTimeout(200);
+  await expect(view(page, "account")).toBeVisible();
+  expect(await uiPanel(page)).toBe("account");
+});
