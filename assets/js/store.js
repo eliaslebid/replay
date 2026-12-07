@@ -30,9 +30,11 @@
     };
   }
   /* The indicator panel's settings, from whatever was stored: a toggle is on only when it
-     is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400. */
-  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "ema", "vwap", "smt"];
+     is `true`; the swing strength is a whole number in 1-5, the EMA length one in 2-400;
+     the term levels' anchor is auto, D, W or M (auto when anything else). */
+  var IND_ON = ["asia", "pdhl", "midnight", "fvg", "fvgFilled", "structure", "terms", "ema", "vwap", "smt"];
   var IND_NUM = { swing: [1, 5, 2], emaLen: [2, 400, 20] };
+  var IND_PICK = { termsAnchor: ["auto", "D", "W", "M"] };
   function indPrefs(x) {
     var src = x && typeof x === "object" ? x : {}, out = {};
     IND_ON.forEach(function (k) { out[k] = src[k] === true; });
@@ -40,6 +42,7 @@
       var r = IND_NUM[k], v = Math.round(Number(src[k]));
       out[k] = src[k] == null || src[k] === "" || !isFinite(v) ? r[2] : Math.min(r[1], Math.max(r[0], v));
     });
+    Object.keys(IND_PICK).forEach(function (k) { out[k] = IND_PICK[k].indexOf(src[k]) >= 0 ? src[k] : IND_PICK[k][0]; });
     return out;
   }
   /* The chart layout: 1, 2 or 4 panes on one clock, each { symbol, tf }; `active` is the

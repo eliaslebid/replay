@@ -239,8 +239,16 @@
           <li><strong>Saved per instrument.</strong> Drawings are stored in this browser, separately
               for each instrument of each <a href="#sessions">session</a>, and come back after a reload. A drawing appears only from the bar it
               was made on, so replaying an earlier date never shows levels drawn later.</li>
+          <li><strong>On the dollar index.</strong> With the <a href="#smt">DXY pane</a> open, a tool
+              draws on whichever pane you press: the candles or the index. A drawing stays in the pane
+              it was started in. One made on the index is kept with the index, so it is on that pane
+              under every pair and on every timeframe, from the bar it was made on; it goes when the pane
+              is switched off and comes back with it. Selecting, styling, undo and the magnet (which
+              snaps to the index's candles) work the same. A range there is labelled in index points
+              and percent, and a position tool only measures: there is nothing to place.</li>
           <li><strong>Drawings box.</strong> The side panel lists every drawing on the current
-              instrument. Each can be hidden, locked against edits, or removed.</li>
+              instrument, and those on the index pane with a <em>DXY</em> tag. Each can be hidden,
+              locked against edits, or removed.</li>
           <li><strong>Undo and redo.</strong> <kbd>⌘Z</kbd> undoes the last drawing change and
               <kbd>⇧⌘Z</kbd> redoes it (<kbd>Ctrl</kbd> on Windows and Linux).</li>
           <li><strong>Magnet.</strong> The magnet button cycles off, weak and strong. It pulls a
@@ -249,7 +257,8 @@
           <li><strong>Keep drawing.</strong> The ∞ button keeps the tool selected after each
               drawing; <kbd>Esc</kbd> stops it.</li>
           <li><strong>Remove all.</strong> The bin button at the foot of the rail removes every
-              drawing on the current instrument. <kbd>⌘Z</kbd> brings them back one at a time.</li>
+              drawing on the chart, the index pane's included. <kbd>⌘Z</kbd> brings them back one at
+              a time.</li>
           <li><strong>Favourites.</strong> The star beside a tool in its group's list, or a
               right-click on a rail button, adds the tool to the favourites strip over the chart, or
               takes it off.</li>
@@ -287,6 +296,18 @@
                 at the swing, <em>MSS</em> when it goes against it. A swing is a candle whose high (or
                 low) is strictly beyond the candles on each side; the number of candles is the
                 <strong>swing strength</strong>, 1 to 5, 2 to begin with.</td></tr>
+            <tr><td><strong>Term levels (ITH / LTH)</strong></td><td>ICT's short-, intermediate- and
+                long-term highs and lows, on top of the swings (it is set under them, and needs them on).
+                Every swing is short term. A high becomes an <em>ITH</em> when it has a lower swing high
+                on each side, or when it trades into a bearish gap of the chart that nothing had entered
+                since the gap formed (ICT's "rebalance"). It becomes an <em>LTH</em> when it does that to
+                a gap of a longer timeframe, the <strong>LTH anchor</strong>: D1 up to the 1-hour chart,
+                W1 up to 4 hours, MN on D1 (Auto), or the one you pick. Lows are the mirror. An ITH that
+                rebalanced but is not above the swing high on one side is marked <em>w</em>, weak, in a
+                muted colour. A level runs from each ITH or LTH that still stands to the newest bar; a
+                BOS or MSS through one names it (<em>MSS · ITL</em>). The nested kind is labelled only
+                once the next swing on that side has confirmed it, so an ITH can appear a few candles
+                after its swing.</td></tr>
             <tr><td><strong>EMA</strong></td><td>An exponential moving average of the close, length 2
                 to 400, 20 to begin with.</td></tr>
             <tr><td><strong>VWAP</strong></td><td>The volume-weighted average of the typical price
@@ -322,8 +343,8 @@
         and the low under it in the index are on one vertical line, and it is folded to the chart's
         timeframe from the same clock: a step reveals the same minutes in both. The pane's legend shows
         the index candle under the crosshair. The index is there to be read against; it cannot be
-        charted on its own, traded or added to a session, and the drawing tools stay on the price
-        pane.</p>
+        charted on its own, traded or added to a session. The <a href="#drawing">drawing tools</a>
+        work on it: press on the index pane to mark a level there.</p>
         <p><strong>SMT divergence</strong> (under <em>Intermarket</em> in the Indicators panel) marks the
         moment the pair and the index stop mirroring each other. A pair quoted in dollars should make a
         higher high when the index makes a lower low. The rule, on the chart's own candles:</p>
@@ -1058,6 +1079,9 @@
               through the research validation battery, it marks sweeps of any size, and the index it
               reads is a futures-based contract with its own hours and quarterly steps
               (see <a href="#smt">the index's data</a>).</li>
+          <li><strong>Term levels are generous on low timeframes.</strong> Three-bar gaps are common on
+              M5 and M15, so many swings rebalance one: about half of all M5 swings are ITHs or ITLs.
+              Like SMT, the rule has not yet been through the validation battery.</li>
         </ul>
         <p>None of these make the tool useless, but all of them make it optimistic in places. If a
         setup only works with the tightest assumptions here, it does not work.</p>

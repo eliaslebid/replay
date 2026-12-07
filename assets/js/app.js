@@ -136,6 +136,10 @@
       : Dr.countCandles(v.display.map(function (b) { return b.time; }), t0, t1, v.tfSec);
     return Dr.dateRangeText(t0, t1, v.tfSec, n);
   }
+  /* The same on the reference pane: index points and percent, as it has no pips or lots. */
+  function refPriceLabel(points, v) {
+    return Dr.pointRangeText(points[0].value, points[1].value, v.ref ? v.ref.inst.digits : 3);
+  }
 
   /* --- long / short position tool ---------------------------------------------
      One click places it; the stop and target handles are dragged from there.
@@ -155,6 +159,8 @@
   }
   function showPlace(ov) {
     var p = ov.points;
+    // The dollar index is not traded here: a position drawn on its pane only measures.
+    if (ov.ref) { $("posPlace").hidden = true; return; }
     if (!p || p.length < 3) return;
     var dir = ov.name === "longPosition" ? "long" : "short";
     if (!positionLevels(dir, p).ok) { $("posPlace").hidden = true; return; }
@@ -195,8 +201,9 @@
       k: k,
       chart: {
         pip: function () { return p.view.inst ? p.view.inst.pip : 0.0001; },
-        rangeText: function (name, points) {
-          return points.length < 2 ? null : { price: priceLabel(points, p.view), date: dateLabel(points, p.view) };
+        rangeText: function (name, points, onRef) {
+          return points.length < 2 ? null
+            : { price: onRef ? refPriceLabel(points, p.view) : priceLabel(points, p.view), date: dateLabel(points, p.view) };
         },
         onZoneFallback: function (zone) {
           if (zoneWarned) return;
@@ -866,10 +873,13 @@
     }
     return null;
   }
-  /* Pane `p` with the reference it should have: attached or dropped, its sub-pane on or off, SMT redrawn. */
+  /* Pane `p` with the reference it should have: attached or dropped, its sub-pane on or off, SMT
+     redrawn. The drawings made on the sub-pane come and go with it. */
   function attachRef(p) {
+    var had = refOn(p);
     p.setReference(REF);
     p.drawReference(!!REF && !!session.prefs.dxy);
+    if (p.view.inst && had !== refOn(p)) mountAll(p);
     drawIndicators(p);
   }
   function refChrome() {
@@ -1891,7 +1901,7 @@
      the last seven days. Every input ends at the clock, so nothing drawn is ahead of it. */
   var IND = window.ReplayIndicators, IND_CANDLES = 1500, IND_DAYS = 7;
   var IND_BOXES = { asia: "indAsia", pdhl: "indPdhl", midnight: "indMidnight", fvg: "indFvg", fvgFilled: "indFvgFilled",
-    structure: "indStructure", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
+    structure: "indStructure", terms: "indTerms", ema: "indEma", vwap: "indVwap", smt: "indSmt" };
   var IND_NUMS = { swing: "indSwing", emaLen: "indEmaLen" };
   function paneHasVolume(v) { var b = v.bars[v.cursor]; return !!b && b.volume != null; }
   /* The pane's revealed base bars from seven days before the clock bar up to it. */
@@ -1903,6 +1913,25 @@
     while (j >= 0 && v.context[j].time >= from) j--;
     return v.context.slice(j + 1).concat(head);
   }
+  /* Term levels: the anchor unit of a pane (Auto: up to H1 → D, up to H4 → W, D1 → M; none
+     from W1 up, or when the chosen unit is not longer than the chart's), and its anchor
+     candles, folded from everything the pane has revealed (the M5 context, then the clock's
+     bars to the cursor). The last of them is still forming: it never closes, so it makes no
+     gap the classifier would credit (see IND.terms). Kept per pane until the cursor moves. */
+  var ANCHOR_SEC = { D: 86400, W: 604800, M: 2419200 };
+  function anchorUnit(v) {
+    var pick = session.prefs.ind.termsAnchor, u;
+    if (pick === "auto") u = v.tfSec <= 3600 ? "D" : v.tfSec <= 14400 ? "W" : v.tfSec <= 86400 ? "M" : null;
+    else u = pick;
+    return u && ANCHOR_SEC[u] > v.tfSec ? u : null;
+  }
+  function anchorBars(v) {
+    var u = anchorUnit(v);
+    if (!u) return null;
+    var key = u + ":" + v.cursor + ":" + v.context.length + ":" + v.bars.length + ":" + (v.bars[0] ? v.bars[0].time : 0);
+    if (v.anchorKey !== key) { v.anchorKey = key; v.anchorBars = T.fold(v.context.concat(v.bars.slice(0, v.cursor + 1)), u); }
+    return v.anchorBars;
+  }
   /* The overlay specs of every indicator that is on, for one pane. Session levels and VWAP
      belong to intraday charts: a D1, W1 or MN candle spans several sessions. */
   function indicatorSpecs(p) {
@@ -1911,7 +1940,9 @@
     function add(name, bars, params) { out = out.concat(IND.run(name, bars, params)); }
     var candles = v.display.slice(-IND_CANDLES), intraday = typeof v.unit === "number";
     if (on.fvg) add("fvg", candles, { showFilled: on.fvgFilled });
-    if (on.structure) add("structure", candles, { strength: on.swing });
+    if (on.structure) {
+      add("structure", candles, on.terms ? { strength: on.swing, terms: true, anchorBars: anchorBars(v) } : { strength: on.swing });
+    }
     if (on.ema) add("ema", candles, { length: on.emaLen });
     if (on.vwap && intraday && paneHasVolume(v)) add("vwap", candles, {});
     if (intraday && (on.asia || on.pdhl || on.midnight)) {
@@ -1985,10 +2016,16 @@
     TVS.LIST.forEach(function (x) { $("tvOn-" + x.id).checked = session.prefs.tv[x.id].on; });
     Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
+    $("indTermsAnchor").value = on.termsAnchor;
+    $("indTermsAnchor").disabled = $("indTerms").disabled = !on.structure;
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
+  $("indTermsAnchor").addEventListener("change", function () {
+    session.prefs.ind = St.indPrefs(Object.assign({}, session.prefs.ind, { termsAnchor: this.value }));
+    indChanged();
+  });
   /* SMT is read off the dollar index, so switching it on shows the index pane with it (the
      pane can be switched off again); either way the index is loaded or dropped to match. */
   $("indSmt").addEventListener("change", function () {
@@ -2195,10 +2232,19 @@
     if (autoTimer) { stopAuto(); toggleAuto(); }
   };
 
-  /* --- drawings: persisted per symbol, undoable ---------------------------------- */
+  /* --- drawings: persisted per symbol, undoable ----------------------------------
+     A drawing made on the dollar-index pane says `ref: true` and is kept under the index's
+     own symbol, so it is on that pane whatever pair is charted above it. */
   /* A drawing appears only from the replay bar it was made on (madeAt, seconds), so an
      earlier date of the same symbol never shows a level drawn with later bars in view. */
   function shownAt(d) { return paneShows(activePane(), d); }
+  /* Whether pane `p` has the reference sub-pane on its chart. */
+  function refOn(p) { return !!(p.view.ref && p.view.refShown); }
+  function refSym() { var r = D.reference(); return r ? r.symbol : null; }
+  function refList() {
+    var key = refSym();
+    return key ? (session.drawings[key] || []).filter(function (d) { return d.ref; }) : [];
+  }
   /* Whether drawing `d` (of the pane's symbol) is on pane `p` at its clock bar. */
   function visibleOn(p, d) {
     var b = p.view.bars[p.view.cursor];
@@ -2209,27 +2255,40 @@
      on (0 when it does not say). One chart on screen shows them all: the sync toggles are
      hidden then, so nothing could bring the others back. */
   function paneShows(p, d) {
+    if (d.ref && !refOn(p)) return false;   // no sub-pane to be on
     return visibleOn(p, d) && (session.layout.sync.drawings || panes.length === 1 || (d.pane || 0) === slotOf(p));
   }
-  /* The drawings on pane `p`'s chart. */
+  /* The drawings on pane `p`'s chart: its symbol's, then the reference pane's. */
   function paneDrawings(p) {
     var sym = p.view.inst ? p.view.inst.symbol : null;
-    return sym ? (session.drawings[sym] || []).filter(function (d) { return paneShows(p, d); }) : [];
+    if (!sym) return [];
+    return (session.drawings[sym] || []).filter(function (d) { return !d.ref; }).concat(refList())
+      .filter(function (d) { return paneShows(p, d); });
   }
   function shownList() { return paneDrawings(activePane()); }
-  function drawList() {
-    var k = S.inst ? S.inst.symbol : "_";
+  /* The stored list drawing `d` belongs to (the charted symbol's when absent). */
+  function listKey(d) { return d && d.ref ? refSym() : (S.inst ? S.inst.symbol : "_"); }
+  function listOf(d) {
+    var k = listKey(d);
     return session.drawings[k] || (session.drawings[k] = []);
   }
-  function findDrawing(id) { return drawList().filter(function (d) { return d.id === id; })[0] || null; }
-  function setList(list) {
-    var sym = S.inst.symbol;
-    session.drawings[sym] = list;
-    S.shown = shownList().map(function (d) { return d.id; });
+  function drawList() { return listOf(null); }
+  function findDrawing(id) {
+    function is(d) { return d.id === id; }
+    return drawList().filter(function (d) { return !d.ref; }).filter(is)[0] || refList().filter(is)[0] || null;
+  }
+  /* Apply `cmd` to the list its drawing belongs to and show the result everywhere. */
+  function commit(cmd) {
+    var d = cmd.after || cmd.before, key = listKey(d);
+    session.drawings[key] = Dr.apply(listOf(d), cmd);
+    S.shown = shownList().map(function (x) { return x.id; });
     save();
     renderTree();
-    // Every other pane on this symbol shows the change, locked.
-    panes.forEach(function (p) { if (p !== activePane() && p.view.inst && p.view.inst.symbol === sym) mountAll(p); });
+    // Every other pane that shows this list has the change, locked.
+    panes.forEach(function (p) {
+      if (p === activePane() || !p.view.inst) return;
+      if (d.ref ? refOn(p) : p.view.inst.symbol === key) mountAll(p);
+    });
   }
 
   function isPositionTool(name) { return Tools.isPosition(name); }
@@ -2246,7 +2305,7 @@
         if (before) { after.madeAt = before.madeAt; after.styles = before.styles; if (before.pane != null) after.pane = before.pane; }
         if (before && JSON.stringify(before.points) !== JSON.stringify(after.points)) {
           stack.push({ op: "modify", before: before, after: after });
-          setList(Dr.apply(drawList(), { op: "modify", before: before, after: after }));
+          commit({ op: "modify", before: before, after: after });
         }
         if (isPositionTool(ov.name)) showPlace(ov);
       },
@@ -2282,7 +2341,7 @@
   /* A drawing as the chart mounts it; `locked` for a pane that is not the active one. */
   function overlaySpec(d, locked) {
     return { id: d.id, name: d.name, points: d.points, lock: !!locked || !!d.lock, visible: d.visible !== false,
-      extendData: d.extendData, styles: d.styles };
+      extendData: d.extendData, styles: d.styles, ref: !!d.ref };
   }
   /* (Re)mount the drawings shown on pane `p` (the active one when absent) at its clock bar.
      Runs after every redraw of that chart, since the points are keyed with the bars. Only
@@ -2296,7 +2355,7 @@
     var shown = paneDrawings(p), ids = shown.map(function (d) { return d.id; });
     if (mine && v.shown && v.shown.some(function (id) { return ids.indexOf(id) < 0 && findDrawing(id); })) stack.clear();
     // The active chart may hold an armed tool, which removing the whole group would drop.
-    if (mine) drawList().forEach(function (d) { p.chart.removeOverlay(d.id); });
+    if (mine) drawList().concat(refList()).forEach(function (d) { p.chart.removeOverlay(d.id); });
     else p.chart.removeOverlay({ groupId: "drawings" });
     shown.forEach(function (d) { p.chart.createOverlay(overlaySpec(d, !mine)); });
     v.shown = ids;
@@ -2330,7 +2389,7 @@
     else if (cmd.op === "remove") chart.removeOverlay(cmd.before.id);
     else chart.overrideOverlay({ id: cmd.after.id, points: cmd.after.points, lock: cmd.after.lock,
       visible: cmd.after.visible, extendData: cmd.after.extendData, styles: cmd.after.styles || null });
-    setList(Dr.apply(drawList(), cmd));
+    commit(cmd);
     syncBar();
   }
   function doCmd(cmd) { stack.push(cmd); applyCmd(cmd); }
@@ -2353,7 +2412,7 @@
     // The layout slot it was made on, also when one chart stands in for the stored layout.
     if (session.layout.n > 1) d.pane = slotOf(activePane());
     stack.push({ op: "create", before: null, after: d });
-    setList(Dr.apply(drawList(), { op: "create", before: null, after: d }));
+    commit({ op: "create", before: null, after: d });
     // A position always hands back to the cursor, so its Place-order button can be used.
     if (isPositionTool(ov.name)) { disarmTool(); showPlace(ov); return; }
     // With keep-drawing on, the chart holds the tool armed for the next drawing.
@@ -2446,7 +2505,8 @@
     var list = S.inst ? shownList() : [];
     $("tree").innerHTML = list.map(function (d, i) {
       var visible = d.visible !== false, lock = !!d.lock;   // stored data: only ever booleans in markup
-      return "<li data-id='" + esc(d.id) + "'><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + "</span>" +
+      var where = d.ref ? " <span class='tref'>" + esc(refSym()) + "</span>" : "";   // made on the dollar-index pane
+      return "<li data-id='" + esc(d.id) + "'" + (d.ref ? " data-ref='1'" : "") + "><span class='tname'>" + esc(Tools.label(d.name)) + " " + (i + 1) + where + "</span>" +
         "<button data-act='visible' aria-pressed='" + (!visible) + "' aria-label='" + (visible ? "Hide" : "Show") + "' title='" + (visible ? "Hide" : "Show") + "'>" + (visible ? "◉" : "○") + "</button>" +
         "<button data-act='lock' aria-pressed='" + lock + "' aria-label='" + (lock ? "Unlock" : "Lock") + "' title='" + (lock ? "Unlock" : "Lock") + "'>" + (lock ? "🔒" : "🔓") + "</button>" +
         "<button data-act='remove' aria-label='Remove' title='Remove'>×</button></li>";
@@ -2478,16 +2538,19 @@
   function chartMenu(p, e) {
     e.preventDefault();
     if (p !== activePane()) return;
-    var rect = p.host.getBoundingClientRect();
-    var price = chart.priceAtY(e.clientY - rect.top);
-    if (!price || !curBar()) return;
-    var below = price < curBar().close;
-    var items = below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
-                      : [["short", "Sell limit", false], ["long", "Buy stop", true]];
+    var rect = p.host.getBoundingClientRect(), pane = chart.getSize("candle_pane"), y = e.clientY - rect.top;
+    // Orders are offered over the candles only: under them (volume, the dollar index) a height
+    // is not a price of this symbol, and the menu holds the chart settings alone.
+    var over = !!pane && y >= pane.top && y <= pane.top + pane.height;
+    var price = over ? chart.priceAtY(y - pane.top) : null;
+    if (over && (!price || !curBar())) return;
+    var below = over && price < curBar().close;
+    var items = !over ? [] : below ? [["long", "Buy limit", false], ["short", "Sell stop", true]]
+                                   : [["short", "Sell limit", false], ["long", "Buy stop", true]];
     var m = $("ctxmenu");
     m.innerHTML = items.map(function (it, k) {   // fixed labels + a formatted number only
       return "<button role='menuitem' data-k='" + k + "'>" + it[1] + " @ " + fmt(price) + "</button>";
-    }).join("") + "<hr /><button role='menuitem' data-settings='1'>Chart settings…</button>";
+    }).join("") + (over ? "<hr />" : "") + "<button role='menuitem' data-settings='1'>Chart settings…</button>";
     var off = chartOffset();
     m.style.left = (off.x + e.clientX - rect.left) + "px";
     m.style.top = (off.y + e.clientY - rect.top) + "px";
@@ -2551,6 +2614,7 @@
       drawings: v.shown ? v.shown.length : 0, ind: v.ind.length, crosshairTs: p.chart.crosshairTime(),
       // The dollar index: candles folded for this pane, candles charted in its sub-pane, overlays on it.
       ref: v.ref ? v.ref.display.length : 0, refShown: p.chart.referenceCount(), refInd: p.chart.referenceOverlayCount(),
+      refDrawings: p.chart.referenceDrawingCount(),   // the drawings mounted on its sub-pane
       ready: v.display.length > 0 && p.chart.ready() };
   }
   window.__replay = { setRelay: function (v) { relay = !!v; }, notionRow: notionRow, shots: Sh, openTrade: openTrade, snapshotName: snapshotName,
@@ -2567,7 +2631,9 @@
     ensureAhead: ensureAhead, advanceTo: advanceTo, onLineDrag: onLineDrag,
     base: function () { return D.baseSeconds(session.clock); },
     SER: function () { return SER; }, ref: function () { return REF; }, barsMap: barsMap, chartSymbol: chartSymbol, openSession: openSession,
-    drawings: function () { return drawList(); }, undo: undo, redo: redo,
+    drawings: function () { return drawList(); }, refDrawings: function () { return refList(); }, undo: undo, redo: redo,
+    /* The price text a range tool draws for these points on the active chart: on its reference pane, or on the candles. */
+    rangeText: function (points, onRef) { return onRef ? refPriceLabel(points, S) : priceLabel(points, S); },
     rangeLabel: function (id) {   // the text the range overlays draw, via the same functions
       var ov = chart.getOverlayById(id);
       if (!ov) return null;

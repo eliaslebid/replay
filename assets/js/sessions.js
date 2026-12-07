@@ -132,7 +132,7 @@
   }
   function wellDrawing(d) {
     if (!isObj(d) || typeof d.id !== "string" || typeof d.name !== "string" || !Array.isArray(d.points)) return false;
-    return [d.lock, d.visible].every(function (b) { return b === undefined || typeof b === "boolean"; });
+    return [d.lock, d.visible, d.ref].every(function (b) { return b === undefined || typeof b === "boolean"; });
   }
   function fraction(v, lo, hi) { return finite(v) && v > lo && v <= hi; }
   function wellProp(p) {

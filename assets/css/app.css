@@ -394,6 +394,7 @@ tbody tr:hover { background: var(--ink-3); }
 .tree { list-style: none; margin: 0; padding: 0; font-size: .78rem; }
 .tree li { display: flex; align-items: center; gap: 4px; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
 .tree .tname { flex: 1; color: var(--text-2); }
+.tree .tref { margin-left: 4px; padding: 0 4px; border: 1px solid var(--line); border-radius: 3px; font-size: .68rem; color: var(--text-3); }
 .tree button { padding: 1px 6px; font-size: .75rem; background: transparent; border: 1px solid transparent; color: var(--text-3); }
 .tree button:hover { border-color: var(--line); color: var(--text); }
 

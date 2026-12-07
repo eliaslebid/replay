@@ -22,7 +22,8 @@ against you.
   research detectors by fixtures
 - **A DXY pane and SMT divergence** — the dollar index under the candles on the same
   time axis and clock, and a mark where the pair takes a swing while the index holds
-  its matching extreme
+  its matching extreme; the drawing tools work on the index pane too, and what is drawn
+  there stays with the index under every pair
 - **Five TradingView indicators** — AG FX - Watermark, WICK.ED Fractals and three BTA
   Trading scripts (AM / PM, Sessions / Opens, Ranges), with their own inputs and a
   settings dialog; credits in `assets/js/THIRD-PARTY-NOTICES.txt`

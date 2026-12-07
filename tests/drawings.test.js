@@ -16,6 +16,19 @@ test("serialize keeps madeAt (the replay bar time the drawing was made at)", () 
   assert.equal(JSON.parse(JSON.stringify(Dr.serialize(ov))).madeAt, null);
 });
 
+test("serialize keeps the reference-pane flag, and only when it is true", () => {
+  assert.equal(Dr.serialize(Object.assign({}, ov, { ref: true })).ref, true);
+  assert.equal("ref" in Dr.serialize(ov), false);
+  assert.equal("ref" in Dr.serialize(Object.assign({}, ov, { ref: "DXY" })), false);
+  assert.equal("ref" in Dr.serialize(Object.assign({}, ov, { ref: false })), false);
+});
+
+test("pointRangeText is the move in points and percent of the first price", () => {
+  assert.equal(Dr.pointRangeText(104.5, 104.625, 3), "+0.125 (+0.12%)");
+  assert.equal(Dr.pointRangeText(104.625, 104.5, 3), "\u22120.125 (\u22120.12%)");
+  assert.equal(Dr.pointRangeText(0, 1, 2), "+1.00 (+0.00%)");
+});
+
 test("apply(remove) drops only that drawing; an unknown op throws", () => {
   const a = { id: "a" }, b = { id: "b" };
   assert.deepEqual(Dr.apply([a, b], { op: "remove", before: a, after: null }), [b]);

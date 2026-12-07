@@ -340,6 +340,7 @@ test("import rejects hostile or malformed orders, drawings, prop and ids, and st
     "drawing id not a string": (s) => { s.drawings.EURUSD[0].id = 7; },
     "drawing name not a string": (s) => { s.drawings.EURUSD[0].name = null; },
     "drawing points not an array": (s) => { s.drawings.EURUSD[0].points = "x"; },
+    "drawing ref not a boolean": (s) => { s.drawings.EURUSD[0].ref = "DXY"; },
     "prop not an object": (s) => { s.prop = "x"; },
     "prop daily zero": (s) => { s.prop.dailyLossPct = 0; },
     "prop max above 1": (s) => { s.prop.maxLossPct = 5; },
