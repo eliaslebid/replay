@@ -70,6 +70,7 @@ button > .ic:only-child { margin: auto; }
 .ui-item.is-danger { color: var(--dn); }
 .ui-item .ui-label { flex: 1 1 auto; }
 .ui-item .ui-hint { color: var(--t3); font-size: 11px; }
+.ui-item:hover:not(:disabled) .ui-hint, .ui-item:focus-visible .ui-hint { color: var(--t2); }   /* --t3 is under 4.5:1 on the hovered row's --c3 */
 .ui-item .ui-check { color: var(--am); width: 14px; flex: none; }
 .ui-head { padding: 8px 10px 4px; font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--t3); }
 .ui-sep { height: 1px; margin: 6px 0; background: var(--ln); }
@@ -77,6 +78,7 @@ button > .ic:only-child { margin: auto; }
 
 /* --- date ---------------------------------------------------------------------- */
 .ui-date { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.ui-date[hidden] { display: none; }
 .ui-date .ui-ic { color: var(--t3); }
 .ui-date[aria-expanded="true"], .ui-color[aria-expanded="true"] { border-color: var(--am); }
 .ui-cal { width: 252px; }
@@ -89,6 +91,7 @@ button > .ic:only-child { margin: auto; }
 .ui-day { height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--t1); font: 12px var(--ff); cursor: pointer; }
 .ui-day:hover:not(:disabled), .ui-day:focus-visible { background: var(--c3); outline: 0; }
 .ui-day.is-out { color: var(--t3); }
+.ui-day.is-out:hover:not(:disabled), .ui-day.is-out:focus-visible { color: var(--t2); }   /* on --c3, --t3 is under 4.5:1 */
 .ui-day:disabled { opacity: .35; cursor: not-allowed; }
 .ui-day.is-on, .ui-day.is-on:hover:not(:disabled), .ui-day.is-on:focus-visible { background: var(--am); color: var(--am-ink); font-weight: 600; }
 .ui-day.is-on:focus-visible { box-shadow: 0 0 0 2px var(--pop), 0 0 0 4px var(--t1); }

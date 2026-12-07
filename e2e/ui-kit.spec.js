@@ -3399,6 +3399,8 @@ test("release: every text colour token meets 4.5:1 on every surface it sits on, 
           if (r < 4.5) out.push(t + " on " + s + ": " + r.toFixed(2));
         }
       }
+      // --c3 is a hovered row or a pressed segment: the text on it is --t1 or --t2 (a muted --t3 hint goes --t2 there)
+      for (const t of ["--t1", "--t2"]) { const r = ratio(t, "--c3"); if (r < 4.5) out.push(t + " on --c3: " + r.toFixed(2)); }
       probe.remove();
       return out;
     });
@@ -3525,3 +3527,229 @@ for (const lay of [{ w: 1280, h: 800, n: 1 }, { w: 1440, h: 900, n: 1 }, { w: 12
     expect(inside(g.bar, g.host), "inside its chart").toBe(true);
   });
 }
+
+/* ==========================================================================
+   The final review's findings — the kit (A1–A12).
+   ========================================================================== */
+// The accessibility tree as the browser exposes it: the node's computed name and description.
+async function axOf(page, sel) {
+  const cdp = await page.context().newCDPSession(page);
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector: sel });
+  const r = await cdp.send("Accessibility.getPartialAXTree", { nodeId, fetchRelatives: false });
+  await cdp.detach();
+  const n = r.nodes[0];
+  return { name: (n.name && n.name.value) || "", desc: (n.description && n.description.value) || "" };
+}
+// A page with the kit and a scratch box to put controls in.
+async function scratch(page, html) {
+  await open(page, "/app/sessions/");
+  await R(page, (h) => { const w = document.createElement("div"); w.id = "scratch"; w.innerHTML = h; document.body.prepend(w); }, html);
+  await page.waitForTimeout(50);   // the kit enhances what arrives on its observer
+}
+
+test("a control keeps its accessible name and description while the kit holds its title as a tooltip: at rest, hovered and focused from the keyboard", async ({ page }) => {
+  await open(page);
+  await R(page, () => {   // an icon button named by its title alone
+    const b = document.createElement("button");
+    b.id = "axTitleOnly"; b.title = "Only a title"; b.style.cssText = "position:fixed;left:300px;top:300px;width:24px;height:24px;z-index:99";
+    document.body.appendChild(b);
+  });
+  for (const sel of ["#next1", '.ui-select[data-for="riskBase"]', "#axTitleOnly"]) {
+    const rest = await axOf(page, sel);
+    expect(rest.name + rest.desc, sel + " at rest").not.toBe("");
+    await page.hover(sel);
+    expect(await R(page, (s) => document.querySelector(s).hasAttribute("data-tip-held"), sel), sel + " held").toBe(true);
+    expect(await axOf(page, sel), sel + " hovered").toEqual(rest);
+    await page.mouse.move(700, 450);
+    expect(await axOf(page, sel), sel + " after the pointer left").toEqual(rest);
+    await page.keyboard.press("Shift");
+    await R(page, (s) => document.querySelector(s).focus(), sel);
+    expect(await R(page, (s) => document.querySelector(s).matches(":focus-visible") && document.querySelector(s).hasAttribute("data-tip-held"), sel), sel + " focused and held").toBe(true);
+    expect(await axOf(page, sel), sel + " focused").toEqual(rest);
+    await R(page, () => document.activeElement.blur());
+  }
+  expect(await axOf(page, "#next1")).toEqual({ name: "Next bar", desc: "Reveal the next bar (N or →)" });
+  expect((await axOf(page, "#axTitleOnly")).name).toBe("Only a title");
+});
+
+test("a form's reset repaints its dropdown, date and colour buttons", async ({ page }) => {
+  await scratch(page, '<form><select id="zs" aria-label="zs"><option>a</option><option>b</option></select>' +
+    '<input type="date" id="zd" value="2025-01-02" aria-label="zd"><input type="color" id="zc" value="#3fc088" aria-label="zc"></form>');
+  const btns = () => R(page, () => ["zs", "zd", "zc"].map((id) => document.getElementById(id)._ui.button.getAttribute("aria-label")));
+  const before = await btns();
+  await R(page, () => { document.getElementById("zs").value = "b"; document.getElementById("zd").value = "2025-02-03"; document.getElementById("zc").value = "#ffffff"; });
+  expect(await btns()).not.toEqual(before);
+  await R(page, () => document.querySelector("#scratch form").reset());
+  await expect.poll(btns).toEqual(before);
+});
+
+test("a list whose chosen option is disabled puts the focus on the next enabled row, and the keys work from there", async ({ page }) => {
+  await scratch(page, '<select id="zs" aria-label="zs"><option disabled selected>a</option><option>b</option><option>c</option></select>');
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await expect(page.locator(".ui-pop [role=option]:focus")).toHaveText("b");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".ui-pop [role=option]:focus")).toHaveText("c");
+});
+
+test("picking the day or the colour a control already holds fires no input and no change; another one fires each once", async ({ page }) => {
+  await scratch(page, '<input type="date" id="zd" value="2025-01-15" aria-label="zd"><input type="color" id="zc" value="#3fc088" aria-label="zc">');
+  await R(page, () => { window.__ev = []; for (const id of ["zd", "zc"]) for (const t of ["input", "change"]) document.getElementById(id).addEventListener(t, () => window.__ev.push(id + " " + t)); });
+  await page.locator('.ui-date[data-for="zd"]').click();
+  await page.locator('.ui-day[data-iso="2025-01-15"]').click();
+  await page.locator('.ui-color[data-for="zc"]').click();
+  await page.locator('.ui-pal-grid .ui-sw[data-c="#3fc088"]').click();
+  await page.locator('.ui-color[data-for="zc"]').click();
+  await page.locator(".ui-hex").fill("3FC088");
+  await page.locator(".ui-hex").press("Enter");
+  expect(await R(page, () => window.__ev)).toEqual([]);
+  await page.locator('.ui-date[data-for="zd"]').click();
+  await page.locator('.ui-day[data-iso="2025-01-16"]').click();
+  await page.locator('.ui-color[data-for="zc"]').click();
+  await page.locator('.ui-pal-grid .ui-sw[data-c="#74aceb"]').click();
+  expect(await R(page, () => window.__ev)).toEqual(["zd input", "zd change", "zc input", "zc change"]);
+});
+
+test("a popover whose control leaves the page closes, and nothing fires on the control that is gone", async ({ page }) => {
+  const errors = watchErrors(page);
+  await scratch(page, '<select id="zs" aria-label="zs"><option>a</option><option>b</option></select>');
+  await R(page, () => { window.__ch = 0; document.getElementById("zs").addEventListener("change", () => window.__ch++); });
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await expect(page.locator(".ui-pop")).toHaveCount(1);
+  await R(page, () => document.getElementById("scratch").remove());
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  expect(await R(page, () => window.__ch)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("an open list closes when its select's options are rebuilt; opened again it shows the new ones", async ({ page }) => {
+  await scratch(page, '<select id="zs" aria-label="zs"><option>a</option><option>b</option></select>');
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await expect(page.locator(".ui-pop [role=option]")).toHaveText(["a", "b"]);
+  await R(page, () => { document.getElementById("zs").innerHTML = "<option>x</option><option>y</option><option>z</option>"; });
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await expect(page.locator('.ui-select[data-for="zs"]')).toBeFocused();
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await expect(page.locator(".ui-pop [role=option]")).toHaveText(["x", "y", "z"]);
+  await page.keyboard.press("Escape");
+  // a value set by code while the list is open leaves it open
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await R(page, () => { document.getElementById("zs").value = "y"; });
+  await page.waitForTimeout(50);
+  await expect(page.locator(".ui-pop")).toHaveCount(1);
+});
+
+test("a question asked over an open dropdown closes the dropdown: one Escape answers it", async ({ page }) => {
+  await open(page);
+  await page.locator('.ui-select[data-for="riskBase"]').click();
+  await expect(page.locator(".ui-pop")).toHaveCount(1);
+  const yes = R(page, () => window.UI.confirm({ title: "Sure?" }));
+  await expect(page.locator("dialog.ui-ask[open]")).toBeVisible();
+  await expect(page.locator(".ui-pop")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(await yes).toBe(false);
+});
+
+test("an option's label attribute is what the button and the list show", async ({ page }) => {
+  await scratch(page, '<select id="zs" aria-label="zs"><option value="1" label="Short">A much longer text</option><option value="2">Two</option></select>' +
+    '<select id="zg" aria-label="zg" data-ui="seg"><option value="a" label="A">Alpha</option><option value="b">Beta</option></select>');
+  await expect(page.locator('.ui-select[data-for="zs"] .ui-label')).toHaveText("Short");
+  await page.locator('.ui-select[data-for="zs"]').click();
+  await expect(page.locator(".ui-pop [role=option]")).toHaveText(["Short", "Two"]);
+  await page.keyboard.press("Escape");
+  await expect(page.locator('.ui-seg[data-for="zg"] button')).toHaveText(["A", "Beta"]);
+});
+
+test("the date button follows hidden and the value attribute; the colour button drops a title its input lost", async ({ page }) => {
+  await scratch(page, '<input type="date" id="zd" value="2025-01-02" aria-label="zd"><input type="color" id="zc" value="#3fc088" aria-label="zc" title="Line colour">');
+  const date = page.locator('.ui-date[data-for="zd"]'), col = page.locator('.ui-color[data-for="zc"]');
+  await expect(date).toBeVisible();
+  await R(page, () => { document.getElementById("zd").hidden = true; });
+  await expect(date).toBeHidden();
+  await R(page, () => { document.getElementById("zd").hidden = false; document.getElementById("zd").setAttribute("value", "2025-03-04"); });
+  await expect(date).toBeVisible();
+  await expect(date).toHaveAttribute("aria-label", "zd: Tue 4 Mar 2025");
+  await expect(col).toHaveAttribute("title", "Line colour");
+  await R(page, () => document.getElementById("zc").removeAttribute("title"));
+  await expect.poll(() => col.evaluate((b) => b.getAttribute("title") || b.getAttribute("data-tip"))).toBeNull();
+});
+
+test("the chosen day and the current swatch say so beyond their colour; Home and End go to the week's ends, inside the data", async ({ page }) => {
+  await scratch(page, '<input type="date" id="zd" value="2025-01-15" min="2025-01-02" max="2025-02-20" aria-label="zd"><input type="color" id="zc" value="#3fc088" aria-label="zc">');
+  await page.locator('.ui-date[data-for="zd"]').click();
+  await expect(page.locator('.ui-day[aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.locator('.ui-day[aria-pressed="true"]')).toHaveAttribute("data-iso", "2025-01-15");
+  const at = () => R(page, () => document.activeElement.getAttribute("data-iso"));
+  expect(await at()).toBe("2025-01-15");       // a Wednesday
+  await page.keyboard.press("Home");
+  expect(await at()).toBe("2025-01-13");
+  await page.keyboard.press("End");
+  expect(await at()).toBe("2025-01-19");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");        // the week of the 5th: Monday the 30th of December is outside the data
+  await page.keyboard.press("Home");
+  expect(await at()).toBe("2025-01-02");
+  await page.keyboard.press("Escape");
+  await page.locator('.ui-color[data-for="zc"]').click();
+  await expect(page.locator('.ui-pal-grid .ui-sw[data-c="#3fc088"]')).toHaveAttribute("aria-label", "#3fc088, current");
+  await expect(page.locator('.ui-pal-grid .ui-sw[data-c="#74aceb"]')).toHaveAttribute("aria-label", "#74aceb");
+  await page.keyboard.press("Escape");
+});
+
+test("a date with no value and no bounds opens on the month of today where the user is, not in UTC", async ({ browser }) => {
+  const ctx = await browser.newContext({ timezoneId: "Pacific/Kiritimati" });   // UTC+14
+  const page = await ctx.newPage();
+  await page.goto("/app/sessions/");
+  await page.clock.setFixedTime(new Date("2025-06-30T12:00:00Z"));   // already the 1st of July in Kiritimati
+  await R(page, () => { const i = document.createElement("input"); i.type = "date"; i.id = "zd"; i.setAttribute("aria-label", "zd"); document.body.prepend(i); });
+  await page.locator('.ui-date[data-for="zd"]').click();
+  await expect(page.locator(".ui-cal-title")).toHaveText("July 2025");
+  await ctx.close();
+});
+
+test("text on a hovered row's --c3 meets 4.5:1 in both themes: a list hint, a day outside the month, an indicator's parameter, the current tool", async ({ page }) => {
+  await open(page);
+  for (const theme of ["dark", "light"]) {
+    await R(page, (t) => document.documentElement.setAttribute("data-theme", t), theme);
+    const ratioOf = (sel) => R(page, (q) => {
+      const parse = (c) => c.match(/[\d.]+/g).map(Number);
+      const lum = (c) => { const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+      const n = document.querySelector(q);
+      let bg = null;
+      for (let e = n; e && !bg; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.length < 4 || c[3] === 1) bg = c; }
+      const a = lum(parse(getComputedStyle(n).color)), b = lum(bg);
+      return (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+    }, sel);
+    // a list row with a hint
+    await R(page, () => window.UI.menu(document.getElementById("keysBtn"), [{ label: "Row", hint: "a hint" }, { label: "Other" }]));
+    await page.locator(".ui-pop .ui-item", { hasText: "Row" }).hover();
+    await page.waitForTimeout(250);
+    expect(await ratioOf(".ui-pop .ui-item .ui-hint"), theme + " hint").toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+    // a day of the next month in the calendar
+    await page.locator('.ui-date[data-for="start"]').click();
+    const out = page.locator(".ui-day.is-out:not(:disabled)").first();
+    if (await out.count()) {
+      await out.hover();
+      await page.waitForTimeout(250);
+      expect(await R(page, () => { const n = document.querySelector(".ui-day.is-out:hover"); return !!n; }), theme + " hovered day").toBe(true);
+      expect(await ratioOf(".ui-day.is-out:hover"), theme + " day outside the month").toBeGreaterThanOrEqual(4.5);
+    }
+    await page.keyboard.press("Escape");
+    // an indicator row with a parameter
+    await page.click("#indBtn");
+    const row = page.locator(".ui-ind .irow:not(.is-off)", { has: page.locator(".irow-param") }).first();
+    await row.hover();
+    await page.waitForTimeout(250);
+    expect(await R(page, () => !!document.querySelector(".ui-ind .irow:hover .irow-param")), theme + " hovered row").toBe(true);
+    expect(await ratioOf(".ui-ind .irow:hover .irow-param"), theme + " indicator parameter").toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+    // the tool in use, hovered in its flyout
+    await page.click('.rail button[data-flyout="lines"]');
+    await page.locator('#flyout button[data-pick][aria-current="true"]').first().hover();
+    await page.waitForTimeout(250);
+    expect(await ratioOf('#flyout button[data-pick][aria-current="true"]'), theme + " current tool").toBeGreaterThanOrEqual(4.5);
+    await page.keyboard.press("Escape");
+  }
+});

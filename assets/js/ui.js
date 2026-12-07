@@ -169,9 +169,17 @@
       }
       if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
       p.anchor.setAttribute("aria-expanded", "false");
+      if (!open) gone.disconnect();
       if (p.onClose) p.onClose();
-      if (refocus) p.anchor.focus();
+      if (refocus && p.anchor.isConnected) p.anchor.focus();
     }
+    /* A popover lives as long as its control: when an anchor leaves the page, its popover (and any
+       nested in it) closes, so a pick can never reach a control that is gone. */
+    var gone = new root.MutationObserver(function () {
+      var p, cut = null;
+      for (p = open; p; p = p.parent) if (!p.anchor.isConnected) cut = p;
+      if (cut) while (open && open !== cut.parent) closePopover(false);
+    });
     function popover(anchor, content, opts) {
       var pop = el("div", "ui-pop" + (opts && opts.cls ? " " + opts.cls : "")), r, at, home = null, parent = null;
       /* Nesting (a dropdown in the indicators panel): a popover whose anchor sits inside the open one
@@ -194,6 +202,7 @@
       pop.style.top = at.top + "px";
       open = { el: pop, anchor: anchor, onClose: opts && opts.onClose, home: home, content: content, parent: parent };
       anchor.setAttribute("aria-expanded", "true");
+      gone.observe(doc.body, { childList: true, subtree: true });
       return pop;
     }
     doc.addEventListener("pointerdown", function (e) {
@@ -266,8 +275,15 @@
     }
 
     /* ---- select ------------------------------------------------------------ */
+    /* The button repaints when code sets value or selectedIndex, on input / change, when the options
+       or their attributes change and when the form resets. Setting option.selected is not heard:
+       code that does it calls sel._ui.paint() after. */
+    function optionsSig(sel) {
+      return Array.prototype.map.call(sel.options, function (o) {
+        return o.value + "\u0001" + o.label + "\u0001" + o.hidden + "\u0001" + o.disabled; }).join("\u0002");
+    }
     function select(sel) {
-      var btn, lab, slot = null, chip = null;
+      var btn, lab, slot = null, chip = null, shown = null;
       if (sel._ui || sel.multiple || sel.hasAttribute("data-ui-native")) return;
       if (sel.getAttribute("data-ui") === "seg") { segmented(sel); return; }   // data-ui="seg": every option on show, one pressed
       btn = el("button", "ui-select");
@@ -290,7 +306,9 @@
       claim(sel, btn);
       function paint() {
         var o = sel.options[INDEX.get.call(sel)], name = nameOf(sel);
-        lab.textContent = o ? o.textContent : "";
+        // Options rebuilt under an open list: its rows would pick by stale indices, so it closes.
+        if (open && open.anchor === btn && optionsSig(sel) !== shown) closePopover(open.el.contains(doc.activeElement));
+        lab.textContent = o ? o.label : "";
         if (slot) slot.innerHTML = o && root.Icons ? root.Icons.svg(o.getAttribute("data-icon")) : "";
         btn.disabled = sel.disabled;
         btn.hidden = sel.hidden;
@@ -299,13 +317,13 @@
         btn.setAttribute("aria-label", name ? name + ": " + lab.textContent : lab.textContent);
       }
       function show() {
-        var items = [], group = null, sel0 = INDEX.get.call(sel), name = nameOf(sel), i, o, l;
+        var items = [], group = null, sel0 = INDEX.get.call(sel), name = nameOf(sel), i, o, l, rows, at;
         if (open && open.anchor === btn) { closePopover(true); return; }
         for (i = 0; i < sel.options.length; i++) {
           o = sel.options[i];
           if (o.hidden) continue;
           if (o.parentNode.tagName === "OPTGROUP" && o.parentNode !== group) { group = o.parentNode; items.push({ heading: group.label }); }
-          items.push({ label: o.textContent, index: i, checked: i === sel0, disabled: o.disabled, icon: o.getAttribute("data-icon") });
+          items.push({ label: o.label, index: i, checked: i === sel0, disabled: o.disabled, icon: o.getAttribute("data-icon") });
         }
         l = list(items, function (it) {
           closePopover(true);
@@ -315,7 +333,12 @@
         }, "listbox");
         if (name) l.el.setAttribute("aria-label", name);
         popover(btn, l.el, { cls: "ui-menu" });
-        l.focus(Math.max(0, items.filter(function (it) { return !it.heading; }).map(function (it) { return it.index; }).indexOf(sel0)));
+        shown = optionsSig(sel);
+        // The focus goes to the chosen row, or the next enabled one when that cannot take it.
+        rows = items.filter(function (it) { return !it.heading; });
+        at = rows.map(function (it) { return it.index; }).indexOf(sel0);
+        if (at < 0 || rows[at].disabled) at = api.nextIndex(rows, at, 1);
+        l.focus(at);
       }
       shadow(sel, "value", VALUE, paint);
       shadow(sel, "selectedIndex", INDEX, paint);
@@ -350,7 +373,7 @@
         btns = [];
         for (i = 0; i < sel.options.length; i++) {
           o = sel.options[i];
-          b = el("button", null, o.textContent);
+          b = el("button", null, o.label);
           b.type = "button";
           b.setAttribute("role", "radio");
           b.setAttribute("data-value", o.value);
@@ -362,7 +385,7 @@
       }
       function paint() {
         var cur = INDEX.get.call(sel), name = nameOf(sel), s = Array.prototype.map.call(sel.options, function (o) {
-          return o.value + "\u0001" + o.textContent + "\u0001" + o.hidden; }).join("\u0002");
+          return o.value + "\u0001" + o.label + "\u0001" + o.hidden; }).join("\u0002");
         if (s !== sig) { sig = s; build(); }
         btns.forEach(function (b, i) {
           b.setAttribute("aria-checked", String(i === cur));
@@ -420,6 +443,15 @@
       var n = scope.querySelectorAll(NATIVE), i;
       for (i = 0; i < n.length; i++) upgrade(n[i]);
     }
+    /* A form's reset puts its controls back without an event a control can hear: once it has run,
+       every kit control of the form repaints. */
+    doc.addEventListener("reset", function (e) {
+      var f = e.target;
+      setTimeout(function () {
+        if (e.defaultPrevented || !f.elements) return;
+        Array.prototype.forEach.call(f.elements, function (n) { if (n._ui) n._ui.paint(); });
+      }, 0);
+    }, true);
     function auto() {
       enhance(doc);
       new MutationObserver(function (muts) {
@@ -452,12 +484,14 @@
       function paint() {
         lab.textContent = api.dateLabel(IVALUE.get.call(inp)) || "Pick a date";
         btn.disabled = inp.disabled;
+        btn.hidden = inp.hidden;
         btn.setAttribute("aria-label", (nameOf(inp) || "Date") + ": " + lab.textContent);
       }
       function show() {
-        var cur, y, m, box, pop;
+        var cur, y, m, box, pop, now;
         if (open && open.anchor === btn) { closePopover(true); return; }
-        cur = api.parseIso(inp.value) || api.parseIso(inp.max) || api.parseIso(new Date().toISOString().slice(0, 10));
+        now = new Date();   // today where the user is, not in UTC
+        cur = api.parseIso(inp.value) || api.parseIso(inp.max) || { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
         cur = api.parseIso(api.clampIso(api.isoDate(cur.y, cur.m, cur.d), inp.min, inp.max)) || cur;   // a value outside the data opens on the nearest month with days
         y = cur.y; m = cur.m;
         box = el("div", "ui-cal");
@@ -485,6 +519,7 @@
             b.disabled = c.disabled;
             b.setAttribute("data-iso", c.iso);
             b.setAttribute("aria-label", api.dateLabel(c.iso));
+            b.setAttribute("aria-pressed", String(c.iso === inp.value));   // the chosen day says so, not by its colour alone
             grid.appendChild(b);
           });
           box.appendChild(head);
@@ -501,23 +536,30 @@
           draw(api.isoDate(y, m, 1));
         }
         box.addEventListener("click", function (e) {
-          var b = e.target.closest ? e.target.closest(".ui-day") : null;
+          var b = e.target.closest ? e.target.closest(".ui-day") : null, iso;
           if (!b || b.disabled) return;
+          iso = b.getAttribute("data-iso");
           closePopover(true);
-          inp.value = b.getAttribute("data-iso");
+          if (iso === IVALUE.get.call(inp)) return;   // the day it already holds: no change, as the browser's own
+          inp.value = iso;
           fire(inp);
         });
         box.addEventListener("keydown", function (e) {
-          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, p, t, iso;
+          var d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key], b = doc.activeElement, ends = e.key === "Home" || e.key === "End", p, t, iso;
           if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); e.stopPropagation(); step(e.key === "PageUp" ? -1 : 1); return; }
           if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); return; }
           if (e.key === "Tab") { e.preventDefault(); e.stopPropagation(); closePopover(true); return; }
-          if (!d || !b || !b.getAttribute("data-iso")) return;
+          if ((!d && !ends) || !b || !b.getAttribute("data-iso")) return;
           e.preventDefault();
           e.stopPropagation();
           p = api.parseIso(b.getAttribute("data-iso"));
+          if (ends) {   // Home / End: the week's Monday / Sunday, or the nearest day of the data inside the week
+            d = (new Date(Date.UTC(p.y, p.m, p.d)).getUTCDay() + 6) % 7;
+            d = e.key === "Home" ? -d : 6 - d;
+          }
           t = new Date(Date.UTC(p.y, p.m, p.d + d));
           iso = api.isoDate(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+          if (ends) { iso = api.clampIso(iso, inp.min, inp.max); p = api.parseIso(iso); t = new Date(Date.UTC(p.y, p.m, p.d)); }
           if (api.clampIso(iso, inp.min, inp.max) !== iso) return;   // outside the data: focus stays where it is
           y = t.getUTCFullYear(); m = t.getUTCMonth();
           draw(iso);
@@ -531,7 +573,7 @@
       shadow(inp, "value", IVALUE, paint);
       inp.addEventListener("input", paint);
       inp.addEventListener("change", paint);
-      new MutationObserver(paint).observe(inp, { attributes: true, attributeFilter: ["disabled", "aria-label"] });
+      new MutationObserver(paint).observe(inp, { attributes: true, attributeFilter: ["disabled", "hidden", "value", "min", "max", "aria-label"] });
       btn.addEventListener("click", show);
       inp._ui = { button: btn, paint: paint };
       paint();
@@ -559,15 +601,19 @@
         var v = IVALUE.get.call(inp);
         sw.style.background = v;
         btn.disabled = inp.disabled;
-        if (inp.title) btn.title = inp.title;
+        if (inp.title) btn.title = inp.title; else btn.removeAttribute("title");
         btn.setAttribute("aria-label", (nameOf(inp) || "Colour") + ": " + v);
       }
-      function set(c) { inp.value = c; fire(inp); }
+      function set(c) {
+        if (api.hex(IVALUE.get.call(inp)) === c) return;   // the colour it already holds: no change, as the browser's own
+        inp.value = c;
+        fire(inp);
+      }
       function swatch(c, on) {
         var b = el("button", "ui-sw" + (on ? " is-on" : ""));
         b.type = "button";
         b.style.background = c;
-        b.setAttribute("aria-label", c);
+        b.setAttribute("aria-label", on ? c + ", current" : c);   // the current one says so, not by its ring alone
         b.setAttribute("data-c", c);
         return b;
       }
@@ -661,12 +707,35 @@
     var tip = null, tipFor = null, tipShown = "", tipTimer = null, tipWatch = null, pointer = null;
     var held = [], chain = [];
     var rm = root.Element.prototype.removeAttribute;
+    /* A held title still speaks: what the title gave the element stays in the accessibility tree.
+       An element with no name of its own (no aria-label, labelledby, label or text) keeps the title
+       as its name; any other keeps it as its description. data-tip-aria says which one is ours. */
+    function named(t) {
+      return !!(t.getAttribute("aria-label") || t.getAttribute("aria-labelledby") || (t.labels && t.labels.length) || (t.textContent || "").trim());
+    }
+    function speak(t, s) {
+      var own = t.getAttribute("data-tip-aria");
+      if (!own) {
+        if (!named(t)) own = "aria-label";
+        else if (!t.hasAttribute("aria-description") && !t.hasAttribute("aria-describedby")) own = "aria-description";
+        else return;
+        t.setAttribute("data-tip-aria", own);
+      }
+      t.setAttribute(own, s);
+    }
+    function unspeak(t) {
+      var own = t.getAttribute("data-tip-aria");
+      if (!own) return;
+      if (t.getAttribute(own) === t.getAttribute("data-tip")) rm.call(t, own);   // only what we wrote
+      rm.call(t, "data-tip-aria");
+    }
     function hold(t) {
       var s = t.getAttribute("title");
       if (!s) return;
       t.setAttribute("data-tip", s);
       t.setAttribute("data-tip-held", "1");
       rm.call(t, "title");
+      speak(t, s);
       if (held.indexOf(t) < 0) held.push(t);
       /* Removing an attribute that is not there is no mutation, so a page that clears a held title
          with removeAttribute can only be heard by listening on the element itself. */
@@ -680,6 +749,7 @@
       var i = held.indexOf(t);
       if (i >= 0) held.splice(i, 1);
       delete t.removeAttribute;
+      unspeak(t);
       rm.call(t, "data-tip-held");
       rm.call(t, "data-tip");
     }
@@ -772,6 +842,7 @@
 
     /* ---- confirm, prompt ----------------------------------------------------- */
     function ask(o, withField) {
+      while (open) closePopover(false);   // a question is modal: nothing it would cover stays open under it
       return new Promise(function (resolve) {
         var d = el("dialog", "ui-ask"), form = el("form"), acts = el("div", "ui-ask-acts"), field = null, done = false;
         var no = el("button", "btn-ghost", o.cancel || "Cancel"), yes = el("button", o.danger ? "btn-danger" : "btn-amber", o.ok || "OK");
