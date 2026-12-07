@@ -38,6 +38,21 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.9.1 — 7 December 2026</h2>
+        <p>An indicator legend on the chart, after TradingView's.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>The indicator legend</strong> at the top left of every chart, under the line with the candle's prices (and under the quick order on the chart that has it): a row for each indicator that is on, the app's own and the five TradingView ports, in the Indicators panel's order. With several charts each shows the same rows, and an action on one applies to all of them. See <a href="../docs/#legend">The legend on the chart</a>.</li>
+          <li><strong>Icon buttons on each row</strong>, shown on hover or keyboard focus, with tooltips: the eye hides or shows the indicator; the gear opens a port's settings dialog, or the Indicators panel at that indicator's switch, as a double-click on the name does; the bin switches it off and keeps its settings; ⋯, or a right-click on the row, opens a menu with <em>Settings…</em>, <em>Reset settings</em> and <em>Apply site preset</em> (ports only, the preset where there is one, both saved at once), <em>Hide</em> or <em>Show</em>, and <em>Remove</em>.</li>
+          <li><strong>Values beside the name</strong> at the candle under the crosshair, or the newest candle without one: the EMA and VWAP there, and the two numbers of <em>WICK.ED Fractals</em> (1 or 0 for a down-fractal on that candle, then for an up-fractal), as TradingView prints them.</li>
+          <li><strong>Hidden, as a state of its own.</strong> A hidden indicator stays on and keeps its row, greyed, but is not drawn, and it is still hidden after a reload.</li>
+          <li><strong>A chevron</strong> under the rows folds the list to the number of indicators and unfolds it; it stays folded with the session.</li>
+        </ul>
+        <h3>Notes</h3>
+        <ul>
+          <li>A session now also keeps which indicators are hidden and whether the legend is folded. Sessions from 0.9.0 and earlier open with every indicator shown and the legend unfolded.</li>
+        </ul>
+        
         <h2>0.9.0 — 7 December 2026</h2>
         <p>A new look for the workspace, the Sessions page and the Analytics page.</p>
         <h3>Changed</h3>
