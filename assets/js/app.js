@@ -2029,10 +2029,12 @@
     { group: "Price action", key: "fvg", id: "indFvg", name: "Fair value gaps", dot: "--am",
       params: [{ key: "fvgFilled", id: "indFvgFilled", type: "checkbox", label: "filled", name: "Include filled gaps" }] },
     { group: "Price action", key: "structure", id: "indStructure", name: "Swings, BOS and MSS", dot: "--t2",
-      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength" },
-        { key: "terms", id: "indTerms", type: "checkbox", label: "terms", name: "Term levels (ITH / LTH)" },
-        { key: "termsAnchor", id: "indTermsAnchor", type: "select", ui: "seg", label: "LTH", name: "LTH anchor",
-          title: "The timeframe whose gaps make a long-term high or low", options: [["auto", "Auto"], ["D", "D1"], ["W", "W1"], ["M", "MN"]] }] },
+      params: [{ key: "swing", id: "indSwing", type: "number", min: 1, max: 5, step: 1, label: "strength", name: "Swing strength",
+        title: "Also the swings the term levels are made of" }] },
+    // the anchor's options are syncAnchorMenu's: Auto, then every timeframe from M5 up
+    { group: "Price action", key: "terms", id: "indTerms", name: "Term levels (ITH / LTH)", dot: "--t3",
+      params: [{ key: "termsAnchor", id: "indTermsAnchor", type: "select", label: "LTH", name: "LTH anchor",
+        title: "The timeframe whose gaps make a long-term high or low", options: [["auto", "Auto"]] }] },
     { group: "Lines", key: "ema", id: "indEma", name: "EMA", dot: "--bl",
       params: [{ key: "emaLen", id: "indEmaLen", type: "number", min: 2, max: 400, step: 1, label: "length", name: "EMA length" }] },
     { group: "Lines", key: "vwap", id: "indVwap", name: "VWAP", dot: "--up" },
@@ -2115,18 +2117,25 @@
     while (j >= 0 && v.context[j].time >= from) j--;
     return v.context.slice(j + 1).concat(head);
   }
-  /* Term levels: the anchor unit of a pane (Auto: up to H1 → D, up to H4 → W, D1 → M; none
-     from W1 up, or when the chosen unit is not longer than the chart's), and its anchor
-     candles, folded from everything the pane has revealed (the M5 context, then the clock's
-     bars to the cursor). The last of them is still forming: it never closes, so it makes no
+  /* Term levels: the anchor timeframe of a pane and its anchor candles. The anchor is any
+     timeframe of M5 and up that is longer than the chart's (the context is M5, so nothing
+     shorter folds honestly). Auto, or a pick that is not longer than this chart: D1 up to
+     H1, W1 up to H12, MN on D1 and W1; an MN chart has nothing longer, so no LTHs. The
+     candles are folded from everything the pane has revealed (the M5 context, then the
+     clock's bars to the cursor); the last is still forming, so it never closes and makes no
      gap the classifier would credit (see IND.terms). Kept per pane until the cursor moves. */
-  var ANCHOR_SEC = { D: 86400, W: 604800, M: 2419200 };
-  function anchorUnit(v) {
-    var pick = session.prefs.ind.termsAnchor, u;
-    if (pick === "auto") u = v.tfSec <= 3600 ? "D" : v.tfSec <= 14400 ? "W" : v.tfSec <= 86400 ? "M" : null;
-    else u = pick;
-    return u && ANCHOR_SEC[u] > v.tfSec ? u : null;
+  function anchorTfs() { return D.timeframes("m5").filter(function (t) { return t.seconds >= 300; }); }
+  function tfById(id) { return anchorTfs().filter(function (t) { return t.id === id; })[0] || null; }
+  function autoTf(v) {
+    var id = v.tfSec <= 3600 ? "1d" : v.tfSec <= 43200 ? "1w" : v.tfSec <= 604800 ? "1M" : null;
+    var t = id && tfById(id);
+    return t && t.seconds > v.tfSec ? t : null;
   }
+  function anchorTf(v) {
+    var pick = tfById(session.prefs.ind.termsAnchor);
+    return pick && pick.seconds > v.tfSec ? pick : autoTf(v);
+  }
+  function anchorUnit(v) { var t = anchorTf(v); return t ? T.unitOf(t) : null; }
   function anchorBars(v) {
     var u = anchorUnit(v);
     if (!u) return null;
@@ -2142,8 +2151,11 @@
     function add(name, bars, params) { out = out.concat(IND.run(name, bars, params)); }
     var candles = v.display.slice(-IND_CANDLES), intraday = typeof v.unit === "number";
     if (on.fvg) add("fvg", candles, { showFilled: on.fvgFilled });
-    if (on.structure) {
-      add("structure", candles, on.terms ? { strength: on.swing, terms: true, anchorBars: anchorBars(v) } : { strength: on.swing });
+    // Term levels go with the swings when both are on, and stand alone when only they are.
+    if (on.structure || on.terms) {
+      var sp = { strength: on.swing };
+      if (on.terms) { sp.terms = true; sp.anchorBars = anchorBars(v); sp.termsOnly = !on.structure; }
+      add("structure", candles, sp);
     }
     if (on.ema) add("ema", candles, { length: on.emaLen });
     if (on.vwap && intraday && paneHasVolume(v)) add("vwap", candles, {});
@@ -2219,8 +2231,8 @@
     TVS.LIST.forEach(function (x) { $("tvOn-" + x.id).checked = session.prefs.tv[x.id].on; });
     Object.keys(IND_BOXES).forEach(function (k) { $(IND_BOXES[k]).checked = !!on[k]; });
     Object.keys(IND_NUMS).forEach(function (k) { if (document.activeElement !== $(IND_NUMS[k])) $(IND_NUMS[k]).value = on[k]; });
-    Object.keys(IND_SELS).forEach(function (k) { $(IND_SELS[k]).value = on[k]; });
-    $("indTermsAnchor").disabled = $("indTerms").disabled = !on.structure;
+    syncAnchorMenu();
+    $("indTermsAnchor").disabled = !on.terms;
     $("indVwap").disabled = !vol;
     if (vol) $("indVwap").removeAttribute("title"); else $("indVwap").title = "This instrument has no volume.";
     paintIndRows();
@@ -2240,6 +2252,22 @@
     $("indCount").textContent = n ? String(n) : "";
   }
   function indChanged() { save(); panes.forEach(drawIndicators); }
+  /* The anchor list: Auto, then every timeframe from M5 up; those not longer than the active
+     chart are greyed. "Auto" says what it picks here, and so does a pick this chart cannot use. */
+  function syncAnchorMenu() {
+    var sel = $("indTermsAnchor"), v = S, eff = autoTf(v), want = session.prefs.ind.termsAnchor;
+    var html = '<option value="auto">Auto' + (eff ? " (" + eff.label + ")" : " (none)") + "</option>";
+    anchorTfs().forEach(function (t) {
+      html += '<option value="' + t.id + '"' + (t.seconds > v.tfSec ? "" : " disabled") + ">" + t.label + "</option>";
+    });
+    if (sel.innerHTML !== html) sel.innerHTML = html;
+    // A pick this chart cannot use stays stored (a shorter chart uses it again) but reads Auto here.
+    var pick = tfById(want), used = !!pick && pick.seconds > v.tfSec;
+    sel.value = used ? want : "auto";
+    sel.title = pick && !used
+      ? pick.label + " is not longer than this chart, so Auto is used here."
+      : "The timeframe whose gaps make a long-term high or low";
+  }
   Object.keys(IND_SELS).forEach(function (k) {
     $(IND_SELS[k]).addEventListener("change", function () {
       var next = {}, v = this.value;

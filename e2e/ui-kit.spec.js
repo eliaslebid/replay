@@ -2259,7 +2259,7 @@ const indRows = (page) => R(page, () => [...document.querySelectorAll("#indMenu 
   .map((r) => r.querySelector(".irow-name").textContent.trim()));
 const indHeads = (page) => R(page, () => [...document.querySelectorAll("#indMenu .mh")].filter((h) => h.offsetWidth > 0).map((h) => h.textContent.trim()));
 const TV_ROWS = ["AG FX - Watermark", "WICK.ED Fractals", "BTA Trading Indicies AM / PM", "BTA Trading Sessions / Opens", "BTA Trading Ranges"];
-const ALL_ROWS = ["Asia range", "Prior day high / low", "Midnight open", "Fair value gaps", "Swings, BOS and MSS", "EMA", "VWAP", "SMT divergence (DXY)"].concat(TV_ROWS);
+const ALL_ROWS = ["Asia range", "Prior day high / low", "Midnight open", "Fair value gaps", "Swings, BOS and MSS", "Term levels (ITH / LTH)", "EMA", "VWAP", "SMT divergence (DXY)"].concat(TV_ROWS);
 
 test("the indicators panel: its eleven inputs are there before it opens; it opens under its button with groups, rows and switches; a switch draws and the chip counts", async ({ page }) => {
   await open(page);
@@ -2399,13 +2399,14 @@ test("the indicators panel holds term levels, held SMT levels and the five Tradi
   await page.click("#indBtn");
   expect(await R(page, () => window.ReplayTvSchema.LIST.map((x) => x.name))).toEqual(TV_ROWS);
   // the sub-options are parameters of their rows, with their full names for the screen reader
-  await expect(rowOf(page, "indStructure").locator("#indTerms")).toBeAttached();
-  await expect(rowOf(page, "indStructure").locator('.ui-seg[data-for="indTermsAnchor"]')).toBeVisible();
+  await expect(rowOf(page, "indTerms").locator('.ui-select[data-for="indTermsAnchor"]')).toBeVisible();
+  await expect(rowOf(page, "indStructure").locator(".irow-param")).toHaveCount(1);
+  await expect(rowOf(page, "indStructure").locator("#indSwing")).toHaveAttribute("title", "Also the swings the term levels are made of");
   await expect(rowOf(page, "indSmt").locator("#indSmtFollow")).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Term levels (ITH / LTH)" })).toHaveCount(1);
-  await expect(page.getByRole("radiogroup", { name: "LTH anchor" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /^LTH anchor: / })).toHaveCount(1);
   await expect(page.getByRole("checkbox", { name: "Follow held levels until taken" })).toHaveCount(1);
-  await expect(rowOf(page, "indStructure").locator("label[for=indTerms]")).toHaveText("terms");
+  await expect(rowOf(page, "indTerms").locator("label[for=indTermsAnchor]")).toHaveText("LTH");
   await expect(rowOf(page, "indSmt").locator("label[for=indSmtFollow]")).toHaveText("follow");
   // one TradingView row per port in main's order: dot, name, gear, switch at the right
   const tv = await R(page, () => window.ReplayTvSchema.LIST.map((x) => {
@@ -2443,46 +2444,41 @@ test("the indicators panel holds term levels, held SMT levels and the five Tradi
   await expect(page.locator("#indCount")).toHaveText(/^2\b/);
 });
 
-test("the LTH anchor is four segments that follow selectOption; terms and anchor are off while Swings is off; a crowded row wraps its parameters under the name", async ({ page }) => {
-  await open(page);
+test("the LTH anchor is a kit dropdown in the Term levels row that follows selectOption and upstream's option list; off while Term levels is off; a crowded row wraps its parameter under the name", async ({ page }) => {
+  await open(page, "/app/?sym=EURUSD&tf=4h&from=2025-03-03&at=100");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
   await page.click("#indBtn");
-  const seg = page.locator('#indMenu .ui-seg[data-for="indTermsAnchor"]');
-  await expect(seg.locator("button")).toHaveText(["Auto", "D1", "W1", "MN"]);
-  await expect(seg.locator('[aria-checked="true"]')).toHaveText("Auto");
-  await expect(page.locator("#indTermsAnchor")).toHaveAttribute("title", "The timeframe whose gaps make a long-term high or low");
-  // Swings is off: both are disabled, as in main
-  await expect(page.locator("#indStructure")).not.toBeChecked();
-  await expect(page.locator("#indTerms")).toBeDisabled();
-  await expect(page.locator("#indTermsAnchor")).toBeDisabled();
-  for (const b of await seg.locator("button").all()) await expect(b).toBeDisabled();
-  await page.check("#indStructure");
+  const btn = page.locator('#indMenu .ui-select[data-for="indTermsAnchor"]');
+  await expect(btn).toHaveText("Auto (W1)");
+  // Term levels is off: the anchor is disabled; Swings has no say any more
+  await expect(page.locator("#indTerms")).not.toBeChecked();
   await expect(page.locator("#indTerms")).toBeEnabled();
-  for (const b of await seg.locator("button").all()) await expect(b).toBeEnabled();
-  // the native select drives the segments, and a segment drives the select and the stored setting
-  await page.selectOption("#indTermsAnchor", "W");
-  await expect(seg.locator('[aria-checked="true"]')).toHaveText("W1");
-  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("W");
-  await seg.locator("button", { hasText: "MN" }).click();
-  await expect(page.locator("#indTermsAnchor")).toHaveValue("M");
-  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("M");
+  await expect(btn).toBeDisabled();
   await page.check("#indTerms");
+  await expect(btn).toBeEnabled();
   expect(await R(page, () => window.__replay.session.prefs.ind.terms)).toBe(true);
-  // the Swings row is too full for one line: its parameters go under the name, its switch stays on the name's line at the right
+  // the native select drives the button, and the stored setting follows
+  await page.selectOption("#indTermsAnchor", "1d");
+  await expect(btn).toHaveText("D1");
+  expect(await R(page, () => window.__replay.session.prefs.ind.termsAnchor)).toBe("1d");
+  // the title upstream sets is the button's tooltip text
+  await expect(page.locator("#indTermsAnchor")).toHaveAttribute("title", "The timeframe whose gaps make a long-term high or low");
+  await expect(btn).toHaveAttribute("title", "The timeframe whose gaps make a long-term high or low");
+  // the Term levels row is too full for one line: its parameter goes under the name, its switch stays on the name's line at the right
   const g = await R(page, () => {
-    const row = document.getElementById("indStructure").closest(".irow"), name = row.querySelector(".irow-name").getBoundingClientRect();
-    const sw = document.getElementById("indStructure").getBoundingClientRect(), seg = row.querySelector(".ui-seg").getBoundingClientRect(), r = row.getBoundingClientRect();
+    const row = document.getElementById("indTerms").closest(".irow"), name = row.querySelector(".irow-name").getBoundingClientRect();
+    const sw = document.getElementById("indTerms").getBoundingClientRect(), dd = row.querySelector(".ui-select").getBoundingClientRect(), r = row.getBoundingClientRect();
     const text = row.querySelector(".irow-text");
-    return { segBelow: seg.top >= name.bottom - 1, swLine: Math.abs((sw.top + sw.bottom) / 2 - (name.top + name.bottom) / 2) < 3,
-      swRight: r.right - sw.right < 16, segIn: seg.right <= r.right + 0.5, whole: text.scrollWidth <= text.clientWidth };
+    return { below: dd.top >= name.bottom - 1, swLine: Math.abs((sw.top + sw.bottom) / 2 - (name.top + name.bottom) / 2) < 3,
+      swRight: r.right - sw.right < 16, ddIn: dd.right <= r.right + 0.5, whole: text.scrollWidth <= text.clientWidth };
   });
-  expect(g).toEqual({ segBelow: true, swLine: true, swRight: true, segIn: true, whole: true });
+  expect(g).toEqual({ below: true, swLine: true, swRight: true, ddIn: true, whole: true });
   // a row with room keeps its parameter on its own line
   const fvg = await R(page, () => { const row = document.getElementById("indFvg").closest(".irow"), n = row.querySelector(".irow-name").getBoundingClientRect(),
     p = document.getElementById("indFvgFilled").getBoundingClientRect(); return Math.abs((p.top + p.bottom) / 2 - (n.top + n.bottom) / 2) < 3; });
   expect(fvg).toBe(true);
-  await page.uncheck("#indStructure");
-  await expect(page.locator("#indTerms")).toBeDisabled();
-  for (const b of await seg.locator("button").all()) await expect(b).toBeDisabled();
+  await page.uncheck("#indTerms");
+  await expect(btn).toBeDisabled();
 });
 
 /* The ranges dialog through the gear, with its values reset: the stored settings after an edit and Ok. */
