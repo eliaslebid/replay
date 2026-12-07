@@ -3137,6 +3137,15 @@
     else { chart.clearSelection(); $("posPlace").hidden = true; syncBar(); }
   });
 
+  /* Which control, if any, holds focus only because the mouse pressed it. Space there is still the
+     page's shortcut; Space on a control reached by Tab (or focused by code) is the control's own. */
+  var OWN_SPACE = "button, summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem], [role=option]";
+  var mouseFocus = null;
+  document.addEventListener("pointerdown", function (e) {
+    mouseFocus = e.target && e.target.closest ? e.target.closest(OWN_SPACE) : null;
+  }, true);
+  document.addEventListener("focusin", function (e) { if (e.target !== mouseFocus) mouseFocus = null; }, true);
+  function keyFocused(el) { return el !== mouseFocus; }
 
   document.addEventListener("keydown", function (e) {
     var tag = (e.target.tagName || "").toLowerCase();
@@ -3149,9 +3158,12 @@
     else if (e.key === "ArrowLeft" && e.shiftKey) { e.preventDefault(); stepBack(); }
     else if (k === "n" || e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
     else if (k === " " || e.key === "Spacebar") {
-      // Space presses a focused button, link, tab or switch (as Enter does below): the shortcut is
-      // for the page, not for a control that has its own Space.
-      if (e.target.closest && e.target.closest("button, a[href], summary, [role=button], [role=tab], [role=switch], [role=checkbox], [role=radio], [role=menuitem], [role=option]")) return;
+      // Space presses a button, tab or switch the keyboard is on (as Enter does below): there the
+      // shortcut gives way to the control's own Space. A button that merely kept focus after a
+      // mouse click is not pressed again (a second Space must never place a second order); the
+      // shortcut runs, as it always did.
+      var own = e.target.closest && e.target.closest(OWN_SPACE);
+      if (own && keyFocused(own)) return;
       e.preventDefault(); cycleSymbol(e.shiftKey ? -1 : 1);
     }
     else if (k === "p") { e.preventDefault(); toggleAuto(); }

@@ -3903,6 +3903,37 @@ test("Space on a focused button presses that button only; on the page it still s
   await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
 });
 
+test("Space after a mouse click on a button runs the shortcut and never presses the button again", async ({ page }) => {
+  await open(page);
+  await R(page, () => window.__replay.chartSymbol("GBPUSD"));
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("GBPUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  // a mouse click steps once and leaves the focus on the button; Space must not step again
+  await page.locator("#next1").click();
+  const after = await R(page, () => window.__replay.S.cursor);
+  expect(await R(page, () => document.activeElement.id)).toBe("next1");
+  await page.keyboard.press("Space");
+  await expect.poll(() => R(page, () => window.__replay.S.inst.symbol), { timeout: 30000 }).toBe("EURUSD");
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  expect(await R(page, () => window.__replay.S.cursor), "Space did not press Next again").toBe(after);
+  // the order button: one click places one order, Space afterwards places none
+  await page.locator("#enter").click();
+  await page.waitForTimeout(300);
+  const placed = await R(page, () => window.__replay.session.book.orders.length);
+  expect(placed).toBeGreaterThan(0);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(600);
+  expect(await R(page, () => window.__replay.session.book.orders.length), "no second order").toBe(placed);
+  // reached with Tab instead, the same button is pressed by Space
+  await page.locator("#next1").click();
+  const c = await R(page, () => window.__replay.S.cursor);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  expect(await R(page, () => document.activeElement.id)).toBe("next1");
+  await page.keyboard.press("Space");
+  await expect.poll(() => R(page, () => window.__replay.S.cursor)).toBe(c + 1);
+});
+
 for (const vp of [{ width: 800, height: 900 }, { width: 390, height: 844 }]) {
   test("at " + vp.width + " wide the toolbar's timeframe dropdown shows the timeframe in use, whole", async ({ page }) => {
     await page.setViewportSize(vp);
