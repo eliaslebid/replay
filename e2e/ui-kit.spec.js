@@ -2604,6 +2604,8 @@ test("the indicators chip counts only indicators that draw: one switched on but 
   await expect(page.locator("#indVwap")).toBeChecked();
   await expect(page.locator("#indVwap")).toBeDisabled();
   await expect(page.locator("#indCount")).toHaveText("1");
+  await expect(page.locator("#indVwap").locator("xpath=..")).not.toHaveClass(/\bis-on\b/);   // its dot is not lit either
+  await expect(page.locator("#indEma").locator("xpath=..")).toHaveClass(/\bis-on\b/);
 });
 
 /* --- menus and bars: the chart's menu, the tool flyout, the drawing bar, toasts ------------------- */
@@ -2761,4 +2763,119 @@ test("the trade entry at 1280×720 with a snapshot: the notes and the tags are i
   expect(g.shot.height).toBeGreaterThanOrEqual(120);   // the snapshot is still there to read
   expect(g.shot.top).toBeGreaterThanOrEqual(g.body.top);
   expect(g.shot.bottom).toBeLessThanOrEqual(g.notes.top);
+});
+
+/* --- dialogs: the review's follow-ups (outside presses, Escape, the trade entry's facts) ------------- */
+// A point on the backdrop: left of every dialog, halfway down the window.
+const backdrop = (page) => R(page, () => ({ x: 6, y: Math.round(innerHeight / 2) }));
+
+test("chart settings, the shortcuts and the trade entry close on a primary press on the backdrop, not on a right press, nor on a press that starts inside", async ({ page }) => {
+  await open(page);
+  for (const [id, show] of Object.entries(DIALOGS)) {
+    const dlg = page.locator("#" + id), p = await backdrop(page);
+    await show(page);
+    await expect(dlg, id).toBeVisible();
+    await page.mouse.click(p.x, p.y, { button: "right" });
+    await expect(dlg, id + " right press").toBeVisible();
+    const head = await dlg.locator(":scope > header h2").boundingBox();
+    await page.mouse.move(head.x + 4, head.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(p.x, p.y, { steps: 4 });
+    await page.mouse.up();
+    await expect(dlg, id + " drag out").toBeVisible();
+    await page.mouse.click(p.x, p.y);
+    await expect(dlg, id + " backdrop").toBeHidden();
+  }
+});
+
+test("a press on chart settings' palette, where it sticks out of the dialog, picks the colour and leaves the dialog open", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  await page.click("#styleBtn");
+  await page.locator('.ui-color[data-for="csWickDown"]').click();
+  const out = await R(page, () => {
+    const d = document.getElementById("styleDlg").getBoundingClientRect();
+    const sw = [...document.querySelectorAll("#styleDlg .ui-pop .ui-pal-grid .ui-sw")].find((b) => { const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2; return x < d.left || x > d.right || y < d.top || y > d.bottom; });
+    if (!sw) return null;
+    const r = sw.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, c: sw.dataset.c };
+  });
+  expect(out, "a swatch outside the dialog's box").not.toBeNull();
+  await page.mouse.click(out.x, out.y);
+  await expect(page.locator("#styleDlg")).toBeVisible();
+  await expect(page.locator("#csWickDown")).toHaveValue(out.c);
+});
+
+test("the trade entry keeps notes and tags typed (the tags field still focused) when a backdrop press closes it, as the Close button does", async ({ page }) => {
+  await open(page);
+  await bookTrade(page);
+  await bookTrade(page);
+  await dockBtn(page, "journal").click();
+  const stored = (i) => R(page, (k) => { const t = window.__replay.session.journal[k]; return { notes: t.notes, tags: t.tags }; }, i);
+  for (const [i, how] of [[0, "backdrop"], [1, "close"]]) {
+    await page.locator("#tradelog tr.jrow").nth(i).click();
+    await page.fill("#tdNotes", "seen " + how);
+    await page.locator("#tdTags").click();
+    await page.keyboard.type("a, b ,c");
+    await expect(page.locator("#tdTags")).toBeFocused();
+    if (how === "close") await page.click("#tdClose");
+    else { const p = await backdrop(page); await page.mouse.click(p.x, p.y); }
+    await expect(page.locator("#tradeDlg")).toBeHidden();
+    expect(await stored(i), how).toEqual({ notes: "seen " + how, tags: ["a", "b", "c"] });
+  }
+});
+
+test("Escape with a dialog open closes the dialog only: an armed tool stays armed and a selected drawing stays selected until the next Escape", async ({ page }) => {
+  await open(page);
+  const armed = () => R(page, () => !!window.__replay.chart.armed());
+  await arm(page, "rectBox");
+  for (const id of ["styleDlg", "keysDlg"]) {
+    await page.click(id === "styleDlg" ? "#styleBtn" : "#keysBtn");
+    await expect(page.locator("#" + id)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#" + id)).toBeHidden();
+    expect(await armed(), id).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  expect(await armed()).toBe(false);
+  await oneLine(page);
+  await page.keyboard.press("Escape");   // the line tool lets go; the new line is not selected yet
+  const box = await page.locator("#chart").boundingBox();
+  await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.45);
+  await expect(page.locator(".drawbar")).toBeVisible();
+  await bookTrade(page);
+  for (const [id, show] of Object.entries(DIALOGS)) {
+    if (id === "tradeDlg") { await dockBtn(page, "journal").click(); await page.locator("#tradelog tr.jrow").first().click(); }
+    else await show(page);
+    await expect(page.locator("#" + id)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#" + id)).toBeHidden();
+    await expect(page.locator(".drawbar"), id).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".drawbar")).toBeHidden();
+});
+
+test("the trade entry's figures carry their full text as a title; a stored trade without MFE / MAE shows a dash, real zeros stay", async ({ page }) => {
+  await open(page);
+  await bookTrade(page);
+  await bookTrade(page);
+  await R(page, () => {
+    const idx = JSON.parse(localStorage.getItem("smcreplay.sessions.v1")), key = "smcreplay.s." + idx.current, s = JSON.parse(localStorage.getItem(key));
+    delete s.journal[0].mfeR; delete s.journal[0].maeR;   // a trade stored before the fields existed
+    s.journal[1].mfeR = 0; s.journal[1].maeR = 0;
+    localStorage.setItem(key, JSON.stringify(s));
+  });
+  await page.reload();
+  await expect(page.locator("#veil")).toBeHidden({ timeout: 20000 });
+  const fig = (label) => page.locator("#tdFacts .fig", { has: page.locator("dt", { hasText: new RegExp("^" + label + "$") }) }).locator("dd");
+  await R(page, () => window.__replay.openTrade(0));
+  await expect(fig("MFE / MAE")).toHaveText("—");
+  const dds = await R(page, () => [...document.querySelectorAll("#tdFacts dd")].map((d) => [d.textContent, d.title]));
+  expect(dds.length).toBeGreaterThan(0);
+  for (const [text, title] of dds) expect(title).toBe(text);
+  await page.keyboard.press("Escape");
+  await R(page, () => window.__replay.openTrade(1));
+  await expect(fig("MFE / MAE")).toHaveText("0.0R / 0.0R");
 });

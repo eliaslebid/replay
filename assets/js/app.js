@@ -1634,7 +1634,7 @@
       ["Entry → exit", px(t.entry) + " → " + px(exitPx) + (legs.length > 1 ? " (last of " + legs.length + ")" : ""), ""],
       ["R", (t.r > 0 ? "+" : "") + t.r.toFixed(2) + "R", t.r > 0 ? "pos" : t.r < 0 ? "neg" : ""],
       ["$", dollars, t.cash == null || t.legacy ? "" : t.cash >= 0 ? "pos" : "neg"],
-      ["MFE / MAE", (t.mfeR || 0).toFixed(1) + "R / " + (t.maeR || 0).toFixed(1) + "R", ""],
+      ["MFE / MAE", t.mfeR == null && t.maeR == null ? "—" : (t.mfeR || 0).toFixed(1) + "R / " + (t.maeR || 0).toFixed(1) + "R", ""],   // "—": stored before the fields
       ["Costs", t.costs || "research", ""],
       ["Exit", t.reason, ""],
       ["Lots", t.lots != null ? String(t.lots) : "—", ""],
@@ -1647,6 +1647,7 @@
       box.className = "fig";
       dt.textContent = f[0];
       dd.textContent = f[1];
+      dd.title = f[1];   // the whole value, where the cell cuts it
       if (f[2] === "pos" || f[2] === "neg") dd.className = f[2];
       box.appendChild(dt);
       box.appendChild(dd);
@@ -2158,7 +2159,7 @@
     var n = 0;
     IND_ROWS.forEach(function (r) {
       var sw = $(r.id), row = sw.parentNode;
-      row.classList.toggle("is-on", sw.checked);
+      row.classList.toggle("is-on", sw.checked && !sw.disabled);
       row.classList.toggle("is-off", sw.disabled);
       if (sw.title) row.firstChild.title = sw.title; else row.firstChild.removeAttribute("title");   // the reason, on the name too
       if (sw.checked && !sw.disabled) n++;   // only what draws: VWAP without volume, SMT without the index do not
@@ -2337,11 +2338,11 @@
   $("styleDlg").addEventListener("input", function (e) { if (e.target.id && e.target.id.indexOf("cs") === 0) setCandleStyle(readCandleForm()); });
   $("styleReset").onclick = function () { setCandleStyle(null); };
   $("keysBtn").onclick = openKeys;
-  /* A press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it. */
+  /* A primary press outside chart settings, the shortcuts or the trade entry (on the backdrop) closes it. */
   ["styleDlg", "keysDlg", "tradeDlg"].forEach(function (id) {
     $(id).addEventListener("pointerdown", function (e) {
       var r = this.getBoundingClientRect();
-      if (e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
+      if (e.button === 0 && e.target === this && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) this.close();
     });
   });
   $("play").onclick = toggleAuto;
@@ -2926,6 +2927,7 @@
   document.addEventListener("click", function (e) { if (!$("ctxmenu").contains(e.target)) $("ctxmenu").hidden = true; });
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
+    if (document.querySelector("dialog[open]")) return;   // Escape closes the top overlay only: the dialog, not the tool or the selection
     $("ctxmenu").hidden = true;
     if (indMenuOpen()) { closeIndMenu(); return; }   // a menu first; the tool and the selection stay
     // First the armed tool (and any half-placed drawing), then the selection.
