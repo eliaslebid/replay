@@ -38,6 +38,16 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.8.3 — 7 December 2026</h2>
+        <p>Five indicators from TradingView, with their settings.</p>
+        <h3>Added</h3>
+        <ul>
+          <li><strong>Five TradingView indicators</strong> in the Indicators panel, under <em>TradingView</em>: <em>AG FX - Watermark</em>, <em>WICK.ED Fractals</em>, <em>BTA Trading Indicies AM / PM</em>, <em>BTA Trading Sessions / Opens</em> and <em>BTA Trading Ranges</em>, under the scripts' own spellings. Each has the inputs of the original, input for input, with the same defaults. Like the other indicators they are computed from the revealed bars only. See <a href="../docs/#tradingview">Indicators from TradingView</a>.</li>
+          <li><strong>A settings dialog for each</strong>, behind the gear beside its name: the script's inputs in its own order and groups. A change shows on the chart at once; <strong>Ok</strong> keeps it and switches the indicator on, <strong>Cancel</strong> or <kbd>Esc</kbd> puts the values back. <strong>Reset settings</strong> restores the script's defaults, and <strong>Apply site preset</strong> loads the values the site's author uses (AM / PM has none).</li>
+          <li>What they draw: the watermark's title and subtitle and its date and <em>symbol | timeframe</em> line; the fractals' triangles over swing highs and under swing lows; session boxes on each city's own clock, and the <em>DO</em>, <em>WO</em>, <em>MO</em>, <em>NYM</em>, <em>PDH</em> and <em>PDL</em> opens; the CBDR, Asia and Flout ranges of each New York evening with their size (in pips on a currency pair, in price ticks on gold), deviation levels and prioritization.</li>
+          <li>The watermark and the fractals are ports of their published source; the fractals port is under the Mozilla Public License 2.0, as its original is. The three BTA scripts by beyondtechnicalanalysis are closed-source and were rebuilt from how they behave on TradingView and their public list of inputs, with none of the author's code. The credits are in <code>assets/js/THIRD-PARTY-NOTICES.txt</code>.</li>
+        </ul>
+        
         <h2>0.8.2 — 7 December 2026</h2>
         <p>Term levels: ICT's intermediate- and long-term highs and lows.</p>
         <h3>Added</h3>

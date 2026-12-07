@@ -380,7 +380,7 @@
         reopens (29 since 2020, by comparing each break with EURUSD) and SMT never compares a level
         from before one with prices after it. Unlike the other indicators, SMT has no research detector
         behind it; its tests are its definition.</p>
-
+        
         <h3 id="tradingview">Indicators from TradingView</h3>
         <p>Five TradingView community indicators are rebuilt in the app under their original names,
         with the same inputs and defaults, drawn by the scripts' rules as far as they could be read or
@@ -507,10 +507,11 @@
         <p><strong>Known differences from TradingView.</strong></p>
         <ul>
           <li>History reaches back over the chart's newest 1,500 candles, the same window as the other
-              indicators; on M1, M2 and M3, where that is about a day, the ports read five days of
-              candles instead. A session or range that only partly lies inside that window is left out
-              rather than drawn from part of its bars. TradingView keeps about the last 500 boxes, lines and labels of each script, so
-              with history on the app can show older sessions and ranges than TradingView does.</li>
+              indicators; on timeframes under M5 the ports read five days of candles instead, because
+              1,500 candles are only about a day on M1 (two on M2, three on M3). A session or range that
+              only partly lies inside that window is left out rather than drawn from part of its bars.
+              TradingView keeps about the last 500 boxes, lines and labels of each script, so with history
+              on the app can show older sessions and ranges than TradingView does.</li>
           <li>The scripts' default colours were made for TradingView's light chart and are kept as they
               are, so on the dark theme the black labels and opens are hard to read. The colour fields
               or the site preset change them.</li>
@@ -522,7 +523,7 @@
               <em>auto</em> text size (the same as <em>normal</em>), and the watermark's padding and the
               size of the fractal triangles, which were read off a screenshot.</li>
         </ul>
-
+        
         <h2 id="layouts">Layouts: one, two or four charts</h2>
         <p>The layout menu in the toolbar shows <strong>1, 2 or 4 charts</strong> side by side. They
         all read the session's one <a href="#timeframes">clock</a>, so stepping reveals the same time on
