@@ -175,28 +175,61 @@ test("swing terms: a label never changes once it is known", () => {
   }
 });
 
-test("the structure overlay draws terms: labels, levels still standing, breaks through them", () => {
+test("the structure overlay draws terms as marks: a swing that knows when it was taken, a tick where, a tag while it stands; no lines", () => {
   const bars = WINDOWS[0].bars.slice(0, 1500), end = bars[bars.length - 1].time;
   const anchorBars = folded(bars, "3600");
   const plain = I.run("structure", bars, { strength: 1 });
   const list = I.run("structure", bars, { strength: 1, terms: true, anchorBars });
   const ids = list.map((o) => o.id);
   assert.equal(new Set(ids).size, ids.length);
-  list.forEach((o) => [o.from, o.to, o.time].forEach((t) => { if (t != null) assert.ok(t <= end); }));
+  list.forEach((o) => [o.from, o.to, o.time, o.taken].forEach((t) => { if (t != null) assert.ok(t <= end); }));
   const labels = list.filter((o) => o.k === "swing");
   assert.equal(labels.length, plain.filter((o) => o.k === "swing").length);
-  assert.ok(labels.some((o) => /^ITH( w)? · (HH|LH)$/.test(o.text) && o.tone));
-  assert.ok(labels.some((o) => /^LT[HL]/.test(o.text) && o.tone === "termLong"));
-  assert.ok(labels.some((o) => / w/.test(o.text) && o.tone === "termWeak"));
+  // A term swing: its code (never a "w": weak is a field), the term, and the tone of the term alone.
+  const marks = labels.filter((o) => o.term);
+  assert.ok(marks.length > 0);
+  marks.forEach((o) => {
+    assert.match(o.text, /^(IT|LT)[HL]( · (HH|HL|LH|LL))?$/);
+    assert.equal(o.text.slice(0, 2), o.term === "long" ? "LT" : "IT");
+    assert.equal(o.tone, o.term === "long" ? "termLong" : "term");
+    assert.equal(typeof o.weak, "boolean");
+  });
+  assert.ok(marks.some((o) => o.weak) && marks.some((o) => !o.weak));
+  assert.ok(marks.some((o) => / · (HH|LH)$/.test(o.text)));
+  assert.ok(labels.filter((o) => !o.term).every((o) => o.tone == null && o.taken == null));
   assert.ok(list.some((o) => o.k === "break" && /^(BOS|MSS) · (IT|LT)[HL]$/.test(o.text)));
-  const levels = list.filter((o) => o.k === "level");
-  assert.ok(levels.length > 0 && levels.every((o) => o.to === end && /^(IT|LT)[HL]$/.test(o.text) && o.tone));
+  // No term draws a line: neither to the candle that took it nor to the last one.
+  assert.ok(!list.some((o) => (o.k === "level" || o.k === "break") && /^(tl|tb):/.test(o.id)));
+  assert.ok(!list.some((o) => /\u2715/.test(o.text || "")));
+  // Taken: the swing carries the time, and a tick is drawn there unless a BOS / MSS already ends on it.
+  const of = (o) => marks.find((m) => m.time === o.from && m.side === o.side);
+  const taken = list.filter((o) => o.k === "termtaken");
+  assert.ok(taken.length > 0);
+  taken.forEach((o) => {
+    assert.match(o.text, /^(IT|LT)[HL]$/);
+    assert.ok(o.from < o.to && /^term(Long)?$/.test(o.tone));
+    assert.equal(of(o).taken, o.to);
+    assert.equal(of(o).price, o.price);
+  });
+  assert.ok(marks.some((m) => m.taken != null && !taken.some((o) => of(o) === m)));
+  // Standing: every LTH / LTL and the last six ITHs and ITLs, each from a swing nothing has taken.
+  const levels = list.filter((o) => o.k === "termlevel");
+  assert.ok(levels.length > 0);
+  levels.forEach((o) => {
+    assert.match(o.text, /^(IT|LT)[HL]$/);
+    assert.equal(o.to, end);
+    assert.equal(of(o).taken, undefined);
+    assert.equal(of(o).weak, o.weak);
+    assert.equal(of(o).tone, o.tone);
+  });
   for (const side of ["H", "L"]) assert.ok(levels.filter((o) => o.text === "IT" + side).length <= 6);
   assert.deepEqual(plain, I.run("structure", bars, { strength: 1, terms: false, anchorBars }));
-  // Without the swings indicator: the term swings only, no HH / LH, no BOS / MSS, every break its own.
+  // Without the swings indicator: the term swings only, no HH / LH, no BOS / MSS, every taken level its own tick.
   const only = I.run("structure", bars, { strength: 1, terms: true, anchorBars, termsOnly: true });
   assert.ok(only.every((o) => !/HH|HL|LH|LL|BOS|MSS/.test(o.text || "")));
-  assert.equal(only.filter((o) => o.k === "swing").length, labels.filter((o) => o.tone).length);
-  assert.ok(only.some((o) => o.k === "break" && / \u2715$/.test(o.text)));
-  assert.deepEqual(only.filter((o) => o.k === "level"), levels);
+  const alone = only.filter((o) => o.k === "swing");
+  assert.equal(alone.length, marks.length);
+  assert.ok(alone.every((o) => o.term));
+  assert.equal(only.filter((o) => o.k === "termtaken").length, alone.filter((o) => o.taken != null).length);
+  assert.deepEqual(only.filter((o) => o.k === "termlevel"), levels);
 });

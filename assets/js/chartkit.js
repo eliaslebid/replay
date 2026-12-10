@@ -211,6 +211,9 @@
      (swings, above a high and below a low), lines (EMA, VWAP) and links (the vertical at an
      SMT sweep candle). `toKey` is the chart's key mapping and `times` the keys of the charted
      candles; every time is drawn at the candle that contains it.
+     A term level (ITH / LTH) is never a segment. It is `terms`: its swing as a mark (the
+     fractal's triangle, with the candle that took it when one has), a tick on that candle, and
+     a tag for the price scale while it stands; the three share `ref`, the level's candle and side.
      The TradingView kinds (tvbox, tvline, tvtext, tvmark) go into `tv`, placed at
      { key, ahead }: the candle at or after the time (TradingView's snap to the next bar), or,
      past the last candle, the last one and the whole candles beyond it (`step` = the key
@@ -218,7 +221,8 @@
      `clockText(key, withDay)` writes a time for a label that names one (an SMT level's take),
      with its day when the take is on another day than the mark. */
   function layoutComputed(specs, toKey, times, step, clockText) {
-    var out = { rects: [], segments: [], labels: [], lines: [], links: [], tv: { boxes: [], lines: [], texts: [], marks: [] } };
+    var out = { rects: [], segments: [], labels: [], lines: [], links: [], terms: { marks: [], ticks: [], tags: [] },
+      tv: { boxes: [], lines: [], texts: [], marks: [] } };
     if (!times.length) return out;
     var lastKey = times[times.length - 1];
     if (!(step > 0)) step = times.length > 1 ? lastKey - times[times.length - 2] : 1;
@@ -267,6 +271,14 @@
           tone: s.dir === "bull" ? "up" : "down", open: true, text: "", mid: true, faded: !!s.faded });
       } else if (s.k === "smtlink") {
         out.links.push({ id: s.id, time: at(s.time), tone: s.dir === "bull" ? "up" : "down", faded: !!s.faded });
+      } else if (s.k === "swing" && s.term) {
+        var mk = at(s.time);
+        out.terms.marks.push({ id: s.id, ref: mk + ":" + s.side, time: mk, price: s.price, side: s.side, text: s.text || "", tone: s.tone || "term",
+          long: s.term === "long", weak: !!s.weak, taken: s.taken != null ? at(s.taken) : null });
+      } else if (s.k === "termtaken") {
+        out.terms.ticks.push({ id: s.id, ref: at(s.from) + ":" + s.side, from: at(s.from), time: at(s.to), price: s.price, side: s.side, tone: s.tone || "term" });
+      } else if (s.k === "termlevel") {
+        out.terms.tags.push({ id: s.id, ref: at(s.from) + ":" + s.side, from: at(s.from), price: s.price, text: s.text || "", tone: s.tone || "term", weak: !!s.weak });
       } else if (s.k === "swing") {
         out.labels.push({ id: s.id, time: at(s.time), price: s.price, text: s.text || "", place: s.side === "high" ? "above" : "below",
           tone: s.tone || null });
@@ -281,6 +293,43 @@
       }
     });
     return out;
+  }
+
+  /* A term mark at pane y `py`: the triangle the fractals indicator draws (paintTv), so a term
+     swing takes a fractal's place exactly. Its tip is 5 px beyond the price and points at it,
+     it is as wide as a candle between 5 and 12 px (`bs`: the bar spacing) and 0.75 as high;
+     a long term is 1.3 times the size. `textY` is the baseline of its code, past the base. */
+  function termGeo(py, side, bs, long) {
+    var w = Math.min(12, Math.max(5, bs)) * (long ? 1.3 : 1), h = 0.75 * w, s = side === "low" ? 1 : -1;
+    var tip = py + 5 * s, base = tip + h * s;
+    return { w: w, tip: tip, base: base, textY: s > 0 ? base + 12 : base - 4 };
+  }
+  /* How many candles a term's ledge runs before it has faded out. */
+  var TERM_LEDGE = 4.5;
+  /* The level (`ref`) whose painted box holds pane point (x, y), or null. */
+  function termHit(boxes, x, y) {
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (x >= b.l && x <= b.r && y >= b.t && y <= b.b) return b.ref;
+    }
+    return null;
+  }
+  /* The heights `ys` of the tags on a price scale with those closer than `gap` pushed apart
+     downwards, answered in the order given. */
+  function spreadTags(ys, gap) {
+    var order = ys.map(function (y, i) { return i; }).sort(function (a, b) { return ys[a] - ys[b] || a - b; }), out = ys.slice();
+    for (var i = 1; i < order.length; i++) out[order[i]] = Math.max(out[order[i]], out[order[i - 1]] + gap);
+    return out;
+  }
+  /* "#rrggbb" as rgba() with alpha `a`, and `t` of the way from one "#rrggbb" to another. */
+  function rgb(hex) {
+    var m = /^#([0-9a-f]{6})$/i.exec(hex || ""), n = m ? parseInt(m[1], 16) : 0x808080;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function fade(hex, a) { var c = rgb(hex); return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + a + ")"; }
+  function mix(from, to, t) {
+    var a = rgb(from), b = rgb(to);
+    return "#" + a.map(function (v, i) { return ("0" + Math.round(v + (b[i] - v) * t).toString(16)).slice(-2); }).join("");
   }
 
   /* How far past the pane a mark's or a text's anchor may sit and still reach into it:
@@ -601,6 +650,9 @@
       if (ref && requestRef) requestRef();
       if (echo) return;
       wanted = null;   // the pointer is over this chart now
+      // A term level under the pointer shows its line and price (paintTerms): over the candle pane only.
+      var hit = p && p.point && !p.paneIndex ? termHit(termBoxes, p.point.x, p.point.y) : null;
+      if (hit !== termHot) { termHot = hit; if (requestComp) requestComp(); }
       if (!crossFn) return;
       if (!p || p.time === undefined || !p.point) { crossFn(null, null); return; }
       // The price is read only over the candle pane; over the volume pane there is none.
@@ -711,10 +763,9 @@
         asia: light ? ["rgba(46,104,186,.75)", "rgba(46,104,186,.08)", "#2e68ba"] : ["rgba(98,152,226,.7)", "rgba(98,152,226,.08)", "#7eaae6"],
         pdhl: light ? ["rgba(168,116,26,.85)", null, "#8a5e12"] : ["rgba(217,164,65,.8)", null, "#d9a441"],
         midnight: light ? ["rgba(75,83,97,.7)", null, "#4b5361"] : ["rgba(152,160,173,.65)", null, "#a6adb9"],
-        // Swing terms: ITH / ITL, LTH / LTL, and a weak ITH (muted).
+        // Swing terms: ITH / ITL and LTH / LTL (a weak one is the same hue, hollow: paintTerms).
         term: light ? ["rgba(37,110,178,.8)", null, "#1f63a3"] : ["rgba(102,170,236,.75)", null, "#6aaaea"],
         termLong: light ? ["rgba(150,52,142,.85)", null, "#8a2f82"] : ["rgba(214,120,206,.8)", null, "#d678ce"],
-        termWeak: light ? ["rgba(110,122,140,.6)", null, "#6e7a8c"] : ["rgba(130,140,156,.55)", null, "#7f8a9a"],
         up: light ? ["rgba(31,157,97,.85)", "rgba(31,157,97,.13)", "#1a7f4f"] : ["rgba(76,194,134,.85)", "rgba(76,194,134,.13)", "#4cc286"],
         down: light ? ["rgba(200,64,79,.85)", "rgba(200,64,79,.12)", "#a8323f"] : ["rgba(224,104,122,.85)", "rgba(224,104,122,.13)", "#e0687a"],
       };
@@ -792,6 +843,12 @@
           ctx.beginPath(); ctx.arc(x, above ? py - 4 : py + 4, l.tone ? 2 : 1.5, 0, 2 * Math.PI); ctx.fill();
           if (l.text) text(1, l.text, x, above ? py - 8 : py + 16, "center", ink);
         });
+        // The code of a term mark, past its triangle (paintTerms draws that): fainter once the level is taken.
+        ((geo.terms && geo.terms.marks) || []).forEach(function (m) {
+          var x = ts.timeToCoordinate(m.time), py = y(m.price);
+          if (x == null || py == null || !m.text) return;
+          text(1, m.text, x, termGeo(py, m.side, 2 * half, m.long).textY, "center", tone(m.tone, light)[2], m.taken != null && termHot !== m.ref ? 0.5 : 1);
+        });
         var taken = [];
         texts.sort(function (a, b) { return a.rank - b.rank; }).forEach(function (t) {
           var w = ctx.measureText(t.str).width, x0 = t.align === "left" ? t.x : t.align === "right" ? t.x - w : t.x - w / 2;
@@ -856,6 +913,92 @@
         ctx.restore();
       });
     }
+    /* --- term levels (ITH / LTH): marks, not lines ----------------------------------
+       A term swing is the fractal's triangle in the hue of its term (larger for a long term,
+       hollow when weak, faint once taken) with a ledge that fades out over TERM_LEDGE candles
+       or stops at the candle that took it. That candle carries a tick closed by a cross at
+       the level's price. A level still standing has no line: its tag is on the price scale
+       (priceAxisViews below). The level under the pointer (`termHot`, from the boxes painted
+       here) shows its dotted line and its price until the pointer leaves it. */
+    var termHot = null, termBoxes = [], TAG_GAP = 19;
+    function paper(light) { return palette && /^#[0-9a-f]{6}$/i.test(palette.bg || "") ? palette.bg : light ? "#ffffff" : "#0b0e13"; }
+    function paintTerms(target, terms, series) {
+      var boxes = [];
+      if (terms.marks.length + terms.ticks.length) target.useMediaCoordinateSpace(function (scope) {
+        var ts = chart.timeScale(), bs = ts.options().barSpacing, ctx = scope.context, W = scope.mediaSize.width, light = lightBg(), bg = paper(light);
+        function X(key) { return ts.timeToCoordinate(key); }
+        function Y(p) { return series.priceToCoordinate(p); }
+        function ink(name) { return tone(name, light)[2]; }
+        var tickHalf = Math.max(4, 0.4 * bs) + 2;   // a tick reaches just past its candle's body
+        ctx.save();
+        ctx.lineJoin = "round";
+        // The level under the pointer: from its swing to the candle that took it, or to the edge while it stands.
+        if (termHot) {
+          var hm = terms.marks.filter(function (m) { return m.ref === termHot; })[0], ht = terms.ticks.filter(function (t) { return t.ref === termHot; })[0];
+          var src = hm || ht;
+          if (src) {
+            var to = hm && hm.taken != null ? hm.taken : ht ? ht.time : null;
+            var x0 = X(hm ? hm.time : ht.from), x1 = to != null ? X(to) : W, hy = Y(src.price);
+            if (hy != null && x1 != null) {
+              hy = Math.round(hy) + 0.5;
+              ctx.strokeStyle = ink(src.tone);
+              ctx.lineWidth = 1;
+              ctx.setLineDash([2, 3]);
+              ctx.beginPath(); ctx.moveTo(x0 == null ? 0 : x0, hy); ctx.lineTo(x1, hy); ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.font = "10px 'IBM Plex Mono', ui-monospace, Menlo, monospace";
+              ctx.textBaseline = "alphabetic";
+              ctx.textAlign = to != null ? "left" : "right";
+              var px = Number(src.price).toFixed(precision.price), tx = to != null ? x1 + tickHalf + 12 : W - 6, ty = to != null ? hy + 3.5 : hy - 5;
+              ctx.strokeStyle = bg; ctx.lineWidth = 3; ctx.strokeText(px, tx, ty);
+              ctx.fillStyle = ink(src.tone); ctx.fillText(px, tx, ty);
+            }
+          }
+        }
+        terms.marks.forEach(function (m) {
+          var x = X(m.time), py = Y(m.price);
+          if (x == null || py == null || offPane(x, x + TERM_LEDGE * bs, W, MARK_MARGIN)) return;
+          var c = ink(m.tone), live = m.taken == null || termHot === m.ref, g = termGeo(py, m.side, bs, m.long);
+          var end = x + TERM_LEDGE * bs, xt = m.taken != null ? X(m.taken) : null;
+          if (xt != null) end = Math.min(end, xt);
+          if (end > x) {
+            var grad = ctx.createLinearGradient(x, 0, end, 0);
+            grad.addColorStop(0, fade(c, 0.95));
+            grad.addColorStop(1, fade(c, 0));
+            ctx.globalAlpha = live ? 1 : 0.5;
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, Math.round(py) - 0.25, end - x, 1.5);
+          }
+          ctx.globalAlpha = live ? 1 : 0.4;
+          ctx.beginPath(); ctx.moveTo(x, g.tip); ctx.lineTo(x - g.w / 2, g.base); ctx.lineTo(x + g.w / 2, g.base); ctx.closePath();
+          ctx.fillStyle = m.weak ? bg : c;
+          ctx.fill();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          boxes.push({ ref: m.ref, l: x - 12, r: x + 12, t: Math.min(g.tip, g.textY - 10) - 2, b: Math.max(g.tip, g.textY) + 2 });
+        });
+        ctx.lineCap = "round";
+        terms.ticks.forEach(function (t) {
+          var x = X(t.time), py = Y(t.price);
+          if (x == null || py == null || offPane(x, x, W, 3 * MARK_MARGIN)) return;
+          var cx = x + tickHalf + 5;   // the cross, past the tick
+          py = Math.round(py) + 0.5;
+          ctx.strokeStyle = bg;      // a halo, so the tick reads over the candle it crosses
+          ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(x - tickHalf, py); ctx.lineTo(cx + 3, py); ctx.stroke();
+          ctx.strokeStyle = ink(t.tone);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(x - tickHalf, py); ctx.lineTo(x + tickHalf, py);
+          ctx.moveTo(cx - 3, py - 3); ctx.lineTo(cx + 3, py + 3); ctx.moveTo(cx + 3, py - 3); ctx.lineTo(cx - 3, py + 3);
+          ctx.stroke();
+          boxes.push({ ref: t.ref, l: x - tickHalf - 2, r: cx + 5, t: py - 6, b: py + 6 });
+        });
+        ctx.restore();
+      });
+      termBoxes = boxes;
+    }
     var compPrimitive = {
       attached: function (p) { requestComp = p.requestUpdate; },
       detached: function () { requestComp = null; },
@@ -869,7 +1012,30 @@
               paintTv(target, comp.tv, candle);
             } };
           },
+        }, {
+          // With the candles, not under them: a taken tick crosses the candle that took the level.
+          zOrder: function () { return "normal"; },
+          renderer: function () { return { draw: function (target) { paintTerms(target, comp.terms, candle); } }; },
         }];
+      },
+      /* A standing term level is a tag on the price scale: its code and price in the term's hue,
+         filled for a firm level and pale for a weak one. Tags that would overlap are spread
+         apart (TAG_GAP: a tag's height); one moved off its price loses its tick. */
+      priceAxisViews: function () {
+        var light = lightBg(), bg = paper(light), tags = comp.terms.tags;
+        var at = tags.map(function (t) { var py = candle.priceToCoordinate(t.price); return py == null ? -1000 : py; });
+        var ys = spreadTags(at, TAG_GAP);
+        return tags.map(function (t, i) {
+          var c = tone(t.tone, light)[2];
+          return {
+            coordinate: function () { return ys[i]; },
+            text: function () { return t.text + " " + Number(t.price).toFixed(precision.price); },
+            textColor: function () { return t.weak ? c : bg; },
+            backColor: function () { return t.weak ? mix(c, bg, 0.82) : c; },
+            visible: function () { return true; },
+            tickVisible: function () { return ys[i] === at[i]; },
+          };
+        });
       },
     };
     /* The watermark (ReplayTvWatermark.model: text tables), over the candles of the price pane. */
@@ -963,7 +1129,8 @@
     function layoutComp() {
       if (!computed.length && !Object.keys(compLines).length) {   // nothing held: nothing to re-key
         var tv = comp.tv.boxes.length + comp.tv.lines.length + comp.tv.texts.length + comp.tv.marks.length;
-        if (comp.rects.length + comp.segments.length + comp.labels.length + comp.links.length + tv) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
+        var tm = comp.terms.marks.length + comp.terms.ticks.length + comp.terms.tags.length;
+        if (comp.rects.length + comp.segments.length + comp.labels.length + comp.links.length + tv + tm) { comp = layoutComputed([], null, []); if (requestComp) requestComp(); }
         return;
       }
       // One candle is `barSec` past the last: a unit's seconds, or a D1 / W1 / MN candle's nominal length.
@@ -1471,6 +1638,12 @@
       /* The reference pane's overlays as laid out for drawing (see layoutComputed); empty without the pane. */
       referenceLayout: function () { return ref ? refComp : layoutComputed([], null, []); },
       computedLayout: function () { return comp; },
+      /* The term levels as painted: the level under the pointer, the boxes a pointer can be over
+         ({ ref, l, r, t, b } in pane pixels) and the tags on the price scale. */
+      termState: function () {
+        return { hot: termHot, boxes: termBoxes.slice(),
+          tags: comp.terms.tags.map(function (t) { return t.text + " " + Number(t.price).toFixed(precision.price); }) };
+      },
       referenceLegend: function () { return ref ? refLegend() : ""; },
       /* The drawings mounted on the reference pane, and the pane ("ref" or "main") holding the armed tool (null: none). */
       referenceDrawingCount: function () { return refL ? refL.dm.drawings().length : 0; },
@@ -1559,7 +1732,7 @@
 
   var api = { create: create, keys: keys, keyLabel: keyLabel, toShape: toShape, fromShape: fromShape,
     mountable: mountable, cleanStyles: cleanStyles, cleanExtras: cleanExtras, cleanCandles: cleanCandles, rising: rising, CANDLES: CANDLES,
-    layoutComputed: layoutComputed, tableLayout: tableLayout, offPane: offPane };
+    layoutComputed: layoutComputed, tableLayout: tableLayout, offPane: offPane, termGeo: termGeo, termHit: termHit, spreadTags: spreadTags };
   if (node) module.exports = api;
   else root.ReplayChart = api;
 })(this);

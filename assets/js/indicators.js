@@ -395,10 +395,13 @@
         tm.swings.forEach(function (r) { if (r.term !== "short") held[r.idx + ":" + r.side] = r; });
         tm.breaks.forEach(function (b) { gone[b.swing + ":" + b.side] = b; });
       }
-      // ITH / ITL / LTH / LTL; "w" when the swing that rebalanced is not beyond a neighbouring STH.
+      // ITH / ITL / LTH / LTL. A term is drawn as marks, never as a line: the swing (`term`, and
+      // `weak` when the swing that rebalanced is not beyond a neighbouring STH; `taken` once a
+      // candle has traded through it), a tick on that candle ("termtaken") and, while the level
+      // stands, its tag on the price scale ("termlevel").
       var code = function (r) { return (r.term === "long" ? "LT" : "IT") + (r.side === "high" ? "H" : "L"); };
       var weak = function (r) { return !!(r.weakLeft || r.weakRight); };
-      var toneOf = function (r) { return r.term === "long" ? "termLong" : weak(r) ? "termWeak" : "term"; };
+      var toneOf = function (r) { return r.term === "long" ? "termLong" : "term"; };
       // `termsOnly`: the term levels without the swings indicator — no HH / LH labels, no BOS / MSS.
       var only = !!p.termsOnly;
       s.swings.forEach(function (x) {
@@ -407,8 +410,12 @@
         var spec = { k: "swing", id: "sw:" + bars[x.idx].time + ":" + x.type, side: x.type, time: bars[x.idx].time,
           price: x.price, text: x.label || "" };
         if (r) {
-          spec.text = code(r) + (weak(r) ? " w" : "") + (x.label && !only ? " · " + x.label : "");
+          spec.text = code(r) + (x.label && !only ? " · " + x.label : "");
           spec.tone = toneOf(r);
+          spec.term = r.term;
+          spec.weak = weak(r);
+          var t = gone[x.idx + ":" + x.type];
+          if (t) spec.taken = bars[t.idx].time;
         }
         out.push(spec);
       });
@@ -420,14 +427,14 @@
         out.push({ k: "break", id: "br:" + bars[b.swing].time + ":" + b.dir, text: text, dir: b.dir, price: b.price,
           from: bars[b.swing].time, to: bars[b.idx].time });
       });
-      // A term break that is not also a BOS / MSS of the swing, and the levels still standing:
-      // every LTH / LTL, and the last six ITHs and ITLs on each side.
+      // Where a term was taken, unless a BOS / MSS of the swing already ends on that candle, and
+      // the levels still standing: every LTH / LTL, and the last six ITHs and ITLs on each side.
       var standing = { high: [], low: [] };
       Object.keys(held).forEach(function (key) {
         var r = held[key], t = gone[key], from = bars[r.idx].time;
         if (t) {
           if (!shown[key]) {
-            out.push({ k: "break", id: "tb:" + from + ":" + r.side, text: code(r) + " \u2715", dir: r.side === "high" ? "bull" : "bear",
+            out.push({ k: "termtaken", id: "tb:" + from + ":" + r.side, text: code(r), tone: toneOf(r), side: r.side,
               price: r.price, from: from, to: bars[t.idx].time });
           }
         } else standing[r.side].push(r);
@@ -437,7 +444,7 @@
         for (var j = list.length - 1; j >= 0; j--) {
           var r = list[j];
           if (r.term !== "long" && ++its > 6) continue;
-          out.push({ k: "level", id: "tl:" + bars[r.idx].time + ":" + side, text: code(r), tone: toneOf(r),
+          out.push({ k: "termlevel", id: "tl:" + bars[r.idx].time + ":" + side, text: code(r), tone: toneOf(r), weak: weak(r), side: side,
             from: bars[r.idx].time, to: end, price: r.price });
         }
       });

@@ -132,7 +132,7 @@ test("indicator overlays stay out of the object tree and cannot be selected", as
   expect(await R(page, () => window.__replay.chart.selection().length)).toBe(0);
 });
 
-test("term levels: ITH / LTH labels and levels as IND.terms gives them, an anchor setting, remembered", async ({ page }) => {
+test("term levels: ITH / LTH marks and standing levels as IND.terms gives them, an anchor setting, remembered", async ({ page }) => {
   await open(page, "sym=EURUSD&tf=1h&from=2025-03-04&at=900");
   await turnOn(page, ["indStructure", "indTerms"]);
   const got = await R(page, () => {
@@ -140,7 +140,7 @@ test("term levels: ITH / LTH labels and levels as IND.terms gives them, an ancho
     const anchor = window.ReplayTransform.fold(r.S.context.concat(r.S.bars.slice(0, r.S.cursor + 1)), "D");
     const want = window.ReplayIndicators.run("structure", bars, { strength: p.swing, terms: true, anchorBars: anchor });
     return { same: JSON.stringify(want.map((x) => x.id + x.text).sort()) === JSON.stringify(o.map((x) => x.id + x.text).sort()),
-      labels: o.filter((x) => x.k === "swing").map((x) => x.text), levels: o.filter((x) => x.k === "level").map((x) => x.text) };
+      labels: o.filter((x) => x.k === "swing").map((x) => x.text), levels: o.filter((x) => x.k === "termlevel").map((x) => x.text) };
   });
   expect(got.same).toBe(true);
   expect(got.labels.some((t) => /^ITH/.test(t))).toBe(true);
@@ -156,12 +156,12 @@ test("term levels: ITH / LTH labels and levels as IND.terms gives them, an ancho
   await page.click("#indBtn");
   await expect(page.locator("#indTerms")).toBeChecked();
   await expect(page.locator("#indTermsAnchor")).toHaveValue("1w");
-  // Term levels stand alone: with the swings off, only the term labels, levels and breaks remain.
+  // Term levels stand alone: with the swings off, only the term marks, taken ticks and standing levels remain.
   await page.uncheck("#indStructure");
   await expect(page.locator("#indTerms")).toBeEnabled();
   await page.keyboard.press("Escape");
   const alone = await R(page, () => window.__replay.ind().map((x) => x.k + ":" + (x.text || "")));
-  expect(alone.some((t) => /^swing:(IT|LT)[HL]( w)?$/.test(t))).toBe(true);
+  expect(alone.some((t) => /^swing:(IT|LT)[HL]$/.test(t))).toBe(true);
   expect(alone.some((t) => /HH|HL|LH|LL|BOS|MSS/.test(t))).toBe(false);
   await page.click("#indBtn");
   await page.uncheck("#indTerms");
@@ -178,11 +178,40 @@ test("term levels are off by default and never ahead of the clock", async ({ pag
   for (let k = 0; k < 3; k++) {
     const late = await R(page, () => {
       const now = window.__replay.session.clockTs;
-      return window.__replay.ind().filter((o) => [o.from, o.to, o.time].some((t) => t != null && t > now)).length;
+      return window.__replay.ind().filter((o) => [o.from, o.to, o.time, o.taken].some((t) => t != null && t > now)).length;
     });
     expect(late).toBe(0);
     await page.click("#next10");
   }
+});
+
+test("a term level is marks, not a line: a tag on the price scale while it stands, its line only under the pointer", async ({ page }) => {
+  await open(page, "sym=EURUSD&tf=1h&from=2025-03-04&at=900");
+  await turnOn(page, ["indTerms"]);
+  const laid = await R(page, () => {
+    const r = window.__replay, g = r.chart.computedLayout();
+    return { kinds: Array.from(new Set(r.ind().map((o) => o.k))).sort(), segments: g.segments.length,
+      marks: g.terms.marks.length, ticks: g.terms.ticks.length, tags: g.terms.tags.length,
+      taken: g.terms.marks.filter((m) => m.taken != null).length, weak: g.terms.marks.filter((m) => m.weak).length };
+  });
+  expect(laid.kinds).toEqual(["swing", "termlevel", "termtaken"]);
+  expect(laid.segments).toBe(0);                 // nothing of a term is a line
+  expect(laid.marks).toBeGreaterThan(0);
+  expect(laid.ticks).toBe(laid.taken);           // without the swings indicator every taken level has its own tick
+  expect(laid.tags).toBeGreaterThan(0);
+  // What was painted: a box per mark and tick on screen, a tag per standing level, nothing under the pointer.
+  await expect.poll(() => R(page, () => window.__replay.chart.termState().boxes.length)).toBeGreaterThan(0);
+  const st = await R(page, () => window.__replay.chart.termState());
+  expect(st.hot).toBe(null);
+  expect(st.tags.length).toBe(laid.tags);
+  expect(st.tags.every((t) => /^(IT|LT)[HL] \d\.\d{5}$/.test(t))).toBe(true);
+  // The pointer on a mark names its level; off it, none.
+  const box = await page.locator("#chart").boundingBox();
+  const b = st.boxes.find((o) => o.l > 40 && o.r < box.width - 140 && o.t > 40 && o.b < box.height - 80) || st.boxes[0];
+  await page.mouse.move(box.x + (b.l + b.r) / 2, box.y + (b.t + b.b) / 2);
+  await expect.poll(() => R(page, () => window.__replay.chart.termState().hot)).toBe(b.ref);
+  await page.mouse.move(box.x + (b.l + b.r) / 2 + 60, box.y + (b.t + b.b) / 2 + 60);
+  await expect.poll(() => R(page, () => window.__replay.chart.termState().hot)).not.toBe(b.ref);
 });
 
 test("term levels work on every timeframe: any longer anchor, Auto where the pick is too short", async ({ page }) => {

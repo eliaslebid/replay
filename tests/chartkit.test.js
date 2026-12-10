@@ -346,14 +346,51 @@ test("offPane: a tv shape is culled only when its whole x extent is outside the 
   assert.equal(C.offPane(W + 20, W + 20, W, 12), true);
 });
 
-test("swing labels and levels carry a term tone through the layout", () => {
-  const times = [100, 200, 300];
+test("a term swing, its taken tick and its standing level are laid out as terms, never as a label or a line", () => {
+  const times = [100, 200, 300, 400];
   const g = C.layoutComputed([
-    { k: "swing", id: "a", side: "high", time: 200, price: 1.2, text: "ITH", tone: "term" },
-    { k: "swing", id: "b", side: "low", time: 300, price: 1.1, text: "LL" },
-    { k: "level", id: "c", text: "LTH", tone: "termLong", from: 100, to: 300, price: 1.3 },
+    { k: "swing", id: "sw:200:high", side: "high", time: 200, price: 1.2, text: "ITH · HH", tone: "term", term: "intermediate", weak: false, taken: 400 },
+    { k: "swing", id: "sw:300:low", side: "low", time: 300, price: 1.1, text: "LL" },
+    { k: "swing", id: "sw:110:high", side: "high", time: 110, price: 1.3, text: "LTH", tone: "termLong", term: "long", weak: true },
+    { k: "termtaken", id: "tb:200:high", side: "high", text: "ITH", tone: "term", price: 1.2, from: 200, to: 400 },
+    { k: "termlevel", id: "tl:110:high", side: "high", text: "LTH", tone: "termLong", weak: true, from: 110, to: 400, price: 1.3 },
     { k: "level", id: "d", text: "PDH", from: 100, to: 300, price: 1.4 },
   ], (t) => t, times);
-  assert.deepEqual(g.labels.map((l) => l.tone), ["term", null]);
-  assert.deepEqual(g.segments.map((s) => s.tone), ["termLong", "pdhl"]);
+  assert.deepEqual(g.labels.map((l) => [l.text, l.tone]), [["LL", null]]);
+  assert.deepEqual(g.segments.map((s) => [s.id, s.tone]), [["d", "pdhl"]]);
+  // `ref` names the level (its candle and side): the mark, the tick and the tag of one level share it.
+  assert.deepEqual(g.terms.marks, [
+    { id: "sw:200:high", ref: "200:high", time: 200, price: 1.2, side: "high", text: "ITH · HH", tone: "term", long: false, weak: false, taken: 400 },
+    { id: "sw:110:high", ref: "100:high", time: 100, price: 1.3, side: "high", text: "LTH", tone: "termLong", long: true, weak: true, taken: null },
+  ]);
+  assert.deepEqual(g.terms.ticks, [{ id: "tb:200:high", ref: "200:high", from: 200, time: 400, price: 1.2, side: "high", tone: "term" }]);
+  assert.deepEqual(g.terms.tags, [{ id: "tl:110:high", ref: "100:high", from: 100, price: 1.3, text: "LTH", tone: "termLong", weak: true }]);
+  assert.deepEqual(C.layoutComputed([], null, []).terms, { marks: [], ticks: [], tags: [] });
+});
+
+test("a term mark is the fractal's triangle: the same place and size, larger for a long term, its code past the base", () => {
+  // The fractals indicator (paintTv): 5 px beyond the price, as wide as a candle between 5 and 12 px, 0.75 as high.
+  assert.deepEqual(C.termGeo(100, "high", 8, false), { w: 8, tip: 95, base: 89, textY: 85 });
+  assert.deepEqual(C.termGeo(100, "low", 8, false), { w: 8, tip: 105, base: 111, textY: 123 });
+  assert.equal(C.termGeo(100, "high", 40, false).w, 12);
+  assert.equal(C.termGeo(100, "high", 2, false).w, 5);
+  const it = C.termGeo(100, "low", 10, false), lt = C.termGeo(100, "low", 10, true);
+  assert.ok(lt.w > it.w && lt.base > it.base && lt.tip === it.tip && lt.textY > it.textY);
+});
+
+test("the pointer is on a term level when it is inside one of its painted boxes", () => {
+  const boxes = [{ ref: "a", l: 10, r: 30, t: 5, b: 25 }, { ref: "b", l: 25, r: 60, t: 40, b: 50 }];
+  assert.equal(C.termHit(boxes, 20, 10), "a");
+  assert.equal(C.termHit(boxes, 30, 25), "a");     // the edge counts
+  assert.equal(C.termHit(boxes, 40, 45), "b");
+  assert.equal(C.termHit(boxes, 40, 30), null);
+  assert.equal(C.termHit([], 1, 1), null);
+});
+
+test("price-scale tags closer than a tag's height are pushed apart downwards, each kept at its place in the list", () => {
+  assert.deepEqual(C.spreadTags([100, 300, 200], 18), [100, 300, 200]);   // far enough apart: left where they are
+  assert.deepEqual(C.spreadTags([100, 105, 300], 18), [100, 118, 300]);
+  assert.deepEqual(C.spreadTags([105, 100, 110], 18), [118, 100, 136]);   // spread by height on the scale, answered in the order given
+  assert.deepEqual(C.spreadTags([50, 50], 18), [50, 68]);
+  assert.deepEqual(C.spreadTags([], 18), []);
 });
