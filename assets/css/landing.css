@@ -1,19 +1,15 @@
 /* ==========================================================================
    SMC Replay — the landing.
-   Loud blocks (the wall, the strip, the pour, the night wall) alternate with
-   plain paper. Everything on the page is vector: the walls are a grain drawn
-   by a filter, the figures are fast marker sketches traced into two-layer
-   SVG (the one colour under the ink) and coloured by the page, and the mark,
-   the type and the numbers are drawn in code.
-   Motion starts only under `.js`; without scripts the page is in its final
-   state.
+   The page is one wall. By default the stops are a plain column; when the
+   script sets `.walks` on the root the view is pinned and vertical scroll
+   slides the wall sideways, so the visitor walks along it. Everything on it
+   is vector: a grain drawn by a filter, fast marker sketches traced into
+   two-layer SVG (the one colour under the ink) and coloured by the page, and
+   a mark, type and price line drawn in code.
+   Motion starts only under `.js`; without scripts every stop is finished.
    ========================================================================== */
 
-.blk { position: relative; }
 :root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .34 1.7 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.rule { border-top: var(--rule) solid var(--ink); }
-.sec { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(24px, 5vw, 72px); padding-block: clamp(52px, 7vw, 96px); }
-.sec > *, .idea-body > *, .hero .wrap > * { min-width: 0; }
 
 /* a drawing: two traced layers out of one file, the marker colour and the pen over it, coloured here.
    It arrives the way it was made: in one pass of the hand across the sheet. */
@@ -22,270 +18,209 @@
   -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--pass) - 26%), transparent var(--pass));
   mask-image: linear-gradient(100deg, #000 calc(var(--pass) - 26%), transparent var(--pass)); }
 .art .k { fill: var(--ink); } .art .t { fill: var(--turq); }
-.js .art { --pass: 0%; transition: --pass 1.15s cubic-bezier(.45, 0, .25, 1); transition-delay: calc(var(--i, 0) * 140ms + 120ms); }
+.js .art { --pass: 0%; transition: --pass 1.15s cubic-bezier(.45, 0, .25, 1); transition-delay: 120ms; }
 .js .in .art, .js .art.in { --pass: 130%; }
 
-/* --- the wall: grain, and light crossing it ------------------------------------ */
-.wall { background-color: var(--wall); isolation: isolate; overflow: hidden; }
-.wall::before {
-  content: ""; position: absolute; inset: 0; z-index: -3; opacity: .55;
-  background-image: var(--grain);
-}
-.wall::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(42% 120% at 50% 10%, var(--glow), transparent 70%) -40% 0 / 220% 100% no-repeat;
-  animation: sweep 18s ease-in-out infinite alternate;
-}
-@keyframes sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+/* --- the wall ----------------------------------------------------------------------------- */
+.walk { position: relative; background: var(--wall); }
+.pin { position: relative; }
+.track { position: relative; display: flex; flex-direction: column; background-image: var(--grain); background-size: 320px 320px; }
+.tape, .now, .way { display: none; }
 
-.stamp, .rise { opacity: 1; }
-.js .stamp { opacity: 0; }
-.js .in .stamp, .js .stamp.in { animation: slam .34s cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 90ms); }
-@keyframes slam { from { opacity: 0; transform: scale(1.22) rotate(-1.5deg); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+/* a stop: what is said, and who stands there */
+.stop { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); align-items: end; gap: 24px clamp(24px, 5vw, 72px);
+  max-width: var(--measure); width: 100%; margin: 0 auto; padding: clamp(48px, 7vw, 88px) max(20px, env(safe-area-inset-right, 0px)) clamp(40px, 6vw, 72px) max(20px, env(safe-area-inset-left, 0px)); border-bottom: var(--rule) solid var(--ink); }
+@media (min-width: 700px) { .stop { padding-inline: clamp(28px, 5vw, 56px); } }
+.stop:last-child { border-bottom: 0; }
+.say { min-width: 0; }
+.say h2 { font-size: clamp(2rem, 4.4vw, 3.6rem); letter-spacing: -.045em; line-height: .98; margin: 0 0 16px; max-width: 14ch; }
+.say > p:not(.eyebrow):not(.fine) { color: var(--ink); opacity: .8; font-size: 1.06rem; max-width: 44ch; margin: 0 0 18px; }
+.say .fine { margin: 14px 0 0; color: var(--ink); opacity: .7; }
+.say .eyebrow { color: var(--ink); opacity: .65; }
+.cast { display: flex; align-items: flex-end; justify-content: flex-end; gap: clamp(8px, 2vw, 28px); min-width: 0; }
+.who { height: clamp(220px, 30vw, 400px); width: auto; flex: none; }
+.who.wide { height: auto; width: min(100%, 430px); }
+.cast.two .who { height: clamp(200px, 26vw, 350px); }
 
-/* --- 01 hero: the wall gets painted ------------------------------------------------ */
-.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: clamp(28px, 5vw, 64px); align-items: center; padding-block: clamp(48px, 7vw, 100px); }
-.hero h1 { position: relative; z-index: 0; font-size: clamp(2.7rem, 6vw, 4.9rem); line-height: .96; margin: 0 0 26px; }
+/* --- the start of the wall: the mark gets painted --------------------------------------------- */
+.hero { grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); align-items: center; }
+.hero h1 { position: relative; z-index: 0; font-size: clamp(2.6rem, 5.6vw, 4.7rem); line-height: .96; margin: 0 0 22px; }
 .hero h1 s { text-decoration: line-through; text-decoration-thickness: .085em; color: var(--mute); }
 .hero h1 em { font-style: normal; position: relative; white-space: nowrap; }
 .hero h1 em::after { content: ""; position: absolute; left: -.04em; right: -.04em; bottom: .02em; height: .3em; background: var(--turq); z-index: -1; transform-origin: left; filter: url(#rough2); }
 .js .hero h1 em::after { transform: scaleX(0); animation: wipe .7s .5s cubic-bezier(.7, 0, .2, 1) forwards; }
 @keyframes wipe { to { transform: scaleX(1); } }
-.hero .lede { font-size: 1.12rem; line-height: 1.55; color: var(--mute); max-width: 50ch; margin: 0 0 30px; }
-.hero .fine { margin: 18px 0 0; }
-.piece { position: relative; aspect-ratio: 440 / 370; width: 100%; max-width: 600px; justify-self: end; cursor: pointer; }
+.hero .lede { font-size: 1.1rem; line-height: 1.5; color: var(--ink); opacity: .8; max-width: 46ch; margin: 0 0 26px; }
+.piece { position: relative; aspect-ratio: 440 / 370; width: 100%; max-width: 560px; justify-self: end; cursor: pointer; }
 .piece > svg:first-child, .piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* the boy on his crate, 0.29 of his drawing, set so the cloud he has scribbled meets the arrow's head */
-.piece .boy { position: absolute; left: 59.5%; top: 4.9%; width: 39.4%; height: auto; }
 .piece .ell { stroke: var(--ink); transform-box: fill-box; transform-origin: center; }
 /* the turn as a plain shape, for a page whose script never ran; with scripts the can sprays it */
 .piece .still path { stroke: var(--turq); } .piece .still path + path { fill: var(--turq); stroke: none; }
 .js .piece .still { display: none; }
 .js .piece .ell { opacity: 0; }
 .js .piece.go .ell { animation: slam .36s cubic-bezier(.2, 1.5, .4, 1) forwards; }
-.piece .tag { position: absolute; left: 2%; bottom: 5%; margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.9rem); line-height: .98; white-space: nowrap; }
+@keyframes slam { from { opacity: 0; transform: scale(1.22) rotate(-1.5deg); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+/* the boy on his crate, 0.29 of his drawing, set so the cloud he has scribbled meets the arrow's head */
+.piece .boy { position: absolute; left: 59.5%; top: 4.9%; width: 39.4%; height: auto; }
+.piece .tag { position: absolute; left: 2%; bottom: 5%; margin: 0; font-size: clamp(1.05rem, 2.3vw, 1.8rem); line-height: .98; white-space: nowrap; }
 .js .piece .tag { opacity: 0; }
 .js .piece .tag.in { animation: slam .34s cubic-bezier(.2, 1.5, .4, 1) forwards; }
 .piece .hint { position: absolute; right: 0; top: 0; font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .6; display: none; }
 @media (hover: hover) { .js .piece .hint { display: block; } }
 
-/* --- 02 numbers, stamped ------------------------------------------------------------ */
-.stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: var(--rule) solid var(--ink); }
-.stats div { padding: 22px 0 26px 18px; border-left: 1px solid var(--hair); }
-.stats div:first-of-type { border-left: 0; padding-left: 0; }
-.stats b { display: block; font-size: clamp(1.7rem, 3vw, 2.5rem); font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.stats span { display: block; margin-top: 8px; font-family: var(--mono); font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
-
-/* --- 03 win from loss: a second coat, then the ladder --------------------------------- */
-.strip { position: relative; isolation: isolate; overflow: hidden; background: var(--night); color: var(--chalk); }
-/* the strip is rolled on: its top and bottom are the ragged edge a roller leaves */
-.edge { height: 14px; margin-top: clamp(40px, 6vw, 72px); margin-bottom: -1px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='14' viewBox='0 0 260 14'%3E%3Cpath fill='%23121314' d='M0 14V8c9-4 17 1 30-2s15-6 36-3 27 5 45 2 24-6 43-3 27 6 42 3 20-5 34-2 20 2 30 1v10z'/%3E%3C/svg%3E") repeat-x 0 0 / 260px 14px; }
-.edge.under { margin-top: -1px; margin-bottom: 0; transform: scaleY(-1) scaleX(-1); }
-.strip::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .35; mix-blend-mode: screen; background-image: var(--grain); }
-.strip .wrap { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px clamp(24px, 5vw, 72px); align-items: end; padding-top: clamp(36px, 5vw, 64px); }
-.strip .wrap > div { align-self: center; padding-bottom: clamp(36px, 5vw, 64px); }
-.strip .art .k, .strip .drops circle { fill: var(--chalk); } .strip .art .t { fill: #40e0d0; }
-/* the gardener kneels on the strip's lower edge; what he waters comes up after the paint has landed */
-.garden { width: 100%; max-width: 420px; height: auto; justify-self: end; margin-bottom: -1.5%; }
-.sprout { transform-box: fill-box; transform-origin: 50% 100%; }
-.js .sprout { transform: scale(0); transition: transform .8s cubic-bezier(.2, 1.7, .4, 1) 1.7s; }
-.js .in .sprout { transform: none; }
-.drops circle { opacity: 0; }
-.js .in .drops circle { animation: drop 1.5s linear infinite 1.2s; }
-.js .in .drops circle:nth-child(2) { animation-delay: 1.7s; } .js .in .drops circle:nth-child(3) { animation-delay: 2.2s; }
-@keyframes drop { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 45% { transform: translate(-16px, 70px); } 85% { opacity: 1; transform: translate(-36px, 195px); } 100% { opacity: 0; transform: translate(-40px, 222px); } }
-.strip .eyebrow { color: #b9bbc0; margin-bottom: 26px; }
-.strip h2 { font-size: clamp(2.9rem, 7vw, 5.6rem); letter-spacing: -.05em; line-height: .94; margin: 0; }
-.strip h2 span { position: relative; z-index: 0; padding: 0 .1em; margin-left: -.1em; color: var(--band-ink); }
-.strip h2 span::before { content: ""; position: absolute; inset: .04em 0 .02em; background: var(--tiff); z-index: -1; filter: url(#rough2); }
-.js .strip h2 span::before { clip-path: inset(0 100% 0 0); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1) .15s; }
-.js .idea.in .strip h2 span::before { clip-path: inset(0 0 0 0); }
-.js .idea:not(.in) .strip h2 span { color: inherit; }
-.idea-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px clamp(24px, 5vw, 72px); align-items: center; padding-block: clamp(40px, 6vw, 80px); }
-.idea-body > p { color: var(--mute); font-size: 1.12rem; max-width: 44ch; margin: 0; }
+/* --- win from loss: the ladder, and what the gardener waters ------------------------------------ */
+.say h2 .win { padding: 0 .12em; margin-left: -.12em; border-radius: 0; }
+.rr { max-width: 440px; }
 .rr svg { display: block; width: 100%; height: auto; overflow: visible; }
-.rr-cap { font-family: var(--mono); font-size: .72rem; line-height: 1.6; color: var(--mute); margin: 14px 0 0; }
+.rr-cap { font-family: var(--mono); font-size: .68rem; line-height: 1.55; color: var(--ink); opacity: .65; margin: 8px 0 0; }
 .r-loss { fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; } .r-win { fill: var(--turq); stroke: var(--ink); stroke-width: 1.6; }
 .r-bar { transform-box: fill-box; }
 .r-loss.r-bar { transform-origin: center top; } .r-win.r-bar { transform-origin: center bottom; }
-.r-lab { font: 10px var(--mono); fill: var(--mute); }
+.r-lab { font: 10px var(--mono); fill: var(--ink); opacity: .6; }
 .r-zero { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
 .r-end { fill: var(--turq); stroke: var(--ink); stroke-width: 3; transform-box: fill-box; transform-origin: center; }
 .r-big { font: 600 15px var(--sans); fill: var(--ink); }
-.js .r-bar { transform: scaleY(0); transition: transform .3s cubic-bezier(.3, 1.3, .5, 1); transition-delay: calc(var(--k) * 170ms + 250ms); }
-.js .r-lab { opacity: 0; transition: opacity .2s; transition-delay: calc(var(--k) * 170ms + 420ms); }
-.js .r-end { transform: scale(0); transition: transform .35s cubic-bezier(.2, 1.8, .4, 1) 2.5s; }
-.js .r-big { opacity: 0; transition: opacity .3s 2.7s; }
-.js .in .r-bar { transform: scaleY(1); } .js .in .r-lab, .js .in .r-big { opacity: 1; } .js .in .r-end { transform: scale(1); }
+.js .r-bar { transform: scaleY(0); transition: transform .3s cubic-bezier(.3, 1.3, .5, 1); transition-delay: calc(var(--k) * 110ms + 250ms); }
+.js .r-lab { opacity: 0; transition: opacity .2s; transition-delay: calc(var(--k) * 110ms + 400ms); }
+.js .r-end { transform: scale(0); transition: transform .35s cubic-bezier(.2, 1.8, .4, 1) 1.7s; }
+.js .r-big { opacity: 0; transition: opacity .3s 1.9s; }
+.js .in .r-bar { transform: scaleY(1); } .js .in .r-lab { opacity: .6; } .js .in .r-big { opacity: 1; } .js .in .r-end { transform: scale(1); }
+.sprout { transform-box: fill-box; transform-origin: 50% 100%; }
+.js .sprout { transform: scale(0); transition: transform .8s cubic-bezier(.2, 1.7, .4, 1) 1.5s; }
+.js .in .sprout { transform: none; }
+.drops circle { fill: var(--ink); opacity: 0; }
+.js .in .drops circle { animation: drop 1.5s linear infinite 1s; }
+.js .in .drops circle:nth-child(2) { animation-delay: 1.5s; } .js .in .drops circle:nth-child(3) { animation-delay: 2s; }
+@keyframes drop { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 45% { transform: translate(-16px, 70px); } 85% { opacity: 1; transform: translate(-36px, 195px); } 100% { opacity: 0; transform: translate(-40px, 222px); } }
 
-/* --- 04 the problem: hindsight gets buffed ---------------------------------------------- */
-.problem > .wrap { padding-block: clamp(52px, 7vw, 96px); }
-.problem .sec { padding-block: 0; }
-/* a council worker stands at "now" and rolls the wall's own colour over everything after it */
-.buff { --h: clamp(190px, 21vw, 280px); position: relative; height: var(--h); margin-bottom: clamp(30px, 4vw, 52px); border-bottom: var(--rule) solid var(--ink); }
-.buff .line { position: absolute; inset: 18% 0 30%; width: 100%; height: 52%; max-width: none; }
-/* he is as tall as the strip; his roller (85% across his drawing, at the top) sits on the coat's edge */
-.buff .worker { position: absolute; bottom: 0; left: calc(44% - var(--h) * .597); height: 100%; width: auto; z-index: 1; }
-.buff polyline { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.coat { position: absolute; top: 0; bottom: 0; right: 0; width: 56%; background: var(--wall); transform-origin: left; }
-.js .coat { animation: buff 10s cubic-bezier(.5, 0, .3, 1) infinite; }
-@keyframes buff { 0%, 12% { transform: scaleX(0); opacity: 1; } 42%, 90% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
-.buff .worker { transform-origin: 30% 100%; }
-.js .in .worker, .js .worker.in { animation: lean 10s cubic-bezier(.5, 0, .3, 1) infinite; }
-@keyframes lean { 0%, 12% { transform: rotate(-2.5deg); } 42%, 90% { transform: rotate(1.5deg); } 100% { transform: rotate(-2.5deg); } }
-.buff .lab { position: absolute; top: 0; font-family: var(--mono); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .7; }
-.buff .lab { z-index: 2; } .buff .lab.a { left: 0; } .buff .lab.b { right: 0; }
-.problem .body > p { font-size: 1.08rem; color: var(--mute); max-width: 60ch; margin: 0; }
-.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 40px; }
-.three h3, .feat h3, .steps h3, .side h3 { margin: 0 0 6px; }
-.three p, .feat p, .steps p, .side p { margin: 0; color: var(--mute); font-size: .95rem; line-height: 1.5; }
-.ico { display: block; margin-bottom: 16px; }
-.ico * { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.js .ico * { stroke-dasharray: 120; stroke-dashoffset: 120; transition: stroke-dashoffset 1.1s ease-out; transition-delay: calc(var(--i, 0) * 160ms + 200ms); }
-.js .in .ico * { stroke-dashoffset: 0; }
-
-/* --- 05 features: a sprayed tick each ---------------------------------------------------- */
-.feat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 44px; }
-.feat > div { position: relative; padding: 20px 0 22px 34px; border-top: 1px solid var(--hair); }
-.feat > div::before { content: ""; position: absolute; left: 0; top: 25px; width: 20px; height: 12px; background: var(--turq); clip-path: polygon(0 45%, 18% 28%, 40% 55%, 82% 0, 100% 18%, 40% 100%); filter: url(#rough2); }
-.js .feat > div::before { transform: scale(0) rotate(-20deg); transition: transform .3s cubic-bezier(.2, 1.8, .4, 1); transition-delay: calc(var(--i, 0) * 60ms + 200ms); }
-.js .feat > div.in::before { transform: none; }
-.feat h3 { display: inline; background: linear-gradient(var(--tiff), var(--tiff)) 0 88% / 0 .42em no-repeat; transition: background-size .35s; }
-.feat > div:hover h3 { background-size: 100% .42em; }
-.feat p { margin-top: 6px; }
-
-/* --- 06 how it works: one sprayed line through four steps ----------------------------------- */
-/* a piece standing in a section's left column, under its heading */
-.aside { width: auto; height: clamp(220px, 26vw, 330px); margin-top: clamp(28px, 4vw, 44px); }
-/* the blind camera hangs off the page's left edge and turns to whoever is pointing */
-.cam { height: clamp(210px, 24vw, 290px); transform-origin: 6% 80%; transform: rotate(var(--aim, 0deg)); }
-.js .cam.in { transition: transform .35s ease-out; }
-/* the ledge she cannot see over is part of the drawing; only its name is set here */
-.peek { height: clamp(280px, 33vw, 420px); }
+/* --- how it works: three lines and the ledge nobody sees over ------------------------------------- */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 46ch; }
+.steps li { display: grid; grid-template-columns: 2.6em minmax(0, 1fr); gap: 4px 10px; align-items: baseline; color: var(--ink); }
+.steps b { font-size: 1.7rem; line-height: 1; } .steps span { opacity: .82; }
 .peek .boardword { font-size: 62px; fill: var(--ink); opacity: .9; }
-.steps-wrap { position: relative; }
-.steps-wrap canvas { position: absolute; left: 0; top: -6px; width: 100%; height: 70px; pointer-events: none; max-width: none; }
-.steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
-.steps .n { display: inline-block; font-size: 2.3rem; line-height: 1; margin-bottom: 30px; background: var(--wall); padding-right: 10px; }
-.poster { position: relative; margin-top: 44px; background: var(--paper); border: var(--rule) solid var(--ink); padding: 14px 16px 12px; transform: rotate(-.5deg); max-width: 760px; }
-.poster::before, .poster::after { content: ""; position: absolute; top: -12px; width: 74px; height: 22px; background: var(--tiff); opacity: .85; }
-.poster::before { left: 26px; transform: rotate(-5deg); } .poster::after { right: 26px; transform: rotate(4deg); }
-.poster-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono); font-size: .7rem; color: var(--mute); padding-bottom: 8px; }
-.poster-top b { color: var(--ink); font-weight: 500; }
-.poster svg { display: block; width: 100%; height: auto; }
-.c-wick { stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; } .c-up { fill: var(--turq); stroke: var(--ink); stroke-width: 1.6; } .c-dn { fill: var(--ink); stroke: var(--ink); stroke-width: 1.6; }
-.c-now { stroke: var(--mute); stroke-width: 1; stroke-dasharray: 2 4; } .c-next { fill: var(--turq); stroke: var(--ink); stroke-width: 3; }
-.c-fall, .c-rise { fill: none; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; } .c-fall { stroke: var(--mute); opacity: .2; } .c-rise { stroke: var(--tiff); }
-.c-tag { font: 600 10px var(--mono); letter-spacing: .14em; fill: var(--ink); }
-.key { display: inline-block; transition: transform .08s, background .08s; } .key.hit { transform: translateY(2px); background: var(--turq); color: var(--band-ink); }
 
-/* --- 07 methodology: the pour ---------------------------------------------------------------- */
-.band { color: var(--band-ink); }
-.pour { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--tiff); }
-.js .pour { height: 0; transition: height 1.7s cubic-bezier(.6, 0, .15, 1); }
-.js .band.in .pour { height: 100%; }
-.pour::after {
-  content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 28px; animation: slide 7s linear infinite;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='28' viewBox='0 0 240 28'%3E%3Cpath fill='%2381d8d0' d='M0 0h240v8c-20 0-22 16-40 16s-22-14-42-14-20 18-40 18-24-16-42-16-22 10-36 10S10 8 0 8z'/%3E%3C/svg%3E") repeat-x 0 0 / 240px 28px;
-}
-@keyframes slide { to { background-position: 240px 0; } }
-.drips { position: absolute; left: 0; right: 0; top: 100%; height: 0; z-index: 2; }
-.drips i { position: absolute; top: -2px; width: var(--w); height: var(--h); background: var(--tiff); border-radius: 0 0 99px 99px; transform-origin: top; }
-.drips i::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: calc(var(--w) * 1.5); height: calc(var(--w) * 1.5); margin-left: calc(var(--w) * -.75); border-radius: 50%; background: var(--tiff); }
-.js .drips i { transform: scaleY(0); transition: transform 2.2s cubic-bezier(.3, 0, .2, 1); transition-delay: calc(1.4s + var(--d)); }
-.js .band.in .drips i { transform: scaleY(1); }
-.band .sec { position: relative; }
-.js .band .sec { opacity: 0; transition: opacity .6s .9s; } .js .band.in .sec { opacity: 1; }
-.band .eyebrow, .band .body > p, .band .side p, .band .fine { color: var(--band-mute); }
-.band .body > p { font-size: 1.08rem; max-width: 60ch; margin: 0; }
-.band a:hover { background: var(--band-ink); color: var(--tiff); }
-/* the costs are the ticket the warden is writing: a white slip with torn perforations, a little askew */
-.costs { --slip: #fbfbf8; position: relative; font-family: var(--mono); font-size: .93rem; margin: 34px 0 6px; padding: 6px 20px 8px; max-width: 540px; background: var(--slip); color: var(--band-ink); transform: rotate(-.8deg); box-shadow: 5px 6px 0 rgba(11, 11, 12, .18); }
+/* --- what you get: the figures, and the camera that sees nothing ------------------------------------- */
+.nums { display: grid; grid-template-columns: repeat(5, minmax(0, auto)); justify-content: start; gap: 0 clamp(14px, 2.4vw, 30px); margin: 0 0 20px; border-top: var(--rule) solid var(--ink); border-bottom: var(--rule) solid var(--ink); padding: 14px 0 16px; }
+.nums div { display: flex; flex-direction: column-reverse; min-width: 0; }
+.nums dd { margin: 0; font-size: clamp(1.5rem, 2.8vw, 2.3rem); font-weight: 600; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nums dt { margin-top: 6px; font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .65; }
+.cam { transform-origin: 6% 80%; transform: rotate(var(--aim, 0deg)); }
+.js .cam.in { transition: transform .35s ease-out; }
+
+/* --- every exit is charged: the ticket the warden is writing ------------------------------------------- */
+.costs { --slip: #fbfbf8; position: relative; font-family: var(--mono); font-size: .9rem; margin: 26px 0 8px; padding: 6px 18px 8px; max-width: 500px; background: var(--slip); color: #0b0b0c; transform: rotate(-.8deg); box-shadow: 5px 6px 0 rgba(11, 11, 12, .18); }
 .costs::before, .costs::after { content: ""; position: absolute; left: 0; right: 0; height: 8px; background: radial-gradient(circle at 8px 0, transparent 5px, var(--slip) 5.5px) 0 0 / 16px 8px repeat-x; }
 .costs::before { top: -8px; transform: scaleY(-1); } .costs::after { bottom: -8px; }
-.costs div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px dashed #b9bbb6; }
+.costs div { display: grid; grid-template-columns: 84px 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px dashed #b9bbb6; }
 .costs div:last-child { border-bottom: 0; }
 .costs dt { color: #5b5e65; } .costs dd { margin: 0; }
-.costs .head { align-items: baseline; border-bottom: 3px solid var(--band-ink); }
-.costs .head dt { font-size: 1.5rem; line-height: 1; color: var(--band-ink); } .costs .head dd { color: #5b5e65; font-size: .8rem; text-align: right; }
-.js .costs { opacity: 0; transform: translateY(-26px) rotate(-5deg); transition: opacity .3s 1.5s, transform .55s cubic-bezier(.2, 1.5, .4, 1) 1.5s; }
-.js .band.in .costs { opacity: 1; transform: rotate(-.8deg); }
-.band .art .k { fill: var(--band-ink); } .band .art .t { fill: #fbfbf8; }
-.toll { height: clamp(210px, 25vw, 310px); }
-.bench { height: auto; width: 100%; max-width: 360px; }
-.side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
-.band .body > .fine { font-size: .86rem; margin: 30px 0 0; }
-.band .fine a { text-decoration-color: var(--band-ink); }
+.costs .head { align-items: baseline; border-bottom: 3px solid #0b0b0c; }
+.costs .head dt { font-size: 1.45rem; line-height: 1; color: #0b0b0c; } .costs .head dd { color: #5b5e65; font-size: .78rem; text-align: right; }
+.js .costs { opacity: 0; transform: translateY(-22px) rotate(-5deg); transition: opacity .3s .5s, transform .55s cubic-bezier(.2, 1.5, .4, 1) .5s; }
+.js .in .costs { opacity: 1; transform: rotate(-.8deg); }
 
-/* --- 08 faq ------------------------------------------------------------------------------------ */
-.faq-sec { padding-top: clamp(70px, 9vw, 130px); }
-.faq details { border-top: 1px solid var(--hair); } .faq details:last-child { border-bottom: 1px solid var(--hair); }
-.faq summary { display: flex; justify-content: space-between; gap: 20px; align-items: center; padding: 18px 0; font-weight: 600; font-size: 1.05rem; letter-spacing: -.015em; cursor: pointer; list-style: none; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: ""; flex: none; width: 16px; height: 16px; transition: transform .25s, background-color .25s; background: linear-gradient(var(--ink), var(--ink)) center / 100% 3px no-repeat, linear-gradient(var(--ink), var(--ink)) center / 3px 100% no-repeat; }
-.faq details[open] summary::after { transform: rotate(135deg); background: linear-gradient(var(--turq), var(--turq)) center / 100% 3px no-repeat, linear-gradient(var(--turq), var(--turq)) center / 3px 100% no-repeat; }
-.faq p { margin: 0 0 20px; color: var(--mute); max-width: 64ch; } .faq details[open] p { animation: fadein .35s both; }
-@keyframes fadein { from { opacity: 0; transform: translateY(-4px); } }
-
-/* --- 09 the close: a wall at night, read by torch ------------------------------------------------ */
-.torch { background: var(--night); color: var(--chalk); overflow: hidden; isolation: isolate; --mx: 72%; --my: 46%; }
-.js .torch { cursor: crosshair; }
+/* --- the night end of the wall: a child with a torch ------------------------------------------------------- */
+.stop.night { max-width: none; background: var(--night); color: var(--chalk); overflow: hidden; isolation: isolate; --mx: 68%; --my: 36%; grid-template-columns: minmax(0, 1fr) auto; }
+.js .stop.night { cursor: crosshair; }
+.stop.night > .say, .stop.night > .cast { position: relative; z-index: 2; }
+.stop.night .say > p:not(.eyebrow) { color: #b9bbc0; opacity: 1; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
+.stop.night h2 { text-shadow: 0 2px 18px rgba(0, 0, 0, .55); max-width: 15ch; }
+.stop.night .cast { order: -1; justify-content: flex-start; }
+.stop.night .btn { border-color: var(--chalk); color: var(--chalk); } .stop.night .btn.solid { background: var(--chalk); color: var(--night); }
+.stop.night .btn:hover { background: var(--turq); border-color: var(--turq); color: var(--band-ink); }
+.stop.night .art .k { fill: #d9dad5; } .stop.night .art .t { fill: #40e0d0; }
 .torch-art { position: absolute; inset: 0; background: var(--lit) var(--grain);
   -webkit-mask-image: radial-gradient(circle 250px at var(--mx) var(--my), #000 28%, rgba(0, 0, 0, .55) 62%, transparent 100%); mask-image: radial-gradient(circle 250px at var(--mx) var(--my), #000 28%, rgba(0, 0, 0, .55) 62%, transparent 100%); }
 .torch-art svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-/* the child holds the torch at the foot of the wall; the beam runs from its lens to wherever the pointer is */
-.torch .wrap { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 24px clamp(24px, 4vw, 56px); padding-top: clamp(90px, 13vw, 180px); }
-.torch .say, .torch .cta { padding-bottom: clamp(60px, 9vw, 120px); }
-.torch .kid { height: clamp(230px, 27vw, 350px); width: auto; align-self: end; margin-bottom: -2%; }
-.torch .art .k { fill: #d9dad5; } .torch .art .t { fill: #40e0d0; }
-.beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; mix-blend-mode: screen; }
+.beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; mix-blend-mode: screen; max-width: none; }
 .beam polygon { fill: rgba(245, 245, 242, .075); }
-.torch h2 { font-size: clamp(1.9rem, 4vw, 3.3rem); letter-spacing: -.04em; line-height: 1; margin: 0 0 12px; max-width: 17ch; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
-.torch p { margin: 0; color: #b9bbc0; font-size: 1.05rem; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
-.torch .btn { border-color: var(--chalk); color: var(--chalk); } .torch .btn.solid { background: var(--chalk); color: var(--night); }
-.torch .btn:hover { background: var(--turq); border-color: var(--turq); color: var(--band-ink); }
-.torch .hint { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); top: 16px; font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: #7d8086; display: none; }
+.torch .hint { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: 14px; font-family: var(--mono); font-size: .62rem; letter-spacing: .12em; text-transform: uppercase; color: #7d8086; display: none; z-index: 2; }
 @media (hover: hover) { .js .torch .hint { display: block; } }
 
-/* --- 10 footer: the night wall runs ------------------------------------------------------------- */
-.foot-top { position: relative; height: 0; background: var(--night); }
-.foot-top i { position: absolute; top: 100%; width: var(--w); height: var(--h); background: var(--night); border-radius: 0 0 99px 99px; }
-.foot-top + .foot { border-top: 0; padding-top: 72px; }
-@media (prefers-color-scheme: dark) { .foot-top, .foot-top i { background: #1c1d1f; } }
+/* ==========================================================================
+   Walking. The view is pinned under the header; the track is one row as wide
+   as all its stops and is moved by the script. The session's line runs along
+   the top of the whole wall inside a clip that ends at "now".
+   ========================================================================== */
+.walks .pin { position: sticky; top: var(--mast, 0px); height: calc(100vh - var(--mast, 0px)); height: calc(100svh - var(--mast, 0px)); overflow: hidden; overflow: clip; --ground: clamp(30px, 5.5vh, 52px); --sky: clamp(120px, 25vh, 230px); --tape-top: clamp(30px, 5vh, 50px); --tape-h: clamp(64px, 15vh, 140px); }
+.walks .track { flex-direction: row; width: max-content; height: 100%; will-change: transform; }
+.walks .stop { flex: none; width: min(88vw, 1120px); max-width: none; height: 100%; margin: 0; border-bottom: 0; padding: var(--sky) clamp(22px, 4.6vw, 80px) var(--ground); align-items: end; grid-template-columns: minmax(0, 1fr) auto; }
+.walks .stop.short { width: min(84vw, 980px); }
+.walks .stop.hero { width: min(100vw, 1320px); grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; padding-bottom: calc(var(--ground) + 2vh); }
+.walks .stop.night { width: 100vw; padding-top: clamp(60px, 12vh, 120px); background: linear-gradient(90deg, transparent 0, var(--night) 16%); }
+.walks .stop.night .torch-art { left: 16%; }
+.walks .say { padding-bottom: clamp(10px, 3vh, 34px); }
+.walks .say h2 { font-size: clamp(1.9rem, min(4.4vw, 7.2vh), 3.7rem); }
+.walks .hero h1 { font-size: clamp(2.4rem, min(5.6vw, 9.4vh), 4.7rem); }
+.walks .who { height: clamp(170px, 50vh, 460px); }
+.walks .cast.two .who { height: clamp(150px, 44vh, 400px); }
+.walks .who.wide { width: auto; height: clamp(150px, 40vh, 360px); }
+.walks .piece { width: min(560px, 62vh, 100%); max-width: none; }
+.walks .rr { max-width: min(440px, 50vh); }
+/* the ground everybody stands on */
+.walks .pin::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--ground); border-top: var(--rule) solid var(--ink); pointer-events: none; opacity: .9; mix-blend-mode: multiply; }
+@media (prefers-color-scheme: dark) { .walks .pin::after { mix-blend-mode: normal; opacity: .5; } }
 
-@media (max-width: 900px) {
-  .hero .wrap, .sec, .idea-body, .strip .wrap { grid-template-columns: minmax(0, 1fr); }
-  .strip .wrap > div { padding-bottom: 0; } .garden { justify-self: start; max-width: 340px; }
-  .piece { justify-self: start; }
-  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .stats div:nth-child(4) { border-left: 0; padding-left: 0; } .stats div:nth-child(n+4) { border-top: 1px solid var(--hair); }
-  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .steps-wrap canvas { display: none; }
+/* the session's line along the top of the wall */
+.walks .tape { display: block; position: absolute; left: 0; top: var(--tape-top); width: 100%; height: var(--tape-h); pointer-events: none; z-index: 1; }
+.tape-clip { position: absolute; left: 0; top: 0; height: 100%; width: 0; overflow: hidden; }
+.tape svg { display: block; max-width: none; }
+.tape polyline { fill: none; stroke: var(--turq); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.tape .tick { position: absolute; top: calc(100% + 8px); transform: translateX(-50%); font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; color: var(--ink); opacity: .45; white-space: nowrap; }
+.tape .tick::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 2px); width: 1px; height: 7px; background: var(--ink); }
+.tape .tick:first-of-type { transform: none; } .tape .tick:first-of-type::before { left: 0; }
+.tape .tick[data-i="119"] { transform: translateX(-100%); } .tape .tick[data-i="119"]::before { left: 100%; }
+.tape-name { position: absolute; left: clamp(22px, 4.6vw, 80px); top: -18px; font-family: var(--mono); font-size: .6rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .55; white-space: nowrap; }
+.walks .now { display: block; position: absolute; left: 0; top: var(--tape-top); height: var(--tape-h); width: 0; pointer-events: none; z-index: 3; }
+.now i { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.now i::before { content: ""; position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--turq); border: 3px solid var(--ink); box-sizing: border-box; }
+.now.flip span { left: auto; right: 16px; }
+.now span { position: absolute; left: 16px; top: -10px; font-style: normal; font-family: var(--mono); font-size: .64rem; letter-spacing: .08em; white-space: nowrap; background: var(--ink); color: var(--paper); padding: 2px 7px; border-radius: 2px; }
+/* the way to go is written under the ground line, at the start of the wall */
+.walks .way { display: block; position: absolute; left: clamp(22px, 4.6vw, 80px); bottom: calc(var(--ground) / 2 - 8px); margin: 0; line-height: 16px; font-family: var(--mono); font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .7; }
+.walks .way span { display: inline-block; animation: nudge 1.4s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateX(7px); } }
+
+@media (max-height: 780px) {
+  .walks .say .fine { display: none; }
+  .walks .costs { margin: 14px 0 6px; font-size: .82rem; } .walks .costs div { padding: 8px 0; }
+  .walks .say > p:not(.eyebrow):not(.fine) { font-size: .98rem; margin-bottom: 12px; }
+  .walks .steps { gap: 8px; font-size: .95rem; }
 }
-@media (max-width: 700px) {
-  .buff .lab.b { top: auto; bottom: 8px; }
-  /* the sprayed wall keeps to the top of the block and the words sit under it */
-  .torch-art svg { height: 62%; }
-  .torch .wrap { grid-template-columns: minmax(0, 1fr); padding-top: 190px; }
-  .torch .kid { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); top: 26px; height: 150px; }
-  .torch .say { padding-bottom: 0; }
-}
-@media (max-width: 600px) {
-  .three, .feat, .side, .steps { grid-template-columns: minmax(0, 1fr); }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stats div { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); } .stats div:nth-child(-n+2) { border-top: 0; }
-  .strip h2 { font-size: clamp(2.4rem, 13vw, 3.4rem); max-width: 4.6em; }
-  .strip::after { background: linear-gradient(90deg, rgba(18, 19, 20, .82) 0%, rgba(18, 19, 20, .5) 60%, rgba(18, 19, 20, .2) 100%); }
+/* --- narrow: a stop is words over a figure ------------------------------------------------------------------ */
+@media (max-width: 820px) {
+  .stop, .hero { grid-template-columns: minmax(0, 1fr); }
+  .cast { justify-content: flex-start; } .piece { justify-self: start; }
+  .who { height: clamp(180px, 46vw, 300px); } .cast.two .who { height: clamp(160px, 40vw, 260px); }
+  .nums { grid-template-columns: repeat(3, minmax(0, auto)); gap: 14px clamp(14px, 4vw, 30px); }
+  .stop.night { grid-template-columns: minmax(0, 1fr); } .stop.night .cast { order: 0; }
+  .walks .stop { width: 88vw; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto) minmax(0, 1fr); align-items: start; align-content: space-between; padding-inline: 20px; }
+  .walks .stop.hero { grid-template-columns: minmax(0, 1fr); align-items: start; padding-bottom: var(--ground); }
+  .walks .stop.hero, .walks .stop.night { width: 100vw; }
+  .walks .stop.short { width: 80vw; }
+  .walks .cast { align-self: end; justify-content: flex-end; }
+  .walks .who { height: clamp(120px, 26vh, 240px); } .walks .cast.two .who { height: clamp(110px, 25vh, 230px); } .walks .who.wide { height: clamp(110px, 22vh, 210px); }
+  .walks .btn { padding: 9px 14px; font-size: .88rem; } .walks .cta { gap: 8px; }
+  .walks .say { padding-bottom: 0; }
+  .walks .say h2 { font-size: clamp(1.6rem, min(7.4vw, 5vh), 2.4rem); margin-bottom: 10px; }
+  .walks .hero h1 { font-size: clamp(2rem, min(9.6vw, 6.2vh), 3rem); margin-bottom: 12px; }
+  .walks .say > p:not(.eyebrow):not(.fine), .walks .hero .lede { font-size: .95rem; margin-bottom: 12px; }
+  .walks .piece { width: min(70vw, 30vh); justify-self: end; align-self: end; margin-bottom: 12px; }
+  .walks .hero .fine, .walks .rr-cap { display: none; }
+  .walks .rr { max-width: min(300px, 30vh); }
+  .walks .costs { font-size: .78rem; margin: 14px 0 6px; } .walks .costs div { padding: 7px 0; grid-template-columns: 62px 1fr; }
+  .walks .steps { gap: 7px; font-size: .92rem; } .walks .steps b { font-size: 1.3rem; }
+  .walks .nums { padding: 8px 0 10px; margin-bottom: 12px; } .walks .nums dd { font-size: 1.35rem; }
+  .walks .stop.night .cast { justify-content: flex-start; order: 0; }
+  .walks .way { left: 20px; }
+  .walks .say .fine { margin-top: 8px; font-size: .8rem; }
+  .tape-name { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .js .stamp, .js .piece .ell, .js .piece .tag { opacity: 1 !important; transform: none !important; }
-  .js .hero h1 em::after, .js .coat { transform: none; }
-  .js .r-bar, .js .r-end, .js .feat > div::before, .js .drips i { transform: none; }
-  .js .r-lab, .js .r-big, .js .band .sec { opacity: 1; }
-  .js .ico * { stroke-dashoffset: 0; }
-  .js .strip h2 span::before { clip-path: none; }
-  .js .idea .strip h2 span { color: var(--band-ink); }
-  .js .pour { height: 100%; }
-  .js .art { --pass: 130%; } .js .sprout { transform: none; }
+  .js .art { --pass: 130%; }
+  .js .piece .ell, .js .piece .tag { opacity: 1 !important; transform: none !important; }
+  .js .hero h1 em::after { transform: none; }
+  .js .r-bar, .js .r-end, .js .sprout { transform: none; }
+  .js .r-lab { opacity: .6; } .js .r-big { opacity: 1; }
   .js .costs { opacity: 1; transform: rotate(-.8deg); }
 }

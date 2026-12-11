@@ -42,348 +42,162 @@
 
 <main id="main">
 
-  <section class="blk hero wall" id="hero">
-    <div class="wrap">
-      <div>
-        <p class="eyebrow">Bar replay · six instruments · 2020–2026</p>
-        <h1>Practice the <em>trade</em>, not the <s>hindsight</s>.</h1>
-        <p class="lede">
-          A chart you already know the answer to teaches you nothing. SMC Replay reveals
-          real history one bar at a time, makes you commit before the next candle prints,
-          and prices the result the way a broker would: spread paid, stops slipped,
-          ambiguity resolved against you.
-        </p>
-        <div class="cta">
-          <a class="btn solid" href="app/">Open the replay →</a>
-          <a class="btn" href="docs/#pricing">How fills are priced</a>
-        </div>
-        <p class="fine">Free, no account, nothing to install. Runs entirely in your browser.</p>
-      </div>
-      <div class="piece" id="piece" role="img" tabindex="0"
-        aria-label="A black L on a wall. A boy on a crate reaches up with a spray can: a turquoise arrow runs out of the L's foot and up past where it began. Take the L. Bring back the W.">
-        <svg viewBox="0 0 440 370" aria-hidden="true"><g class="still"><path d="M143 185.6h55.5V86" fill="none" stroke-width="37"/><path d="M198.5 16l-54.5 76h109z"/></g><path class="ell" d="M83.8 82V185.6H143" fill="none" stroke-width="37"/></svg>
-        <canvas id="heroCan" aria-hidden="true"></canvas>
-        <svg class="art boy" viewBox="0 0 598 1170" aria-hidden="true"><use class="t" href="assets/img/cast/sprayer.svg#t"/><use class="k" href="assets/img/cast/sprayer.svg#k"/></svg>
-        <p class="tag stencil" id="heroTag">Take the L.<br />Bring back the W.</p>
-        <span class="hint" aria-hidden="true">click to repaint</span>
-      </div>
-    </div>
-  </section>
+  <!-- One wall. With scripts it is pinned and vertical scroll walks along it; without, it is a column of the same stops. -->
+  <div class="walk" id="walk">
+    <div class="pin" id="pin">
+      <div class="track" id="track">
 
-  <div class="wrap">
-    <div class="blk stats" id="stats">
-      <div><b class="stamp" style="--i:0" data-n="6">6</b><span>Instruments</span></div>
-      <div><b class="stamp" style="--i:1" data-n="15.3" data-s="M">15.3M</b><span>M1 bars</span></div>
-      <div><b class="stamp" style="--i:2" data-n="3.1" data-s="M">3.1M</b><span>M5 bars</span></div>
-      <div><b class="stamp" style="--i:3" data-n="6.9">6.9</b><span>Years of history</span></div>
-      <div><b class="stamp" style="--i:4" data-n="16">16</b><span>Timeframes</span></div>
-      <div><b class="stamp" style="--i:5">0</b><span>Accounts needed</span></div>
+        <div class="tape" id="tape" aria-hidden="true">
+          <div class="tape-clip" id="tapeClip"><svg id="tapeSvg"><polyline id="tapeLine" points=""/></svg></div>
+          <span class="tick" data-i="0">06:00</span><span class="tick" data-i="12">07:00</span><span class="tick" data-i="24">08:00</span><span class="tick" data-i="36">09:00</span><span class="tick" data-i="48">10:00</span><span class="tick" data-i="60">11:00</span><span class="tick" data-i="72">12:00</span><span class="tick" data-i="84">13:00</span><span class="tick" data-i="96">14:00</span><span class="tick" data-i="108">15:00</span><span class="tick" data-i="119">16:00</span>
+          <span class="tape-name">EURUSD · M5 · 10 Mar 2025 · the line is drawn only as far as you have walked</span>
+        </div>
+
+        <section class="stop hero" id="hero">
+          <div class="say">
+            <p class="eyebrow">Bar replay · six instruments · 2020–2026</p>
+            <h1>Practice the <em>trade</em>, not the <s>hindsight</s>.</h1>
+            <p class="lede">SMC Replay shows real history one bar at a time, makes you commit before the
+              next candle prints, and prices the result the way a broker would.</p>
+            <div class="cta">
+              <a class="btn solid" href="app/">Open the replay →</a>
+              <a class="btn" href="docs/#pricing">How fills are priced</a>
+            </div>
+            <p class="fine">Free, no account, nothing to install. Runs entirely in your browser.</p>
+          </div>
+          <div class="piece" id="piece" role="img" tabindex="0"
+            aria-label="A black L on a wall. A boy on a crate reaches up with a spray can: a turquoise arrow runs out of the L's foot and up past where it began. Take the L. Bring back the W.">
+            <svg viewBox="0 0 440 370" aria-hidden="true"><g class="still"><path d="M143 185.6h55.5V86" fill="none" stroke-width="37"/><path d="M198.5 16l-54.5 76h109z"/></g><path class="ell" d="M83.8 82V185.6H143" fill="none" stroke-width="37"/></svg>
+            <canvas id="heroCan" aria-hidden="true"></canvas>
+            <svg class="art boy" viewBox="0 0 598 1170" aria-hidden="true"><use class="t" href="assets/img/cast/sprayer.svg#t"/><use class="k" href="assets/img/cast/sprayer.svg#k"/></svg>
+            <p class="tag stencil" id="heroTag">Take the L.<br />Bring back the W.</p>
+            <span class="hint" aria-hidden="true">click to repaint</span>
+          </div>
+          <p class="way" aria-hidden="true">Scroll. The wall goes this way <span>→</span></p>
+        </section>
+
+        <section class="stop" id="problem">
+          <div class="say">
+            <p class="eyebrow">The problem</p>
+            <h2>A finished chart is a memory test.</h2>
+            <p>Scroll back on any chart and the setups leap out, because you can already see what
+              happened next. The line on this wall stops at now. So does the replay.</p>
+          </div>
+          <div class="cast two">
+            <svg class="art who" viewBox="0 0 571 1109" role="img" aria-label="A sketch of a man in a bowler hat walking forward while he looks into a rear-view mirror."><use class="t" href="assets/img/cast/hindsight.svg#t"/><use class="k" href="assets/img/cast/hindsight.svg#k"/></svg>
+            <svg class="art who" viewBox="0 0 786 1117" role="img" aria-label="A sketch of a workman pushing a paint roller up a wall."><use class="t" href="assets/img/cast/buffer.svg#t"/><use class="k" href="assets/img/cast/buffer.svg#k"/></svg>
+          </div>
+        </section>
+
+        <section class="stop" id="idea">
+          <div class="say">
+            <p class="eyebrow">The idea behind the name</p>
+            <h2><span class="win">Win</span> from loss.</h2>
+            <p>A record can lose more often than it wins and still finish ahead, as long as every loss
+              is the size you planned. Take the stop, keep it small, let the few that run pay for the rest.</p>
+            <div class="rr"><div id="rr"></div>
+              <p class="rr-cap">An example, not a result: 12 trades, 7 stopped at −1R, 5 targets at +1.9R after costs. Finish +2.5R.</p></div>
+          </div>
+          <div class="cast">
+            <svg class="art who garden" viewBox="0 0 966 1068" role="img" aria-label="A sketch of an old gardener kneeling to water a heap of crumpled paper; a swipe of turquoise grows up out of it.">
+              <use class="t sprout" href="assets/img/cast/gardener.svg#t"/>
+              <use class="k" href="assets/img/cast/gardener.svg#k"/>
+              <g class="drops"><circle cx="296" cy="690" r="8"/><circle cx="296" cy="690" r="6"/><circle cx="296" cy="690" r="7"/></g>
+            </svg>
+          </div>
+        </section>
+
+        <section class="stop" id="how">
+          <div class="say">
+            <p class="eyebrow">How it works</p>
+            <h2>Commit. Then the bar prints.</h2>
+            <ol class="steps">
+              <li><b class="stencil">01</b><span>Pick an instrument and a date, or press <kbd>R</kbd> for somewhere random in nearly seven years.</span></li>
+              <li><b class="stencil">02</b><span><kbd>N</kbd> shows the next bar. <kbd>P</kbd> plays. Any timeframe, one clock.</span></li>
+              <li><b class="stencil">03</b><span>Set entry, stop and target, then enter. From there the bars decide.</span></li>
+            </ol>
+          </div>
+          <div class="cast">
+            <svg class="art who peek" viewBox="0 -78 543 1196" role="img" aria-label="A sketch of a small girl on a stack of books, on tiptoe, gripping a ledge marked “the next bar” and trying to look over it.">
+              <text class="stencil boardword" x="34" y="-14">THE NEXT BAR</text>
+              <use class="t" href="assets/img/cast/peek.svg#t"/><use class="k" href="assets/img/cast/peek.svg#k"/>
+            </svg>
+          </div>
+        </section>
+
+        <section class="stop" id="get">
+          <div class="say">
+            <p class="eyebrow">What you get</p>
+            <h2>Built for one job, done properly.</h2>
+            <dl class="nums" id="stats">
+              <div><dt>Instruments</dt><dd>6</dd></div>
+              <div><dt>M1 bars</dt><dd>15.3M</dd></div>
+              <div><dt>Timeframes</dt><dd>16</dd></div>
+              <div><dt>Years</dt><dd>6.9</dd></div>
+              <div><dt>Accounts</dt><dd>0</dd></div>
+            </dl>
+            <p>No account, no server, no analytics: your journal stays in your browser.
+              <a href="docs/">Everything it does is in the docs.</a></p>
+          </div>
+          <div class="cast">
+            <svg class="art who cam" id="cam" viewBox="0 0 854 863" role="img" aria-label="A sketch of a security camera with a turquoise blindfold tied over its lens and a black bird sitting on it."><use class="t" href="assets/img/cast/camera.svg#t"/><use class="k" href="assets/img/cast/camera.svg#k"/></svg>
+          </div>
+        </section>
+
+        <section class="stop" id="method">
+          <div class="say">
+            <p class="eyebrow">Methodology</p>
+            <h2>Every exit is charged.</h2>
+            <p>The number you get is deliberately worse than the number you want, because a broker's is.</p>
+            <dl class="costs">
+              <div class="head"><dt class="stencil">Charged</dt><dd>on every exit</dd></div>
+              <div><dt>spread</dt><dd>1.0 pip inside a killzone, 2.5 pips outside one</dd></div>
+              <div><dt>stop</dt><dd>+ 0.5 pip additional slippage</dd></div>
+              <div><dt>tie</dt><dd>stop books first</dd></div>
+            </dl>
+            <p class="fine">Read the full treatment in <a href="docs/#pricing">the documentation</a>.</p>
+          </div>
+          <div class="cast">
+            <svg class="art who" viewBox="0 0 893 833" role="img" aria-label="A sketch of a traffic warden writing a ticket for a large bull, which looks on."><use class="t" href="assets/img/cast/warden.svg#t"/><use class="k" href="assets/img/cast/warden.svg#k"/></svg>
+          </div>
+        </section>
+
+        <section class="stop short" id="faq">
+          <div class="say">
+            <p class="eyebrow">Questions</p>
+            <h2>They have read all of it.</h2>
+            <p>Is it free, where the data comes from, why your logged result is worse than the chart showed.
+              <a href="questions/">Six short answers.</a></p>
+          </div>
+          <div class="cast">
+            <svg class="art who wide" viewBox="0 0 1130 822" role="img" aria-label="A sketch of a bear and a bull sitting on a park bench like two old men, reading one turquoise newspaper between them."><use class="t" href="assets/img/cast/bench.svg#t"/><use class="k" href="assets/img/cast/bench.svg#k"/></svg>
+          </div>
+        </section>
+
+        <section class="stop night torch" id="torch">
+          <div class="torch-art" aria-hidden="true"><svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" id="torchSvg"></svg></div>
+          <svg class="beam" aria-hidden="true"><polygon id="beamCone" points=""/></svg>
+          <span class="hint" aria-hidden="true">move the light</span>
+          <div class="say">
+            <h2>Open a chart that doesn't know the answer.</h2>
+            <p>Six instruments, nearly seven years, and no way to peek.</p>
+            <div class="cta">
+              <a class="btn solid" href="app/">Start replaying →</a>
+              <a class="btn" href="docs/">Read the docs</a>
+            </div>
+          </div>
+          <div class="cast">
+            <svg class="art who kid" id="kid" viewBox="0 0 807 1190" role="img" aria-label="A sketch of a child in pyjamas holding a large torch and pointing it up at the wall."><use class="t" href="assets/img/cast/torch.svg#t"/><use class="k" href="assets/img/cast/torch.svg#k"/></svg>
+          </div>
+        </section>
+
+      </div>
+      <div class="now" id="now" aria-hidden="true"><i id="nowDot"><span id="nowClock">06:00 UTC</span></i></div>
     </div>
   </div>
-
-  <section class="blk idea" id="idea">
-    <div class="edge" aria-hidden="true"></div>
-    <div class="strip">
-      <div class="wrap">
-        <div>
-          <p class="eyebrow">The idea behind the name</p>
-          <h2><span>Win</span> from loss.</h2>
-        </div>
-        <svg class="art garden" viewBox="0 0 966 1068" role="img" aria-label="A sketch of an old gardener kneeling to water a heap of crumpled paper; a swipe of turquoise grows up out of it.">
-          <use class="t sprout" href="assets/img/cast/gardener.svg#t"/>
-          <use class="k" href="assets/img/cast/gardener.svg#k"/>
-          <g class="drops"><circle cx="296" cy="690" r="8"/><circle cx="296" cy="690" r="6"/><circle cx="296" cy="690" r="7"/></g>
-        </svg>
-      </div>
-    </div>
-    <div class="edge under" aria-hidden="true"></div>
-    <div class="wrap idea-body">
-      <p>
-        A record can lose more often than it wins and still finish ahead, as long as every
-        loss is the size you planned. That is what the replay drills: take the stop, keep it
-        small, and let the few that run pay for the rest.
-      </p>
-      <div class="rr">
-        <div id="rr"></div>
-        <p class="rr-cap">An example, not a result: 12 trades, 7 stopped at −1R, 5 targets at +1.9R after costs. Win rate 42%, finish +2.5R.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="blk problem wall" id="problem">
-    <div class="wrap">
-      <div class="buff" id="buff" aria-hidden="true">
-        <svg class="line" viewBox="0 0 1000 120" preserveAspectRatio="none"><polyline id="buffLine" points=""/></svg>
-        <div class="coat"></div>
-        <svg class="art worker" viewBox="0 0 786 1117" aria-hidden="true"><use class="t" href="assets/img/cast/buffer.svg#t"/><use class="k" href="assets/img/cast/buffer.svg#k"/></svg>
-        <span class="lab a">what you had at the time</span><span class="lab b">what a finished chart shows you</span>
-      </div>
-      <div class="sec">
-        <div>
-          <p class="eyebrow">The problem</p>
-          <h2>Backtesting on a finished chart is a memory test.</h2>
-          <svg class="art aside mirror" viewBox="0 0 571 1109" role="img" aria-label="A sketch of a man in a bowler hat walking forward while he looks into a rear-view mirror."><use class="t" href="assets/img/cast/hindsight.svg#t"/><use class="k" href="assets/img/cast/hindsight.svg#k"/></svg>
-        </div>
-        <div class="body">
-          <p>
-            Scroll back on any chart and the setups leap out, because you can already see what
-            happened next. The eye finds the entry that worked and skips the twenty that looked
-            identical and failed. Every honest measurement of a discretionary edge has to remove
-            that information before the decision, not after it.
-          </p>
-          <div class="three" id="three">
-            <div>
-              <svg class="ico" style="--i:0" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><path d="M4.5 22l6-8 5 5 5.5-9.5M26.5 5v22"/></svg>
-              <h3>Information, withheld</h3>
-              <p>The chart stops at the current bar. Higher timeframes fold only from bars you have
-                 actually been shown, so an H4 candle can never contain the future.</p>
-            </div>
-            <div>
-              <svg class="ico" style="--i:1" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6h16M8 26h16M16 6v6M16 20v6"/><circle cx="16" cy="16" r="4"/></svg>
-              <h3>Commitment, forced</h3>
-              <p>Entry, stop and target go in before you advance. Drag the bracket while you are
-                 deciding; once you are in, the bars decide.</p>
-            </div>
-            <div>
-              <svg class="ico" style="--i:2" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10.5"/><path d="M11.5 16h9"/></svg>
-              <h3>Costs, charged</h3>
-              <p>Every fill crosses the spread. Stops give up an extra half pip. A bar that touches
-                 both stop and target books the stop.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <section class="blk sec" id="get">
-      <div>
-        <p class="eyebrow">What you get</p>
-        <h2>Built for one job, done properly.</h2>
-        <svg class="art aside cam" id="cam" viewBox="0 0 854 863" role="img" aria-label="A sketch of a security camera with a turquoise blindfold tied over its lens and a black bird sitting on it."><use class="t" href="assets/img/cast/camera.svg#t"/><use class="k" href="assets/img/cast/camera.svg#k"/></svg>
-      </div>
-      <div class="feat" id="feat">
-        <div>
-          <h3>Six instruments, nearly seven years</h3>
-          <p>EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY and gold — 15.3 million one-minute bars
-             and the 3.1 million five-minute bars folded from them, from January 2020 to
-             December 2026, sourced from Dukascopy's public feed (bid prices) and shipped as
-             static files.</p>
-        </div>
-        <div>
-          <h3>Sixteen timeframes, one clock</h3>
-          <p>View anything from M1 to monthly. A session runs on one clock, one-minute bars for new
-             sessions, and every other timeframe is folded from it, so the timeframes can never
-             disagree. Fills resolve on the clock's bars: a bar that spans your stop and your
-             target books the stop, and on one-minute bars fewer trades meet one.</p>
-        </div>
-        <div>
-          <h3>Killzones, correctly</h3>
-          <p>London and New York sessions are tagged in New York wall-clock time with daylight
-             saving resolved per bar — the detail that quietly ruins session studies when it
-             is got wrong.</p>
-        </div>
-        <div>
-          <h3>Markup while you think</h3>
-          <p>Trend lines, rays, horizontals, fair-value-gap boxes and Fibonacci retracements,
-             plus a draggable stop and target bracket on the chart itself.</p>
-        </div>
-        <div>
-          <h3>Indicators from revealed bars only</h3>
-          <p>Asia range, prior-day high and low, midnight open, fair value gaps, swings with
-             BOS and MSS, EMA and VWAP. Each is computed from the bars you have been shown, and
-             where the research project has a detector for it, the two are checked against each
-             other.</p>
-        </div>
-        <div>
-          <h3>One, two or four charts</h3>
-          <p>Watch another symbol or a higher timeframe beside your entry chart, all on the same
-             clock, with the crosshair and drawings synced if you want them to be.</p>
-        </div>
-        <div>
-          <h3>A journal that does the arithmetic</h3>
-          <p>Win rate, total R, expectancy, profit factor and maximum drawdown update as you
-             log. Export the lot to CSV whenever you want it somewhere else.</p>
-        </div>
-        <div>
-          <h3>Sessions and several symbols</h3>
-          <p>Keep each practice run in its own named session, trade several symbols on one
-             clock, and export a session to a file when you want a copy. Optional prop-firm
-             limits lock ordering when a loss floor is breached.</p>
-        </div>
-        <div>
-          <h3>Analytics on your own journal</h3>
-          <p>Break results down by killzone, weekday and tag, re-price your trades with a
-             different stop or target, and get an estimate of how many trades an edge needs
-             before it can be told apart from zero.</p>
-        </div>
-        <div>
-          <h3>Nothing leaves the browser</h3>
-          <p>No account, no server, no analytics. Your journal sits in local storage on your
-             own machine. Share a link and it carries the instrument, date and bar — never
-             your trades.</p>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <section class="blk wall" id="how">
-    <div class="wrap sec">
-      <div>
-        <p class="eyebrow">How it works</p>
-        <h2>Four steps, about thirty seconds.</h2>
-        <svg class="art aside peek" viewBox="0 -78 543 1196" role="img" aria-label="A sketch of a small girl on a stack of books, on tiptoe, gripping a ledge marked “the next bar” and trying to look over it.">
-          <text class="stencil boardword" x="34" y="-14">THE NEXT BAR</text>
-          <use class="t" href="assets/img/cast/peek.svg#t"/><use class="k" href="assets/img/cast/peek.svg#k"/>
-        </svg>
-      </div>
-      <div>
-        <div class="steps-wrap" id="stepsWrap">
-          <canvas id="stepsCan" aria-hidden="true"></canvas>
-          <div class="steps">
-            <div>
-              <span class="n stencil stamp" style="--i:0">01</span>
-              <h3>Pick your spot</h3>
-              <p>Choose an instrument and a date, or press <kbd>R</kbd> for somewhere random in
-                 the nearly seven years. You get two months of prior context to read.</p>
-            </div>
-            <div>
-              <span class="n stencil stamp" style="--i:3">02</span>
-              <h3>Walk it forward</h3>
-              <p><kbd class="key" id="keyN">N</kbd> reveals the next bar, <kbd>P</kbd> plays automatically at up
-                 to five times speed. Switch timeframes at any point without losing your place.</p>
-            </div>
-            <div>
-              <span class="n stencil stamp" style="--i:6">03</span>
-              <h3>Commit</h3>
-              <p>Set entry, stop and target, then enter at the current bar. Position size is
-                 computed from your risk percentage and the instrument's real pip value.</p>
-            </div>
-            <div>
-              <span class="n stencil stamp" style="--i:9">04</span>
-              <h3>Book it honestly</h3>
-              <p>Log the trade and it is repriced with costs applied. A nominal two-R winner
-                 lands nearer 1.9R. That gap is the point.</p>
-            </div>
-          </div>
-        </div>
-        <div class="poster">
-          <div class="poster-top"><b>EURUSD · M5 · 10 Mar 2025</b><span id="count">40 / 46</span></div>
-          <div id="demo"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="blk band" id="method">
-    <div class="pour" aria-hidden="true"></div>
-    <div class="drips" id="drips" aria-hidden="true"></div>
-    <div class="wrap sec">
-      <div>
-        <p class="eyebrow">Methodology</p>
-        <h2>The number you get is deliberately worse than the number you want.</h2>
-        <svg class="art aside toll" viewBox="0 0 893 833" role="img" aria-label="A sketch of a traffic warden writing a ticket for a large bull, which looks on."><use class="t" href="assets/img/cast/warden.svg#t"/><use class="k" href="assets/img/cast/warden.svg#k"/></svg>
-      </div>
-      <div class="body">
-        <p>
-          Most replay tools settle a trade at the exact level you typed. Real fills are not
-          like that, and a practice loop that pays you more than a broker would is training
-          you to expect money that will not arrive. Every exit here is charged:
-        </p>
-        <dl class="costs">
-          <div class="head"><dt class="stencil">Charged</dt><dd>on every exit</dd></div>
-          <div><dt>spread</dt><dd>1.0 pip inside a killzone, 2.5 pips outside one</dd></div>
-          <div><dt>stop</dt><dd>+ 0.5 pip additional slippage</dd></div>
-          <div><dt>tie</dt><dd>stop books first</dd></div>
-        </dl>
-        <div class="side">
-          <div>
-            <h3>Why the tie rule matters</h3>
-            <p>When a single bar trades through both your stop and your target, the
-               bar alone cannot say which came first. Assuming the target is how backtests
-               manufacture edges that evaporate live. This one always assumes the stop.</p>
-          </div>
-          <div>
-            <h3>Same model as the research engine</h3>
-            <p>These are the cost assumptions from the private backtester this tool was built
-               alongside, ported to the browser unchanged — so a result here means the same thing
-               a result there does.</p>
-          </div>
-        </div>
-        <p class="fine">Read the full treatment in <a href="docs/#pricing">the documentation</a>.</p>
-      </div>
-    </div>
-  </section>
-
-  <div class="wrap">
-    <section class="blk sec faq-sec" id="faq">
-      <div>
-        <p class="eyebrow">Questions</p>
-        <h2>Frequently asked</h2>
-        <svg class="art aside bench" viewBox="0 0 1130 822" role="img" aria-label="A sketch of a bear and a bull sitting on a park bench like two old men, reading one turquoise newspaper between them."><use class="t" href="assets/img/cast/bench.svg#t"/><use class="k" href="assets/img/cast/bench.svg#k"/></svg>
-      </div>
-      <div class="faq">
-        <details open>
-          <summary>Is it really free?</summary>
-          <p>Yes, and there is no account to create. The tool is static files and a folder of
-             historical bars; there is no server cost to recover and nothing is sold.</p>
-        </details>
-        <details>
-          <summary>Where does the data come from?</summary>
-          <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute
-             candles. New sessions replay on those bars; sessions from earlier versions use the
-             five-minute bars aggregated from them. Provenance, gaps and the exact build steps
-             are documented in <a href="docs/#data">the data section of the docs</a>.</p>
-        </details>
-        <details>
-          <summary>Do I need to know Smart Money Concepts to use it?</summary>
-          <p>No. The killzone shading and fair-value-gap tool reflect how the author trades, but
-             the replay itself is method-agnostic — it is a chart that will not show you the
-             future, which is useful whatever you trade.</p>
-        </details>
-        <details>
-          <summary>Why is my logged result worse than what the chart showed?</summary>
-          <p>Because the logged result includes costs. The live readout during replay is the raw
-             level-to-level figure; logging reprices it with spread and stop slippage applied.
-             The difference is typically five to ten percent of one R.</p>
-        </details>
-        <details>
-          <summary>Can I lose my journal?</summary>
-          <p>It lives in your browser's local storage, so clearing site data or using private
-             browsing will remove it. Export the journal to CSV, or a whole session to a file,
-             if you want to keep it.</p>
-        </details>
-        <details>
-          <summary>Is this trading advice, or a broker?</summary>
-          <p>Neither. It is an educational practice tool. No orders are placed anywhere, no money
-             is involved, and nothing here is a recommendation. See the
-             <a href="disclaimer/">risk disclaimer</a>.</p>
-        </details>
-      </div>
-    </section>
-  </div>
-
-  <section class="blk torch" id="torch">
-    <div class="torch-art" aria-hidden="true"><svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" id="torchSvg"></svg></div>
-    <svg class="beam" aria-hidden="true"><polygon id="beamCone" points=""/></svg>
-    <span class="hint" aria-hidden="true">move the light</span>
-    <div class="wrap">
-      <svg class="art kid" id="kid" viewBox="0 0 807 1190" role="img" aria-label="A sketch of a child in pyjamas holding a large torch and pointing it up at the wall."><use class="t" href="assets/img/cast/torch.svg#t"/><use class="k" href="assets/img/cast/torch.svg#k"/></svg>
-      <div class="say">
-        <h2>Open a chart that doesn't know the answer.</h2>
-        <p>Six instruments, nearly seven years, and no way to peek.</p>
-      </div>
-      <div class="cta">
-        <a class="btn solid" href="app/">Start replaying →</a>
-        <a class="btn" href="docs/">Read the docs</a>
-      </div>
-    </div>
-  </section>
 
 </main>
 
-<div class="foot-top" id="footTop" aria-hidden="true"></div>
 <footer class="foot">
   <div class="wrap">
     <div class="foot-grid">
@@ -405,6 +219,7 @@
         <ul>
           <li><a href="about/">About</a></li>
           <li><a href="blog/">Research notes</a></li>
+          <li><a href="questions/">Questions</a></li>
           <li><a href="contact/">Contact</a></li>
         </ul>
       </div>
