@@ -1,38 +1,42 @@
 /* ==========================================================================
    SMC Replay — the landing.
    Loud blocks (the wall, the strip, the pour, the night wall) alternate with
-   plain paper. Each loud block is two layers: a photographed plate of real
-   paint on real concrete, and the brand drawn over it in code — the mark,
-   the type and the numbers are never part of a picture.
+   plain paper. Everything on the page is vector: the walls are a grain drawn
+   by a filter, the figures are fast marker sketches traced into two-layer
+   SVG (the one colour under the ink) and coloured by the page, and the mark,
+   the type and the numbers are drawn in code.
    Motion starts only under `.js`; without scripts the page is in its final
    state.
    ========================================================================== */
 
 .blk { position: relative; }
+:root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .34 1.7 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .rule { border-top: var(--rule) solid var(--ink); }
 .sec { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 24px clamp(24px, 5vw, 72px); padding-block: clamp(52px, 7vw, 96px); }
 .sec > *, .idea-body > *, .hero .wrap > * { min-width: 0; }
 
-/* a photographed plate under a block: decoration, never content */
-.wall > .plate, .strip > .plate, .band > .plate, .torch > .plate {
-  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; pointer-events: none;
-}
+/* a drawing: two traced layers out of one file, the marker colour and the pen over it, coloured here.
+   It arrives the way it was made: in one pass of the hand across the sheet. */
+@property --pass { syntax: "<percentage>"; inherits: false; initial-value: 130%; }
+.art { display: block; overflow: visible; max-width: none; --pass: 130%;
+  -webkit-mask-image: linear-gradient(100deg, #000 calc(var(--pass) - 26%), transparent var(--pass));
+  mask-image: linear-gradient(100deg, #000 calc(var(--pass) - 26%), transparent var(--pass)); }
+.art .k { fill: var(--ink); } .art .t { fill: var(--turq); }
+.js .art { --pass: 0%; transition: --pass 1.15s cubic-bezier(.45, 0, .25, 1); transition-delay: calc(var(--i, 0) * 140ms + 120ms); }
+.js .in .art, .js .art.in { --pass: 130%; }
 
-/* --- the wall: concrete, a plate on it, light crossing it --------------------- */
+/* --- the wall: grain, and light crossing it ------------------------------------ */
 .wall { background-color: var(--wall); isolation: isolate; overflow: hidden; }
 .wall::before {
   content: ""; position: absolute; inset: 0; z-index: -3; opacity: .55;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .35 0 0 0 0 .34 1.7 0 0 0 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-image: var(--grain);
 }
-.wall > .plate { z-index: -2; filter: var(--plate); }
 .wall::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(42% 120% at 50% 10%, var(--glow), transparent 70%) -40% 0 / 220% 100% no-repeat,
-    var(--veil, none);
+  background: radial-gradient(42% 120% at 50% 10%, var(--glow), transparent 70%) -40% 0 / 220% 100% no-repeat;
   animation: sweep 18s ease-in-out infinite alternate;
 }
-@keyframes sweep { from { background-position: -40% 0, 0 0; } to { background-position: 140% 0, 0 0; } }
+@keyframes sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 
 .stamp, .rise { opacity: 1; }
 .js .stamp { opacity: 0; }
@@ -40,7 +44,6 @@
 @keyframes slam { from { opacity: 0; transform: scale(1.22) rotate(-1.5deg); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* --- 01 hero: the wall gets painted ------------------------------------------------ */
-.hero { --veil: linear-gradient(90deg, color-mix(in srgb, var(--wall) 82%, transparent) 0%, color-mix(in srgb, var(--wall) 58%, transparent) 46%, color-mix(in srgb, var(--wall) 8%, transparent) 100%); }
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: clamp(28px, 5vw, 64px); align-items: center; padding-block: clamp(48px, 7vw, 100px); }
 .hero h1 { position: relative; z-index: 0; font-size: clamp(2.7rem, 6vw, 4.9rem); line-height: .96; margin: 0 0 26px; }
 .hero h1 s { text-decoration: line-through; text-decoration-thickness: .085em; color: var(--mute); }
@@ -48,18 +51,19 @@
 .hero h1 em::after { content: ""; position: absolute; left: -.04em; right: -.04em; bottom: .02em; height: .3em; background: var(--turq); z-index: -1; transform-origin: left; filter: url(#rough2); }
 .js .hero h1 em::after { transform: scaleX(0); animation: wipe .7s .5s cubic-bezier(.7, 0, .2, 1) forwards; }
 @keyframes wipe { to { transform: scaleX(1); } }
-.hero .lede { font-size: 1.12rem; line-height: 1.55; color: var(--ink); opacity: .78; max-width: 50ch; margin: 0 0 30px; }
-.hero .fine { margin: 18px 0 0; color: var(--ink); opacity: .7; }
-.hero .eyebrow { color: var(--ink); opacity: .7; }
-.piece { position: relative; aspect-ratio: 420 / 260; width: 100%; max-width: 620px; justify-self: end; cursor: pointer; }
-.piece svg, .piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero .lede { font-size: 1.12rem; line-height: 1.55; color: var(--mute); max-width: 50ch; margin: 0 0 30px; }
+.hero .fine { margin: 18px 0 0; }
+.piece { position: relative; aspect-ratio: 440 / 370; width: 100%; max-width: 600px; justify-self: end; cursor: pointer; }
+.piece > svg:first-child, .piece canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the boy on his crate, 0.29 of his drawing, set so the cloud he has scribbled meets the arrow's head */
+.piece .boy { position: absolute; left: 59.5%; top: 4.9%; width: 39.4%; height: auto; }
 .piece .ell { stroke: var(--ink); transform-box: fill-box; transform-origin: center; }
 /* the turn as a plain shape, for a page whose script never ran; with scripts the can sprays it */
 .piece .still path { stroke: var(--turq); } .piece .still path + path { fill: var(--turq); stroke: none; }
 .js .piece .still { display: none; }
 .js .piece .ell { opacity: 0; }
 .js .piece.go .ell { animation: slam .36s cubic-bezier(.2, 1.5, .4, 1) forwards; }
-.piece .tag { position: absolute; left: 0; right: 0; bottom: -2%; margin: 0; text-align: center; font-size: clamp(.95rem, 2.3vw, 1.6rem); }
+.piece .tag { position: absolute; left: 2%; bottom: 5%; margin: 0; font-size: clamp(1.1rem, 2.5vw, 1.9rem); line-height: .98; white-space: nowrap; }
 .js .piece .tag { opacity: 0; }
 .js .piece .tag.in { animation: slam .34s cubic-bezier(.2, 1.5, .4, 1) forwards; }
 .piece .hint { position: absolute; right: 0; top: 0; font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .6; display: none; }
@@ -73,11 +77,24 @@
 .stats span { display: block; margin-top: 8px; font-family: var(--mono); font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mute); }
 
 /* --- 03 win from loss: a second coat, then the ladder --------------------------------- */
-.strip { position: relative; isolation: isolate; overflow: hidden; background: var(--night); color: var(--chalk); margin-top: clamp(40px, 6vw, 72px); }
-/* the roller sits mid-frame in the plate; the wider box moves it right of the headline */
-.strip > .plate { z-index: -1; inset: 0 auto 0 -3%; width: 150%; object-position: 50% 14%; }
-.strip::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(18, 19, 20, .7) 0%, rgba(18, 19, 20, .25) 55%, transparent 75%); }
-.strip .wrap { padding-block: clamp(40px, 6vw, 76px); }
+.strip { position: relative; isolation: isolate; overflow: hidden; background: var(--night); color: var(--chalk); }
+/* the strip is rolled on: its top and bottom are the ragged edge a roller leaves */
+.edge { height: 14px; margin-top: clamp(40px, 6vw, 72px); margin-bottom: -1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='14' viewBox='0 0 260 14'%3E%3Cpath fill='%23121314' d='M0 14V8c9-4 17 1 30-2s15-6 36-3 27 5 45 2 24-6 43-3 27 6 42 3 20-5 34-2 20 2 30 1v10z'/%3E%3C/svg%3E") repeat-x 0 0 / 260px 14px; }
+.edge.under { margin-top: -1px; margin-bottom: 0; transform: scaleY(-1) scaleX(-1); }
+.strip::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .35; mix-blend-mode: screen; background-image: var(--grain); }
+.strip .wrap { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px clamp(24px, 5vw, 72px); align-items: end; padding-top: clamp(36px, 5vw, 64px); }
+.strip .wrap > div { align-self: center; padding-bottom: clamp(36px, 5vw, 64px); }
+.strip .art .k, .strip .drops circle { fill: var(--chalk); } .strip .art .t { fill: #40e0d0; }
+/* the gardener kneels on the strip's lower edge; what he waters comes up after the paint has landed */
+.garden { width: 100%; max-width: 420px; height: auto; justify-self: end; margin-bottom: -1.5%; }
+.sprout { transform-box: fill-box; transform-origin: 50% 100%; }
+.js .sprout { transform: scale(0); transition: transform .8s cubic-bezier(.2, 1.7, .4, 1) 1.7s; }
+.js .in .sprout { transform: none; }
+.drops circle { opacity: 0; }
+.js .in .drops circle { animation: drop 1.5s linear infinite 1.2s; }
+.js .in .drops circle:nth-child(2) { animation-delay: 1.7s; } .js .in .drops circle:nth-child(3) { animation-delay: 2.2s; }
+@keyframes drop { 0% { opacity: 0; transform: none; } 12% { opacity: 1; } 45% { transform: translate(-16px, 70px); } 85% { opacity: 1; transform: translate(-36px, 195px); } 100% { opacity: 0; transform: translate(-40px, 222px); } }
 .strip .eyebrow { color: #b9bbc0; margin-bottom: 26px; }
 .strip h2 { font-size: clamp(2.9rem, 7vw, 5.6rem); letter-spacing: -.05em; line-height: .94; margin: 0; }
 .strip h2 span { position: relative; z-index: 0; padding: 0 .1em; margin-left: -.1em; color: var(--band-ink); }
@@ -103,24 +120,26 @@
 .js .in .r-bar { transform: scaleY(1); } .js .in .r-lab, .js .in .r-big { opacity: 1; } .js .in .r-end { transform: scale(1); }
 
 /* --- 04 the problem: hindsight gets buffed ---------------------------------------------- */
-.problem { --veil: linear-gradient(color-mix(in srgb, var(--wall) 76%, transparent), color-mix(in srgb, var(--wall) 76%, transparent)); }
 .problem > .wrap { padding-block: clamp(52px, 7vw, 96px); }
 .problem .sec { padding-block: 0; }
-.buff { position: relative; height: clamp(90px, 13vw, 150px); margin-bottom: clamp(30px, 4vw, 52px); border-bottom: var(--rule) solid var(--ink); }
-.buff svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+/* a council worker stands at "now" and rolls the wall's own colour over everything after it */
+.buff { --h: clamp(190px, 21vw, 280px); position: relative; height: var(--h); margin-bottom: clamp(30px, 4vw, 52px); border-bottom: var(--rule) solid var(--ink); }
+.buff .line { position: absolute; inset: 18% 0 30%; width: 100%; height: 52%; max-width: none; }
+/* he is as tall as the strip; his roller (85% across his drawing, at the top) sits on the coat's edge */
+.buff .worker { position: absolute; bottom: 0; left: calc(44% - var(--h) * .597); height: 100%; width: auto; z-index: 1; }
 .buff polyline { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.coat { position: absolute; top: -6px; bottom: 0; right: 0; width: 56%; background: var(--wall); transform-origin: right; }
+.coat { position: absolute; top: 0; bottom: 0; right: 0; width: 56%; background: var(--wall); transform-origin: left; }
 .js .coat { animation: buff 10s cubic-bezier(.5, 0, .3, 1) infinite; }
-.coat::before { content: ""; position: absolute; left: -7px; top: -4px; bottom: -4px; width: 14px; border-radius: 7px; background: var(--ink); }
-.coat::after { content: ""; position: absolute; left: -2px; top: -34px; width: 4px; height: 34px; background: var(--ink); }
-@keyframes buff { 0%, 14% { transform: scaleX(0); opacity: 1; } 40%, 90% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
-.buff .lab { position: absolute; bottom: 8px; font-family: var(--mono); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .7; }
+@keyframes buff { 0%, 12% { transform: scaleX(0); opacity: 1; } 42%, 90% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.buff .worker { transform-origin: 30% 100%; }
+.js .in .worker, .js .worker.in { animation: lean 10s cubic-bezier(.5, 0, .3, 1) infinite; }
+@keyframes lean { 0%, 12% { transform: rotate(-2.5deg); } 42%, 90% { transform: rotate(1.5deg); } 100% { transform: rotate(-2.5deg); } }
+.buff .lab { position: absolute; top: 0; font-family: var(--mono); font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .7; }
 .buff .lab { z-index: 2; } .buff .lab.a { left: 0; } .buff .lab.b { right: 0; }
-.problem .body > p { font-size: 1.08rem; color: var(--ink); opacity: .8; max-width: 60ch; margin: 0; }
+.problem .body > p { font-size: 1.08rem; color: var(--mute); max-width: 60ch; margin: 0; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 40px; }
 .three h3, .feat h3, .steps h3, .side h3 { margin: 0 0 6px; }
 .three p, .feat p, .steps p, .side p { margin: 0; color: var(--mute); font-size: .95rem; line-height: 1.5; }
-.wall .three p, .wall .steps p { color: var(--ink); opacity: .78; }
 .ico { display: block; margin-bottom: 16px; }
 .ico * { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .js .ico * { stroke-dasharray: 120; stroke-dashoffset: 120; transition: stroke-dashoffset 1.1s ease-out; transition-delay: calc(var(--i, 0) * 160ms + 200ms); }
@@ -137,9 +156,14 @@
 .feat p { margin-top: 6px; }
 
 /* --- 06 how it works: one sprayed line through four steps ----------------------------------- */
-.snap { position: relative; margin: 38px 0 0; max-width: 340px; background: var(--paper); border: var(--rule) solid var(--ink); padding: 8px; transform: rotate(1.4deg); }
-.snap::before { content: ""; position: absolute; top: -12px; left: 50%; width: 84px; height: 22px; margin-left: -42px; background: var(--tiff); opacity: .85; transform: rotate(-3deg); }
-.snap img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+/* a piece standing in a section's left column, under its heading */
+.aside { width: auto; height: clamp(220px, 26vw, 330px); margin-top: clamp(28px, 4vw, 44px); }
+/* the blind camera hangs off the page's left edge and turns to whoever is pointing */
+.cam { height: clamp(210px, 24vw, 290px); transform-origin: 6% 80%; transform: rotate(var(--aim, 0deg)); }
+.js .cam.in { transition: transform .35s ease-out; }
+/* the ledge she cannot see over is part of the drawing; only its name is set here */
+.peek { height: clamp(280px, 33vw, 420px); }
+.peek .boardword { font-size: 62px; fill: var(--ink); opacity: .9; }
 .steps-wrap { position: relative; }
 .steps-wrap canvas { position: absolute; left: 0; top: -6px; width: 100%; height: 70px; pointer-events: none; max-width: none; }
 .steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
@@ -159,11 +183,8 @@
 /* --- 07 methodology: the pour ---------------------------------------------------------------- */
 .band { color: var(--band-ink); }
 .pour { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--tiff); }
-.band > .plate { mix-blend-mode: multiply; opacity: .5; }
 .js .pour { height: 0; transition: height 1.7s cubic-bezier(.6, 0, .15, 1); }
-.js .band > .plate { clip-path: inset(0 0 100% 0); transition: clip-path 1.7s cubic-bezier(.6, 0, .15, 1); }
 .js .band.in .pour { height: 100%; }
-.js .band.in > .plate { clip-path: inset(0); }
 .pour::after {
   content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 28px; animation: slide 7s linear infinite;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='28' viewBox='0 0 240 28'%3E%3Cpath fill='%2381d8d0' d='M0 0h240v8c-20 0-22 16-40 16s-22-14-42-14-20 18-40 18-24-16-42-16-22 10-36 10S10 8 0 8z'/%3E%3C/svg%3E") repeat-x 0 0 / 240px 28px;
@@ -179,9 +200,20 @@
 .band .eyebrow, .band .body > p, .band .side p, .band .fine { color: var(--band-mute); }
 .band .body > p { font-size: 1.08rem; max-width: 60ch; margin: 0; }
 .band a:hover { background: var(--band-ink); color: var(--tiff); }
-.costs { font-family: var(--mono); font-size: .95rem; margin: 26px 0 0; border-top: 3px solid var(--band-ink); max-width: 560px; }
-.costs div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--band-hair); }
-.costs dt { color: var(--band-mute); } .costs dd { margin: 0; }
+/* the costs are the ticket the warden is writing: a white slip with torn perforations, a little askew */
+.costs { --slip: #fbfbf8; position: relative; font-family: var(--mono); font-size: .93rem; margin: 34px 0 6px; padding: 6px 20px 8px; max-width: 540px; background: var(--slip); color: var(--band-ink); transform: rotate(-.8deg); box-shadow: 5px 6px 0 rgba(11, 11, 12, .18); }
+.costs::before, .costs::after { content: ""; position: absolute; left: 0; right: 0; height: 8px; background: radial-gradient(circle at 8px 0, transparent 5px, var(--slip) 5.5px) 0 0 / 16px 8px repeat-x; }
+.costs::before { top: -8px; transform: scaleY(-1); } .costs::after { bottom: -8px; }
+.costs div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px dashed #b9bbb6; }
+.costs div:last-child { border-bottom: 0; }
+.costs dt { color: #5b5e65; } .costs dd { margin: 0; }
+.costs .head { align-items: baseline; border-bottom: 3px solid var(--band-ink); }
+.costs .head dt { font-size: 1.5rem; line-height: 1; color: var(--band-ink); } .costs .head dd { color: #5b5e65; font-size: .8rem; text-align: right; }
+.js .costs { opacity: 0; transform: translateY(-26px) rotate(-5deg); transition: opacity .3s 1.5s, transform .55s cubic-bezier(.2, 1.5, .4, 1) 1.5s; }
+.js .band.in .costs { opacity: 1; transform: rotate(-.8deg); }
+.band .art .k { fill: var(--band-ink); } .band .art .t { fill: #fbfbf8; }
+.toll { height: clamp(210px, 25vw, 310px); }
+.bench { height: auto; width: 100%; max-width: 360px; }
 .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 40px; }
 .band .body > .fine { font-size: .86rem; margin: 30px 0 0; }
 .band .fine a { text-decoration-color: var(--band-ink); }
@@ -199,12 +231,17 @@
 /* --- 09 the close: a wall at night, read by torch ------------------------------------------------ */
 .torch { background: var(--night); color: var(--chalk); overflow: hidden; isolation: isolate; --mx: 72%; --my: 46%; }
 .js .torch { cursor: crosshair; }
-.torch > .plate { z-index: -1; opacity: .5; object-position: 30% 50%; }
-.torch-art { position: absolute; inset: 0; background: var(--lit) url("../img/plates/03-the-buff-800.webp") center / cover; background-blend-mode: multiply;
+.torch-art { position: absolute; inset: 0; background: var(--lit) var(--grain);
   -webkit-mask-image: radial-gradient(circle 250px at var(--mx) var(--my), #000 28%, rgba(0, 0, 0, .55) 62%, transparent 100%); mask-image: radial-gradient(circle 250px at var(--mx) var(--my), #000 28%, rgba(0, 0, 0, .55) 62%, transparent 100%); }
 .torch-art svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-.torch .wrap { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding-block: clamp(80px, 12vw, 170px); }
-.torch h2 { font-size: clamp(2rem, 4.6vw, 3.7rem); letter-spacing: -.04em; line-height: 1; margin: 0 0 12px; max-width: 16ch; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
+/* the child holds the torch at the foot of the wall; the beam runs from its lens to wherever the pointer is */
+.torch .wrap { position: relative; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 24px clamp(24px, 4vw, 56px); padding-top: clamp(90px, 13vw, 180px); }
+.torch .say, .torch .cta { padding-bottom: clamp(60px, 9vw, 120px); }
+.torch .kid { height: clamp(230px, 27vw, 350px); width: auto; align-self: end; margin-bottom: -2%; }
+.torch .art .k { fill: #d9dad5; } .torch .art .t { fill: #40e0d0; }
+.beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; mix-blend-mode: screen; }
+.beam polygon { fill: rgba(245, 245, 242, .075); }
+.torch h2 { font-size: clamp(1.9rem, 4vw, 3.3rem); letter-spacing: -.04em; line-height: 1; margin: 0 0 12px; max-width: 17ch; text-shadow: 0 2px 18px rgba(0, 0, 0, .55); }
 .torch p { margin: 0; color: #b9bbc0; font-size: 1.05rem; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
 .torch .btn { border-color: var(--chalk); color: var(--chalk); } .torch .btn.solid { background: var(--chalk); color: var(--night); }
 .torch .btn:hover { background: var(--turq); border-color: var(--turq); color: var(--band-ink); }
@@ -212,31 +249,32 @@
 @media (hover: hover) { .js .torch .hint { display: block; } }
 
 /* --- 10 footer: the night wall runs ------------------------------------------------------------- */
-.foot-top { position: relative; height: 46px; background: var(--night); }
+.foot-top { position: relative; height: 0; background: var(--night); }
 .foot-top i { position: absolute; top: 100%; width: var(--w); height: var(--h); background: var(--night); border-radius: 0 0 99px 99px; }
 .foot-top + .foot { border-top: 0; padding-top: 72px; }
 @media (prefers-color-scheme: dark) { .foot-top, .foot-top i { background: #1c1d1f; } }
 
 @media (max-width: 900px) {
-  .hero .wrap, .sec, .idea-body { grid-template-columns: minmax(0, 1fr); }
+  .hero .wrap, .sec, .idea-body, .strip .wrap { grid-template-columns: minmax(0, 1fr); }
+  .strip .wrap > div { padding-bottom: 0; } .garden { justify-self: start; max-width: 340px; }
   .piece { justify-self: start; }
-  .hero { --veil: linear-gradient(color-mix(in srgb, var(--wall) 66%, transparent), color-mix(in srgb, var(--wall) 66%, transparent)); }
   .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stats div:nth-child(4) { border-left: 0; padding-left: 0; } .stats div:nth-child(n+4) { border-top: 1px solid var(--hair); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .steps-wrap canvas { display: none; }
 }
 @media (max-width: 700px) {
-  .buff .lab.b { bottom: auto; top: 4px; }
+  .buff .lab.b { top: auto; bottom: 8px; }
   /* the sprayed wall keeps to the top of the block and the words sit under it */
   .torch-art svg { height: 62%; }
-  .torch .wrap { padding-top: 250px; }
+  .torch .wrap { grid-template-columns: minmax(0, 1fr); padding-top: 190px; }
+  .torch .kid { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); top: 26px; height: 150px; }
+  .torch .say { padding-bottom: 0; }
 }
 @media (max-width: 600px) {
   .three, .feat, .side, .steps { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats div { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); } .stats div:nth-child(-n+2) { border-top: 0; }
   .strip h2 { font-size: clamp(2.4rem, 13vw, 3.4rem); max-width: 4.6em; }
-  .strip > .plate { inset: 0 auto 0 -20%; width: 220%; }
   .strip::after { background: linear-gradient(90deg, rgba(18, 19, 20, .82) 0%, rgba(18, 19, 20, .5) 60%, rgba(18, 19, 20, .2) 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -245,7 +283,9 @@
   .js .r-bar, .js .r-end, .js .feat > div::before, .js .drips i { transform: none; }
   .js .r-lab, .js .r-big, .js .band .sec { opacity: 1; }
   .js .ico * { stroke-dashoffset: 0; }
-  .js .strip h2 span::before, .js .band > .plate { clip-path: none; }
+  .js .strip h2 span::before { clip-path: none; }
   .js .idea .strip h2 span { color: var(--band-ink); }
   .js .pour { height: 100%; }
+  .js .art { --pass: 130%; } .js .sprout { transform: none; }
+  .js .costs { opacity: 1; transform: rotate(-.8deg); }
 }

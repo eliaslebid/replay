@@ -6,11 +6,15 @@ const ROOT = path.join(__dirname, "..");
 
 // Everything the page asked for and everything that went wrong while it loaded.
 function watch(page) {
-  const seen = { errors: [], failed: [], hosts: new Set() };
+  const seen = { errors: [], failed: [], hosts: new Set(), rasters: [] };
   page.on("pageerror", (e) => seen.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") seen.errors.push(m.text()); });
   page.on("requestfailed", (r) => seen.failed.push(r.url()));
-  page.on("response", (r) => { if (r.status() >= 400) seen.failed.push(r.status() + " " + r.url()); });
+  page.on("response", (r) => {
+    if (r.status() >= 400) seen.failed.push(r.status() + " " + r.url());
+    const type = r.headers()["content-type"] || "";
+    if (type.startsWith("image/") && !type.startsWith("image/svg")) seen.rasters.push(r.url());
+  });
   page.on("request", (r) => { const u = new URL(r.url()); if (u.protocol.startsWith("http")) seen.hosts.add(u.host); });
   return seen;
 }
@@ -38,6 +42,7 @@ test("the landing loads clean and asks no other host for anything", async ({ pag
   expect(seen.errors).toEqual([]);
   expect(seen.failed).toEqual([]);
   expect([...seen.hosts]).toEqual([new URL(baseURL).host]);   // the privacy claim: no third-party requests
+  expect(seen.rasters).toEqual([]);                          // and no photograph: every picture is vector
 });
 
 test("the favicon is the Hard turn mark and follows the colour scheme", () => {
@@ -51,7 +56,7 @@ test("the favicon is the Hard turn mark and follows the colour scheme", () => {
 test("the hero stamps the L, sprays the turn and slams the tag", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#heroTag")).toHaveClass(/\bin\b/, { timeout: 15000 });
-  await expect(page.locator("#heroTag")).toHaveText("Take the L. Bring back the W.");
+  await expect(page.locator("#heroTag")).toHaveText(/Take the L\.\s*Bring back the W\./);
   expect(await painted(page, "heroCan")).toBeGreaterThan(0.03);
   await expect(page.locator("#piece")).toHaveClass(/\bgo\b/);
 });
@@ -75,21 +80,48 @@ test("the figures count up to the real ones", async ({ page }) => {
   await expect(page.locator("#stats b")).toHaveText(["6", "15.3M", "3.1M", "6.9", "16", "0"], { timeout: 6000 });
 });
 
-test("all six plates are on the page and load from the site", async ({ page }) => {
+test("every picture is a traced drawing in two layers, served by the site", async ({ page, request }) => {
   await page.goto("/");
-  await scrollThrough(page);
-  const read = () => page.evaluate(() => Array.from(document.querySelectorAll("img.plate")).map((img) => ({
-    src: (img.currentSrc || img.src).replace(/^.*\/assets\//, "assets/"), ok: img.complete && img.naturalWidth > 0, alt: img.getAttribute("alt"),
+  expect(await page.evaluate(() => document.images.length)).toBe(0);
+  const pieces = await page.evaluate(() => Array.from(document.querySelectorAll("svg.art")).map((svg) => ({
+    file: (svg.querySelector("use.k").getAttribute("href").match(/cast\/([a-z]+)\.svg#k$/) || [])[1],
+    colour: (svg.querySelector("use.t").getAttribute("href").match(/cast\/([a-z]+)\.svg#t$/) || [])[1],
+    named: svg.getAttribute("role") === "img" ? !!svg.getAttribute("aria-label") : svg.getAttribute("aria-hidden") === "true",
   })));
-  // the ones below the fold are lazy: they start when scrolled near, so wait for the last of them
-  await expect.poll(async () => (await read()).filter((p) => !p.ok).length, { timeout: 10000 }).toBe(0);
-  const plates = await read();
-  expect(plates.map((p) => p.src.replace(/-\d+\.webp$/, ""))).toEqual([
-    "assets/img/plates/01-morning-wall", "assets/img/plates/02-second-coat", "assets/img/plates/03-the-buff",
-    "assets/img/plates/04-the-peel", "assets/img/plates/05-the-pour", "assets/img/plates/06-torch",
-  ]);
-  expect(plates.filter((p) => !p.ok)).toEqual([]);
-  expect(plates.filter((p) => p.alt !== "")).toEqual([]);     // decoration: every word on the page is live HTML
+  expect(pieces.map((p) => p.file)).toEqual(["sprayer", "gardener", "buffer", "hindsight", "camera", "peek", "warden", "bench", "torch"]);
+  expect(pieces.filter((p) => p.colour !== p.file)).toEqual([]);
+  expect(pieces.filter((p) => !p.named)).toEqual([]);
+  for (const p of pieces) {
+    const res = await request.get("/assets/img/cast/" + p.file + ".svg");
+    expect(res.status(), p.file).toBe(200);
+    const body = await res.text();
+    expect(body, p.file).toContain('<g id="k"');
+    expect(body, p.file).toContain('<g id="t"');
+    expect(body.length, p.file).toBeLessThan(110000);
+  }
+});
+
+test("a drawing comes on when it is scrolled to, and its colour is the theme's", async ({ page }) => {
+  await page.goto("/");
+  const garden = page.locator("svg.garden");
+  await expect(garden).not.toHaveClass(/\bin\b/);
+  await garden.scrollIntoViewIfNeeded();
+  await expect(garden).toHaveClass(/\bin\b/);
+  await expect(garden.locator("use.t")).toHaveCSS("fill", "rgb(64, 224, 208)");
+  const box = await garden.locator("use.k").boundingBox();
+  expect(box.width).toBeGreaterThan(150);
+});
+
+test("the torch's beam follows the pointer", async ({ page }) => {
+  await page.goto("/");
+  const torch = page.locator("#torch");
+  await torch.scrollIntoViewIfNeeded();
+  const box = await torch.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.3);
+  await expect.poll(() => torch.evaluate((el) => el.style.getPropertyValue("--mx"))).toBe(Math.round(box.width * 0.8) + "px");
+  const points = (await page.locator("#beamCone").getAttribute("points")).split(" ").map(Number);
+  expect(points).toHaveLength(8);
+  expect(points.every(Number.isFinite)).toBe(true);
 });
 
 test("the poster replays the real session bar by bar", async ({ page }) => {

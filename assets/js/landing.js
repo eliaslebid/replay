@@ -89,16 +89,16 @@
   }
 
   /* --- 01 hero: stamp the L, spray the turn, let it run ------------------------------------ */
-  var piece = $("piece"), heroCan = Sprayer($("heroCan"), 420, 260);
-  function paintHero() {
+  var piece = $("piece"), heroCan = Sprayer($("heroCan"), 440, 370);
+  function paintHero() {   // the boy's scribbled cloud starts at x 272 of the piece: the sprayed paint runs out toward it
     var tag = $("heroTag"), tq = css("--turq");
-    piece.classList.remove("go"); tag.classList.remove("in"); void piece.offsetWidth; piece.classList.add("go");
-    heroCan.clear().wait(26)
-      .stroke([[214, 185.6], [258.5, 185.6], [258.5, 86]], 18.5, tq, 2)
-      .fill([[258.5, 16], [204, 92], [313, 92]], 4.6, tq, 16)
-      .mist(262, 50, 64, 38, 50, tq)
+    piece.classList.remove("go", "in"); tag.classList.remove("in"); void piece.offsetWidth; piece.classList.add("go", "in");
+    heroCan.clear().wait(RM ? 0 : 70)
+      .stroke([[154, 185.6], [198.5, 185.6], [198.5, 86]], 18.5, tq, 2)
+      .fill([[198.5, 16], [144, 92], [253, 92]], 4.6, tq, 16)
+      .mist(266, 84, 15, 12, 60, tq)
       .then(function () { tag.classList.add("in"); })
-      .drip(246, 204, 26, 6, tq).drip(271, 202, 12, 4, tq).drip(303, 94, 16, 4, tq).run();
+      .drip(186, 204, 26, 6, tq).drip(211, 202, 12, 4, tq).drip(243, 94, 16, 4, tq).run();
   }
   piece.addEventListener("click", paintHero);
   piece.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); paintHero(); } });
@@ -220,11 +220,16 @@
       var narrow = window.matchMedia("(max-width: 700px)"), frame = function () { $("torchSvg").setAttribute("preserveAspectRatio", narrow.matches ? "xMaxYMid slice" : "xMidYMid slice"); };
       frame(); if (narrow.addEventListener) narrow.addEventListener("change", frame);
     }
-    var el = $("torch"), manual = false, live = false, t = 0;
-    function place(x, y) { el.style.setProperty("--mx", x + "px"); el.style.setProperty("--my", y + "px"); }
+    var el = $("torch"), kid = $("kid"), cone = $("beamCone"), manual = false, live = false, t = 0;
+    function place(x, y) {   // the light on the wall, and the beam to it from the torch's lens (722, 388 of the child's 807 × 1190)
+      el.style.setProperty("--mx", x + "px"); el.style.setProperty("--my", y + "px");
+      var b = el.getBoundingClientRect(), k = kid.getBoundingClientRect(), lx = k.left - b.left + k.width * 0.894, ly = k.top - b.top + k.height * 0.326;
+      var dx = x - lx, dy = y - ly, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, r0 = k.width * 0.035, r1 = 205;
+      cone.setAttribute("points", [lx + nx * r0, ly + ny * r0, x + nx * r1, y + ny * r1, x - nx * r1, y - ny * r1, lx - nx * r0, ly - ny * r0].map(function (v) { return v.toFixed(1); }).join(" "));
+    }
     el.addEventListener("pointermove", function (e) { if (e.pointerType === "touch") return; var b = el.getBoundingClientRect(); manual = true; place(e.clientX - b.left, e.clientY - b.top); });
     el.addEventListener("pointerleave", function () { manual = false; });
-    if (RM) return;
+    if (RM) { var rb = el.getBoundingClientRect(); place(rb.width * 0.72, rb.height * 0.42); return; }
     (function auto() {   // nobody holding the torch: it wanders
       if (live && !manual) { var b = el.getBoundingClientRect(); t += 0.008; place(b.width * (0.56 + 0.34 * Math.sin(t * 1.3)), b.height * (0.5 + 0.3 * Math.sin(t * 2.1 + 1))); }
       requestAnimationFrame(auto);
@@ -232,10 +237,26 @@
     onView(el, function () { live = true; }, function () { live = false; }, 0.05);
   })();
 
+  /* --- 05 the blind camera turns toward the pointer, a few degrees either way ---------------------------- */
+  (function () {
+    var cam = $("cam");
+    if (!cam || RM) return;
+    window.addEventListener("pointermove", function (e) {
+      if (e.pointerType === "touch") return;
+      var b = cam.getBoundingClientRect();
+      if (b.bottom < -200 || b.top > window.innerHeight + 200) return;
+      var a = Math.atan2(e.clientY - (b.top + b.height * 0.8), e.clientX - (b.left + b.width * 0.06)) * 180 / Math.PI;
+      cam.style.setProperty("--aim", Math.max(-9, Math.min(9, a * 0.22)).toFixed(1) + "deg");
+    }, { passive: true });
+  })();
+
   /* --- wiring ------------------------------------------------------------------------------------------ */
   onView($("hero"), paintHero);
+  /* every drawing comes on in one pass of the hand when it is scrolled to (the hero's boy with the hero) */
+  Array.prototype.forEach.call(document.querySelectorAll(".art:not(.boy)"), function (el) { onView(el, mark(el), null, 0.35); });
   onView($("stats"), countUp, null, 0.6);
   onView($("idea"), mark($("idea")), null, 0.25);
+  onView($("buff"), mark($("buff")), null, 0.4);
   onView($("three"), mark($("three")));
   Array.prototype.forEach.call(document.querySelectorAll("#feat > div"), function (d, n) { d.style.setProperty("--i", n % 2); onView(d, mark(d), null, 0.6); });
   onView($("stepsWrap"), paintSteps, null, 0.5);

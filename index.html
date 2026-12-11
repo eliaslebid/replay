@@ -43,7 +43,6 @@
 <main id="main">
 
   <section class="blk hero wall" id="hero">
-    <img class="plate" src="assets/img/plates/01-morning-wall-1600.webp" srcset="assets/img/plates/01-morning-wall-800.webp 800w, assets/img/plates/01-morning-wall-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" fetchpriority="high" decoding="async" />
     <div class="wrap">
       <div>
         <p class="eyebrow">Bar replay · six instruments · 2020–2026</p>
@@ -61,10 +60,11 @@
         <p class="fine">Free, no account, nothing to install. Runs entirely in your browser.</p>
       </div>
       <div class="piece" id="piece" role="img" tabindex="0"
-        aria-label="A black L on a concrete wall; a turquoise arrow is sprayed out of its foot and up past where it began. Take the L. Bring back the W.">
-        <svg viewBox="0 0 420 260" aria-hidden="true"><g class="still"><path d="M203 185.6h55.5V86" fill="none" stroke-width="37"/><path d="M258.5 16l-54.5 76h109z"/></g><path class="ell" d="M143.8 82V185.6H203" fill="none" stroke-width="37"/></svg>
+        aria-label="A black L on a wall. A boy on a crate reaches up with a spray can: a turquoise arrow runs out of the L's foot and up past where it began. Take the L. Bring back the W.">
+        <svg viewBox="0 0 440 370" aria-hidden="true"><g class="still"><path d="M143 185.6h55.5V86" fill="none" stroke-width="37"/><path d="M198.5 16l-54.5 76h109z"/></g><path class="ell" d="M83.8 82V185.6H143" fill="none" stroke-width="37"/></svg>
         <canvas id="heroCan" aria-hidden="true"></canvas>
-        <p class="tag stencil" id="heroTag">Take the L. Bring back the W.</p>
+        <svg class="art boy" viewBox="0 0 598 1170" aria-hidden="true"><use class="t" href="assets/img/cast/sprayer.svg#t"/><use class="k" href="assets/img/cast/sprayer.svg#k"/></svg>
+        <p class="tag stencil" id="heroTag">Take the L.<br />Bring back the W.</p>
         <span class="hint" aria-hidden="true">click to repaint</span>
       </div>
     </div>
@@ -82,13 +82,21 @@
   </div>
 
   <section class="blk idea" id="idea">
+    <div class="edge" aria-hidden="true"></div>
     <div class="strip">
-      <img class="plate" src="assets/img/plates/02-second-coat-1600.webp" srcset="assets/img/plates/02-second-coat-800.webp 800w, assets/img/plates/02-second-coat-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
       <div class="wrap">
-        <p class="eyebrow">The idea behind the name</p>
-        <h2><span>Win</span> from loss.</h2>
+        <div>
+          <p class="eyebrow">The idea behind the name</p>
+          <h2><span>Win</span> from loss.</h2>
+        </div>
+        <svg class="art garden" viewBox="0 0 966 1068" role="img" aria-label="A sketch of an old gardener kneeling to water a heap of crumpled paper; a swipe of turquoise grows up out of it.">
+          <use class="t sprout" href="assets/img/cast/gardener.svg#t"/>
+          <use class="k" href="assets/img/cast/gardener.svg#k"/>
+          <g class="drops"><circle cx="296" cy="690" r="8"/><circle cx="296" cy="690" r="6"/><circle cx="296" cy="690" r="7"/></g>
+        </svg>
       </div>
     </div>
+    <div class="edge under" aria-hidden="true"></div>
     <div class="wrap idea-body">
       <p>
         A record can lose more often than it wins and still finish ahead, as long as every
@@ -103,15 +111,19 @@
   </section>
 
   <section class="blk problem wall" id="problem">
-    <img class="plate" src="assets/img/plates/03-the-buff-1600.webp" srcset="assets/img/plates/03-the-buff-800.webp 800w, assets/img/plates/03-the-buff-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
     <div class="wrap">
-      <div class="buff" aria-hidden="true">
-        <svg viewBox="0 0 1000 120" preserveAspectRatio="none"><polyline id="buffLine" points=""/></svg>
+      <div class="buff" id="buff" aria-hidden="true">
+        <svg class="line" viewBox="0 0 1000 120" preserveAspectRatio="none"><polyline id="buffLine" points=""/></svg>
         <div class="coat"></div>
+        <svg class="art worker" viewBox="0 0 786 1117" aria-hidden="true"><use class="t" href="assets/img/cast/buffer.svg#t"/><use class="k" href="assets/img/cast/buffer.svg#k"/></svg>
         <span class="lab a">what you had at the time</span><span class="lab b">what a finished chart shows you</span>
       </div>
       <div class="sec">
-        <div><p class="eyebrow">The problem</p><h2>Backtesting on a finished chart is a memory test.</h2></div>
+        <div>
+          <p class="eyebrow">The problem</p>
+          <h2>Backtesting on a finished chart is a memory test.</h2>
+          <svg class="art aside mirror" viewBox="0 0 571 1109" role="img" aria-label="A sketch of a man in a bowler hat walking forward while he looks into a rear-view mirror."><use class="t" href="assets/img/cast/hindsight.svg#t"/><use class="k" href="assets/img/cast/hindsight.svg#k"/></svg>
+        </div>
         <div class="body">
           <p>
             Scroll back on any chart and the setups leap out, because you can already see what
@@ -146,7 +158,11 @@
 
   <div class="wrap">
     <section class="blk sec" id="get">
-      <div><p class="eyebrow">What you get</p><h2>Built for one job, done properly.</h2></div>
+      <div>
+        <p class="eyebrow">What you get</p>
+        <h2>Built for one job, done properly.</h2>
+        <svg class="art aside cam" id="cam" viewBox="0 0 854 863" role="img" aria-label="A sketch of a security camera with a turquoise blindfold tied over its lens and a black bird sitting on it."><use class="t" href="assets/img/cast/camera.svg#t"/><use class="k" href="assets/img/cast/camera.svg#k"/></svg>
+      </div>
       <div class="feat" id="feat">
         <div>
           <h3>Six instruments, nearly seven years</h3>
@@ -217,9 +233,10 @@
       <div>
         <p class="eyebrow">How it works</p>
         <h2>Four steps, about thirty seconds.</h2>
-        <figure class="snap">
-          <img class="plate" src="assets/img/plates/04-the-peel-800.webp" srcset="assets/img/plates/04-the-peel-800.webp 800w, assets/img/plates/04-the-peel-1600.webp 1600w" sizes="(max-width: 900px) 90vw, 340px" width="800" height="450" alt="" loading="lazy" decoding="async" />
-        </figure>
+        <svg class="art aside peek" viewBox="0 -78 543 1196" role="img" aria-label="A sketch of a small girl on a stack of books, on tiptoe, gripping a ledge marked “the next bar” and trying to look over it.">
+          <text class="stencil boardword" x="34" y="-14">THE NEXT BAR</text>
+          <use class="t" href="assets/img/cast/peek.svg#t"/><use class="k" href="assets/img/cast/peek.svg#k"/>
+        </svg>
       </div>
       <div>
         <div class="steps-wrap" id="stepsWrap">
@@ -261,10 +278,13 @@
 
   <section class="blk band" id="method">
     <div class="pour" aria-hidden="true"></div>
-    <img class="plate" src="assets/img/plates/05-the-pour-1600.webp" srcset="assets/img/plates/05-the-pour-800.webp 800w, assets/img/plates/05-the-pour-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
     <div class="drips" id="drips" aria-hidden="true"></div>
     <div class="wrap sec">
-      <div><p class="eyebrow">Methodology</p><h2>The number you get is deliberately worse than the number you want.</h2></div>
+      <div>
+        <p class="eyebrow">Methodology</p>
+        <h2>The number you get is deliberately worse than the number you want.</h2>
+        <svg class="art aside toll" viewBox="0 0 893 833" role="img" aria-label="A sketch of a traffic warden writing a ticket for a large bull, which looks on."><use class="t" href="assets/img/cast/warden.svg#t"/><use class="k" href="assets/img/cast/warden.svg#k"/></svg>
+      </div>
       <div class="body">
         <p>
           Most replay tools settle a trade at the exact level you typed. Real fills are not
@@ -272,6 +292,7 @@
           you to expect money that will not arrive. Every exit here is charged:
         </p>
         <dl class="costs">
+          <div class="head"><dt class="stencil">Charged</dt><dd>on every exit</dd></div>
           <div><dt>spread</dt><dd>1.0 pip inside a killzone, 2.5 pips outside one</dd></div>
           <div><dt>stop</dt><dd>+ 0.5 pip additional slippage</dd></div>
           <div><dt>tie</dt><dd>stop books first</dd></div>
@@ -297,7 +318,11 @@
 
   <div class="wrap">
     <section class="blk sec faq-sec" id="faq">
-      <div><p class="eyebrow">Questions</p><h2>Frequently asked</h2></div>
+      <div>
+        <p class="eyebrow">Questions</p>
+        <h2>Frequently asked</h2>
+        <svg class="art aside bench" viewBox="0 0 1130 822" role="img" aria-label="A sketch of a bear and a bull sitting on a park bench like two old men, reading one turquoise newspaper between them."><use class="t" href="assets/img/cast/bench.svg#t"/><use class="k" href="assets/img/cast/bench.svg#k"/></svg>
+      </div>
       <div class="faq">
         <details open>
           <summary>Is it really free?</summary>
@@ -340,11 +365,12 @@
   </div>
 
   <section class="blk torch" id="torch">
-    <img class="plate" src="assets/img/plates/06-torch-1600.webp" srcset="assets/img/plates/06-torch-800.webp 800w, assets/img/plates/06-torch-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
     <div class="torch-art" aria-hidden="true"><svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" id="torchSvg"></svg></div>
+    <svg class="beam" aria-hidden="true"><polygon id="beamCone" points=""/></svg>
     <span class="hint" aria-hidden="true">move the light</span>
     <div class="wrap">
-      <div>
+      <svg class="art kid" id="kid" viewBox="0 0 807 1190" role="img" aria-label="A sketch of a child in pyjamas holding a large torch and pointing it up at the wall."><use class="t" href="assets/img/cast/torch.svg#t"/><use class="k" href="assets/img/cast/torch.svg#k"/></svg>
+      <div class="say">
         <h2>Open a chart that doesn't know the answer.</h2>
         <p>Six instruments, nearly seven years, and no way to peek.</p>
       </div>
