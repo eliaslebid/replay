@@ -44,6 +44,26 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 Licensed under the SIL Open Font License, Version 1.1. The licence text is in
 ../fonts/OFL-JetBrainsMono.txt.
 
+--------------------------------------------------------------------------------
+../fonts/instrument-sans-latin.woff2, ../fonts/instrument-sans-latin-ext.woff2
+
+Instrument Sans
+Copyright 2022 The Instrument Sans Project Authors
+(https://github.com/Instrument/instrument-sans)
+
+Licensed under the SIL Open Font License, Version 1.1. The licence text is in
+../fonts/OFL-InstrumentSans.txt.
+
+--------------------------------------------------------------------------------
+../fonts/big-shoulders-stencil-900-latin.woff2
+
+Big Shoulders Stencil Display
+Copyright 2019 The Big Shoulders Project Authors
+(https://github.com/xotypeco/big_shoulders)
+
+Licensed under the SIL Open Font License, Version 1.1. The licence text is in
+../fonts/OFL-BigShouldersStencil.txt.
+
 ================================================================================
 TradingView indicators ported or reimplemented in this folder.
 

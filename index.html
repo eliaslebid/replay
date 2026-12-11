@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>SMC Replay — honest bar-replay practice for FX traders</title>
 <meta name="description" content="Free browser-based bar replay for six FX instruments and gold, 15 million one-minute bars back to 2020. Practice Smart Money Concepts entries with spread- and slippage-inclusive fills. No account, no backend." />
 <link rel="canonical" href="https://smcreplay.app/" />
@@ -10,302 +10,346 @@
 <meta property="og:description" content="Replay six instruments bar by bar across sixteen timeframes and price every practice trade the way a broker would." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://smcreplay.app/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
 <link rel="stylesheet" href="assets/css/fonts.css" />
 <link rel="stylesheet" href="assets/css/site.css" />
+<link rel="stylesheet" href="assets/css/landing.css" />
+<script>document.documentElement.className += " js";</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="rough" x="-8%" y="-8%" width="116%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter>
+  <filter id="rough2" x="-5%" y="-20%" width="110%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="6" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.4"/></filter>
+</defs></svg>
+
 <header class="masthead">
   <div class="masthead-in">
-    <a class="brand" href="./">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <a class="brand" href="./"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
     <nav class="nav" aria-label="Primary">
-      <a href="app/">Replay</a>
       <a href="docs/">Docs</a>
       <a href="blog/">Notes</a>
       <a href="about/">About</a>
       <a href="contact/">Contact</a>
     </nav>
+    <a class="btn solid sm" href="app/">Open the replay</a>
   </div>
 </header>
 
 <main id="main">
 
-  <section class="hero">
-    <div class="wrap hero-grid">
+  <section class="blk hero wall" id="hero">
+    <img class="plate" src="assets/img/plates/01-morning-wall-1600.webp" srcset="assets/img/plates/01-morning-wall-800.webp 800w, assets/img/plates/01-morning-wall-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" fetchpriority="high" decoding="async" />
+    <div class="wrap">
       <div>
-        <p class="eyebrow rise">Bar replay · six instruments · 2020–2026</p>
-        <h1 class="rise">Practice the trade,<br />not the <em>hindsight</em>.</h1>
-        <p class="lede rise">
+        <p class="eyebrow">Bar replay · six instruments · 2020–2026</p>
+        <h1>Practice the <em>trade</em>, not the <s>hindsight</s>.</h1>
+        <p class="lede">
           A chart you already know the answer to teaches you nothing. SMC Replay reveals
           real history one bar at a time, makes you commit before the next candle prints,
-          and prices the result the way a broker would — spread paid, stops slipped,
+          and prices the result the way a broker would: spread paid, stops slipped,
           ambiguity resolved against you.
         </p>
-        <div class="btn-row rise">
-          <a class="btn btn-primary" href="app/">Open the replay →</a>
+        <div class="cta">
+          <a class="btn solid" href="app/">Open the replay →</a>
           <a class="btn" href="docs/#pricing">How fills are priced</a>
         </div>
-        <p class="fine rise" style="margin-top:18px">
-          Free, no account, nothing to install. Runs entirely in your browser.
-        </p>
+        <p class="fine">Free, no account, nothing to install. Runs entirely in your browser.</p>
       </div>
-
-      <figure class="hero-chart rise" style="margin:0">
-        <figcaption class="hero-chart-bar">
-          <span class="dot" aria-hidden="true"></span>
-          <span>EURUSD · M5 · 10 Mar 2025</span>
-          <span style="margin-left:auto" id="heroCount">0 / 120</span>
-        </figcaption>
-        <canvas id="heroChart" height="336" style="height:336px" role="img"
-          aria-label="Animated replay of a EURUSD five-minute session on 10 March 2025, with London and New York killzones shaded."></canvas>
-        <div class="hero-chart-foot">London killzone shaded amber · New York blue · replayed bar by bar</div>
-      </figure>
+      <div class="piece" id="piece" role="img" tabindex="0"
+        aria-label="A black L on a concrete wall; a turquoise arrow is sprayed out of its foot and up past where it began. Take the L. Bring back the W.">
+        <svg viewBox="0 0 420 260" aria-hidden="true"><g class="still"><path d="M203 185.6h55.5V86" fill="none" stroke-width="37"/><path d="M258.5 16l-54.5 76h109z"/></g><path class="ell" d="M143.8 82V185.6H203" fill="none" stroke-width="37"/></svg>
+        <canvas id="heroCan" aria-hidden="true"></canvas>
+        <p class="tag stencil" id="heroTag">Take the L. Bring back the W.</p>
+        <span class="hint" aria-hidden="true">click to repaint</span>
+      </div>
     </div>
   </section>
 
   <div class="wrap">
-    <div class="stats">
-      <div class="stat"><div class="stat-n">6</div><div class="stat-l">Instruments</div></div>
-      <div class="stat"><div class="stat-n">15.3M</div><div class="stat-l">M1 bars</div></div>
-      <div class="stat"><div class="stat-n">3.1M</div><div class="stat-l">M5 bars</div></div>
-      <div class="stat"><div class="stat-n">6.9</div><div class="stat-l">Years of history</div></div>
-      <div class="stat"><div class="stat-n">16</div><div class="stat-l">Timeframes</div></div>
-      <div class="stat"><div class="stat-n">0</div><div class="stat-l">Accounts needed</div></div>
+    <div class="blk stats" id="stats">
+      <div><b class="stamp" style="--i:0" data-n="6">6</b><span>Instruments</span></div>
+      <div><b class="stamp" style="--i:1" data-n="15.3" data-s="M">15.3M</b><span>M1 bars</span></div>
+      <div><b class="stamp" style="--i:2" data-n="3.1" data-s="M">3.1M</b><span>M5 bars</span></div>
+      <div><b class="stamp" style="--i:3" data-n="6.9">6.9</b><span>Years of history</span></div>
+      <div><b class="stamp" style="--i:4" data-n="16">16</b><span>Timeframes</span></div>
+      <div><b class="stamp" style="--i:5">0</b><span>Accounts needed</span></div>
     </div>
   </div>
 
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">The problem</p>
-      <h2 style="max-width:20ch">Backtesting on a finished chart is a memory test.</h2>
-      <p class="lede" style="margin-top:20px">
-        Scroll back on any chart and the setups leap out — because you can already see what
-        happened next. The eye finds the entry that worked and skips the twenty that looked
-        identical and failed. Every honest measurement of a discretionary edge has to remove
-        that information before the decision, not after it.
+  <section class="blk idea" id="idea">
+    <div class="strip">
+      <img class="plate" src="assets/img/plates/02-second-coat-1600.webp" srcset="assets/img/plates/02-second-coat-800.webp 800w, assets/img/plates/02-second-coat-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
+      <div class="wrap">
+        <p class="eyebrow">The idea behind the name</p>
+        <h2><span>Win</span> from loss.</h2>
+      </div>
+    </div>
+    <div class="wrap idea-body">
+      <p>
+        A record can lose more often than it wins and still finish ahead, as long as every
+        loss is the size you planned. That is what the replay drills: take the stop, keep it
+        small, and let the few that run pay for the rest.
       </p>
-      <div class="grid grid-3" style="margin-top:38px">
-        <div class="cell">
-          <span class="cell-n">01</span>
-          <h3>Information, withheld</h3>
-          <p>The chart stops at the current bar. Higher timeframes fold only from bars you have
-             actually been shown, so an H4 candle can never contain the future.</p>
-        </div>
-        <div class="cell">
-          <span class="cell-n">02</span>
-          <h3>Commitment, forced</h3>
-          <p>Entry, stop and target go in before you advance. Drag the bracket while you are
-             deciding; once you are in, the bars decide.</p>
-        </div>
-        <div class="cell">
-          <span class="cell-n">03</span>
-          <h3>Costs, charged</h3>
-          <p>Every fill crosses the spread. Stops give up an extra half pip. A bar that touches
-             both stop and target books the stop.</p>
+      <div class="rr">
+        <div id="rr"></div>
+        <p class="rr-cap">An example, not a result: 12 trades, 7 stopped at −1R, 5 targets at +1.9R after costs. Win rate 42%, finish +2.5R.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="blk problem wall" id="problem">
+    <img class="plate" src="assets/img/plates/03-the-buff-1600.webp" srcset="assets/img/plates/03-the-buff-800.webp 800w, assets/img/plates/03-the-buff-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
+    <div class="wrap">
+      <div class="buff" aria-hidden="true">
+        <svg viewBox="0 0 1000 120" preserveAspectRatio="none"><polyline id="buffLine" points=""/></svg>
+        <div class="coat"></div>
+        <span class="lab a">what you had at the time</span><span class="lab b">what a finished chart shows you</span>
+      </div>
+      <div class="sec">
+        <div><p class="eyebrow">The problem</p><h2>Backtesting on a finished chart is a memory test.</h2></div>
+        <div class="body">
+          <p>
+            Scroll back on any chart and the setups leap out, because you can already see what
+            happened next. The eye finds the entry that worked and skips the twenty that looked
+            identical and failed. Every honest measurement of a discretionary edge has to remove
+            that information before the decision, not after it.
+          </p>
+          <div class="three" id="three">
+            <div>
+              <svg class="ico" style="--i:0" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><path d="M4.5 22l6-8 5 5 5.5-9.5M26.5 5v22"/></svg>
+              <h3>Information, withheld</h3>
+              <p>The chart stops at the current bar. Higher timeframes fold only from bars you have
+                 actually been shown, so an H4 candle can never contain the future.</p>
+            </div>
+            <div>
+              <svg class="ico" style="--i:1" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6h16M8 26h16M16 6v6M16 20v6"/><circle cx="16" cy="16" r="4"/></svg>
+              <h3>Commitment, forced</h3>
+              <p>Entry, stop and target go in before you advance. Drag the bracket while you are
+                 deciding; once you are in, the bars decide.</p>
+            </div>
+            <div>
+              <svg class="ico" style="--i:2" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10.5"/><path d="M11.5 16h9"/></svg>
+              <h3>Costs, charged</h3>
+              <p>Every fill crosses the spread. Stops give up an extra half pip. A bar that touches
+                 both stop and target books the stop.</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <hr class="rule" />
-
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">What you get</p>
-      <h2>Built for one job, done properly.</h2>
-      <div class="grid grid-2" style="margin-top:38px">
-        <div class="cell">
+  <div class="wrap">
+    <section class="blk sec" id="get">
+      <div><p class="eyebrow">What you get</p><h2>Built for one job, done properly.</h2></div>
+      <div class="feat" id="feat">
+        <div>
           <h3>Six instruments, nearly seven years</h3>
           <p>EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY and gold — 15.3 million one-minute bars
              and the 3.1 million five-minute bars folded from them, from January 2020 to
              December 2026, sourced from Dukascopy's public feed (bid prices) and shipped as
              static files.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Sixteen timeframes, one clock</h3>
           <p>View anything from M1 to monthly. A session runs on one clock, one-minute bars for new
              sessions, and every other timeframe is folded from it, so the timeframes can never
              disagree. Fills resolve on the clock's bars: a bar that spans your stop and your
              target books the stop, and on one-minute bars fewer trades meet one.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Killzones, correctly</h3>
           <p>London and New York sessions are tagged in New York wall-clock time with daylight
              saving resolved per bar — the detail that quietly ruins session studies when it
              is got wrong.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Markup while you think</h3>
           <p>Trend lines, rays, horizontals, fair-value-gap boxes and Fibonacci retracements,
              plus a draggable stop and target bracket on the chart itself.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Indicators from revealed bars only</h3>
           <p>Asia range, prior-day high and low, midnight open, fair value gaps, swings with
              BOS and MSS, EMA and VWAP. Each is computed from the bars you have been shown, and
              where the research project has a detector for it, the two are checked against each
              other.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>One, two or four charts</h3>
           <p>Watch another symbol or a higher timeframe beside your entry chart, all on the same
              clock, with the crosshair and drawings synced if you want them to be.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>A journal that does the arithmetic</h3>
           <p>Win rate, total R, expectancy, profit factor and maximum drawdown update as you
              log. Export the lot to CSV whenever you want it somewhere else.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Sessions and several symbols</h3>
           <p>Keep each practice run in its own named session, trade several symbols on one
              clock, and export a session to a file when you want a copy. Optional prop-firm
              limits lock ordering when a loss floor is breached.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Analytics on your own journal</h3>
           <p>Break results down by killzone, weekday and tag, re-price your trades with a
              different stop or target, and get an estimate of how many trades an edge needs
              before it can be told apart from zero.</p>
         </div>
-        <div class="cell">
+        <div>
           <h3>Nothing leaves the browser</h3>
           <p>No account, no server, no analytics. Your journal sits in local storage on your
              own machine. Share a link and it carries the instrument, date and bar — never
              your trades.</p>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </div>
 
-  <hr class="rule" />
-
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">How it works</p>
-      <h2>Four steps, about thirty seconds.</h2>
-      <div class="grid grid-3" style="margin-top:38px">
-        <div class="cell">
-          <span class="cell-n">Step 01</span>
-          <h3>Pick your spot</h3>
-          <p>Choose an instrument and a date, or press <code>R</code> for somewhere random in
-             the nearly seven years. You get two months of prior context to read.</p>
+  <section class="blk wall" id="how">
+    <div class="wrap sec">
+      <div>
+        <p class="eyebrow">How it works</p>
+        <h2>Four steps, about thirty seconds.</h2>
+        <figure class="snap">
+          <img class="plate" src="assets/img/plates/04-the-peel-800.webp" srcset="assets/img/plates/04-the-peel-800.webp 800w, assets/img/plates/04-the-peel-1600.webp 1600w" sizes="(max-width: 900px) 90vw, 340px" width="800" height="450" alt="" loading="lazy" decoding="async" />
+        </figure>
+      </div>
+      <div>
+        <div class="steps-wrap" id="stepsWrap">
+          <canvas id="stepsCan" aria-hidden="true"></canvas>
+          <div class="steps">
+            <div>
+              <span class="n stencil stamp" style="--i:0">01</span>
+              <h3>Pick your spot</h3>
+              <p>Choose an instrument and a date, or press <kbd>R</kbd> for somewhere random in
+                 the nearly seven years. You get two months of prior context to read.</p>
+            </div>
+            <div>
+              <span class="n stencil stamp" style="--i:3">02</span>
+              <h3>Walk it forward</h3>
+              <p><kbd class="key" id="keyN">N</kbd> reveals the next bar, <kbd>P</kbd> plays automatically at up
+                 to five times speed. Switch timeframes at any point without losing your place.</p>
+            </div>
+            <div>
+              <span class="n stencil stamp" style="--i:6">03</span>
+              <h3>Commit</h3>
+              <p>Set entry, stop and target, then enter at the current bar. Position size is
+                 computed from your risk percentage and the instrument's real pip value.</p>
+            </div>
+            <div>
+              <span class="n stencil stamp" style="--i:9">04</span>
+              <h3>Book it honestly</h3>
+              <p>Log the trade and it is repriced with costs applied. A nominal two-R winner
+                 lands nearer 1.9R. That gap is the point.</p>
+            </div>
+          </div>
         </div>
-        <div class="cell">
-          <span class="cell-n">Step 02</span>
-          <h3>Walk it forward</h3>
-          <p><code>N</code> reveals the next bar, <code>P</code> plays automatically at up
-             to five times speed. Switch timeframes at any point without losing your place.</p>
-        </div>
-        <div class="cell">
-          <span class="cell-n">Step 03</span>
-          <h3>Commit</h3>
-          <p>Set entry, stop and target, then enter at the current bar. Position size is
-             computed from your risk percentage and the instrument's real pip value.</p>
-        </div>
-        <div class="cell">
-          <span class="cell-n">Step 04</span>
-          <h3>Book it honestly</h3>
-          <p>Log the trade and it is repriced with costs applied. A nominal two-R winner
-             lands nearer 1.9R. That gap is the point.</p>
+        <div class="poster">
+          <div class="poster-top"><b>EURUSD · M5 · 10 Mar 2025</b><span id="count">40 / 46</span></div>
+          <div id="demo"></div>
         </div>
       </div>
     </div>
   </section>
 
-  <hr class="rule" />
-
-  <section id="method">
-    <div class="wrap">
-      <p class="eyebrow">Methodology</p>
-      <h2 style="max-width:22ch">The number you get is deliberately worse than the number you want.</h2>
-      <div class="grid grid-2" style="margin-top:36px">
-        <div class="cell">
-          <p style="color:var(--text-2)">
-            Most replay tools settle a trade at the exact level you typed. Real fills are not
-            like that, and a practice loop that pays you more than a broker would is training
-            you to expect money that will not arrive. Every exit here is charged:
-          </p>
-          <pre style="margin-top:16px"><code>spread  1.0 pip  inside a killzone
-        2.5 pips outside one
-stop    + 0.5 pip additional slippage
-tie     stop books first</code></pre>
+  <section class="blk band" id="method">
+    <div class="pour" aria-hidden="true"></div>
+    <img class="plate" src="assets/img/plates/05-the-pour-1600.webp" srcset="assets/img/plates/05-the-pour-800.webp 800w, assets/img/plates/05-the-pour-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
+    <div class="drips" id="drips" aria-hidden="true"></div>
+    <div class="wrap sec">
+      <div><p class="eyebrow">Methodology</p><h2>The number you get is deliberately worse than the number you want.</h2></div>
+      <div class="body">
+        <p>
+          Most replay tools settle a trade at the exact level you typed. Real fills are not
+          like that, and a practice loop that pays you more than a broker would is training
+          you to expect money that will not arrive. Every exit here is charged:
+        </p>
+        <dl class="costs">
+          <div><dt>spread</dt><dd>1.0 pip inside a killzone, 2.5 pips outside one</dd></div>
+          <div><dt>stop</dt><dd>+ 0.5 pip additional slippage</dd></div>
+          <div><dt>tie</dt><dd>stop books first</dd></div>
+        </dl>
+        <div class="side">
+          <div>
+            <h3>Why the tie rule matters</h3>
+            <p>When a single bar trades through both your stop and your target, the
+               bar alone cannot say which came first. Assuming the target is how backtests
+               manufacture edges that evaporate live. This one always assumes the stop.</p>
+          </div>
+          <div>
+            <h3>Same model as the research engine</h3>
+            <p>These are the cost assumptions from the private backtester this tool was built
+               alongside, ported to the browser unchanged — so a result here means the same thing
+               a result there does.</p>
+          </div>
         </div>
-        <div class="cell">
-          <h3>Why the tie rule matters</h3>
-          <p style="margin-bottom:14px">
-            When a single bar trades through both your stop and your target, the
-            bar alone cannot say which came first. Assuming the target is how backtests
-            manufacture edges that evaporate live. This one always assumes the stop.
-          </p>
-          <h3>Same model as the research engine</h3>
-          <p>
-            These are the cost assumptions from the private backtester this tool was built
-            alongside, ported to the browser unchanged — so a result here means the same thing
-            a result there does.
-          </p>
-        </div>
+        <p class="fine">Read the full treatment in <a href="docs/#pricing">the documentation</a>.</p>
       </div>
-      <p class="fine" style="margin-top:22px">
-        Read the full treatment in <a href="docs/#pricing">the documentation</a>.
-      </p>
     </div>
   </section>
 
-  <hr class="rule" />
+  <div class="wrap">
+    <section class="blk sec faq-sec" id="faq">
+      <div><p class="eyebrow">Questions</p><h2>Frequently asked</h2></div>
+      <div class="faq">
+        <details open>
+          <summary>Is it really free?</summary>
+          <p>Yes, and there is no account to create. The tool is static files and a folder of
+             historical bars; there is no server cost to recover and nothing is sold.</p>
+        </details>
+        <details>
+          <summary>Where does the data come from?</summary>
+          <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute
+             candles. New sessions replay on those bars; sessions from earlier versions use the
+             five-minute bars aggregated from them. Provenance, gaps and the exact build steps
+             are documented in <a href="docs/#data">the data section of the docs</a>.</p>
+        </details>
+        <details>
+          <summary>Do I need to know Smart Money Concepts to use it?</summary>
+          <p>No. The killzone shading and fair-value-gap tool reflect how the author trades, but
+             the replay itself is method-agnostic — it is a chart that will not show you the
+             future, which is useful whatever you trade.</p>
+        </details>
+        <details>
+          <summary>Why is my logged result worse than what the chart showed?</summary>
+          <p>Because the logged result includes costs. The live readout during replay is the raw
+             level-to-level figure; logging reprices it with spread and stop slippage applied.
+             The difference is typically five to ten percent of one R.</p>
+        </details>
+        <details>
+          <summary>Can I lose my journal?</summary>
+          <p>It lives in your browser's local storage, so clearing site data or using private
+             browsing will remove it. Export the journal to CSV, or a whole session to a file,
+             if you want to keep it.</p>
+        </details>
+        <details>
+          <summary>Is this trading advice, or a broker?</summary>
+          <p>Neither. It is an educational practice tool. No orders are placed anywhere, no money
+             is involved, and nothing here is a recommendation. See the
+             <a href="disclaimer/">risk disclaimer</a>.</p>
+        </details>
+      </div>
+    </section>
+  </div>
 
-  <section>
-    <div class="wrap-narrow">
-      <p class="eyebrow">Questions</p>
-      <h2 style="margin-bottom:26px">Frequently asked</h2>
-
-      <details class="faq">
-        <summary>Is it really free?</summary>
-        <p>Yes, and there is no account to create. The tool is static files and a folder of
-           historical bars; there is no server cost to recover and nothing is sold.</p>
-      </details>
-      <details class="faq">
-        <summary>Where does the data come from?</summary>
-        <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute
-           candles. New sessions replay on those bars; sessions from earlier versions use the
-           five-minute bars aggregated from them. Provenance, gaps and the exact build steps
-           are documented in <a href="docs/#data">the data section of the docs</a>.</p>
-      </details>
-      <details class="faq">
-        <summary>Do I need to know Smart Money Concepts to use it?</summary>
-        <p>No. The killzone shading and fair-value-gap tool reflect how the author trades, but
-           the replay itself is method-agnostic — it is a chart that will not show you the
-           future, which is useful whatever you trade.</p>
-      </details>
-      <details class="faq">
-        <summary>Why is my logged result worse than what the chart showed?</summary>
-        <p>Because the logged result includes costs. The live readout during replay is the raw
-           level-to-level figure; logging reprices it with spread and stop slippage applied.
-           The difference is typically five to ten percent of one R.</p>
-      </details>
-      <details class="faq">
-        <summary>Can I lose my journal?</summary>
-        <p>It lives in your browser's local storage, so clearing site data or using private
-           browsing will remove it. Export the journal to CSV, or a whole session to a file,
-           if you want to keep it.</p>
-      </details>
-      <details class="faq">
-        <summary>Is this trading advice, or a broker?</summary>
-        <p>Neither. It is an educational practice tool. No orders are placed anywhere, no money
-           is involved, and nothing here is a recommendation. See the
-           <a href="disclaimer/">risk disclaimer</a>.</p>
-      </details>
-    </div>
-  </section>
-
-  <section class="band">
-    <div class="wrap-narrow">
-      <h2>Open a chart that doesn't know the answer.</h2>
-      <p class="lede">Six instruments, nearly seven years, and no way to peek.</p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="app/">Start replaying →</a>
+  <section class="blk torch" id="torch">
+    <img class="plate" src="assets/img/plates/06-torch-1600.webp" srcset="assets/img/plates/06-torch-800.webp 800w, assets/img/plates/06-torch-1600.webp 1600w" sizes="100vw" width="1600" height="900" alt="" loading="lazy" decoding="async" />
+    <div class="torch-art" aria-hidden="true"><svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" id="torchSvg"></svg></div>
+    <span class="hint" aria-hidden="true">move the light</span>
+    <div class="wrap">
+      <div>
+        <h2>Open a chart that doesn't know the answer.</h2>
+        <p>Six instruments, nearly seven years, and no way to peek.</p>
+      </div>
+      <div class="cta">
+        <a class="btn solid" href="app/">Start replaying →</a>
         <a class="btn" href="docs/">Read the docs</a>
       </div>
     </div>
@@ -313,13 +357,14 @@ tie     stop books first</code></pre>
 
 </main>
 
+<div class="foot-top" id="footTop" aria-hidden="true"></div>
 <footer class="foot">
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="brand" href="./">SMC&nbsp;Replay</a>
+        <a class="brand" href="./"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay</a>
         <p>An independent research project building honest practice tools for discretionary
-           FX traders. Educational use only.</p>
+           FX traders. Educational use only. Built by <span class="win">win</span>fromloss.</p>
       </div>
       <div>
         <h4>Product</h4>
@@ -356,6 +401,6 @@ tie     stop books first</code></pre>
   </div>
 </footer>
 
-<script src="assets/js/hero.js"></script>
+<script src="assets/js/landing.js"></script>
 </body>
 </html>
