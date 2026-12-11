@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Questions — SMC Replay</title>
+<meta name="description" content="Six short answers about SMC Replay: cost, data, method, results, the journal and what the tool is not." />
+<link rel="canonical" href="https://smcreplay.app/questions/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+<link rel="stylesheet" href="../assets/css/fonts.css" />
+<link rel="stylesheet" href="../assets/css/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+  <div class="masthead-in">
+    <a class="brand" href="../"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="../docs/">Docs</a>
+      <a href="../blog/">Notes</a>
+      <a href="../about/">About</a>
+      <a href="../contact/">Contact</a>
+    </nav>
+    <a class="btn solid sm" href="../app/">Open the replay</a>
+  </div>
+</header>
+
+<main id="main">
+  <div class="pagehead">
+    <div class="wrap-narrow">
+      <p class="eyebrow">Questions</p>
+      <h1>Six short answers.</h1>
+      <p class="lede">What people ask before they open the replay.</p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap-narrow">
+      <div class="prose">
+        <h2>Is it really free?</h2>
+        <p>Yes, and there is no account to create. The tool is static files and a folder of historical
+        bars; there is no server cost to recover and nothing is sold.</p>
+        
+        <h2>Where does the data come from?</h2>
+        <p>Dukascopy Bank SA's publicly available historical feed, downloaded as one-minute candles. New
+        sessions replay on those bars; sessions from earlier versions use the five-minute bars aggregated
+        from them. Provenance, gaps and the exact build steps are documented in
+        <a href="../docs/#data">the data section of the docs</a>.</p>
+        
+        <h2>Do I need to know Smart Money Concepts to use it?</h2>
+        <p>No. The killzone shading and fair-value-gap tool reflect how the author trades, but the replay
+        itself is method-agnostic: it is a chart that will not show you the future, which is useful
+        whatever you trade.</p>
+        
+        <h2>Why is my logged result worse than what the chart showed?</h2>
+        <p>Because the logged result includes costs. The live readout during replay is the raw
+        level-to-level figure; logging reprices it with spread and stop slippage applied. The difference
+        is typically five to ten percent of one R. The rules are in
+        <a href="../docs/#pricing">how fills are priced</a>.</p>
+        
+        <h2>Can I lose my journal?</h2>
+        <p>It lives in your browser's local storage, so clearing site data or using private browsing will
+        remove it. Export the journal to CSV, or a whole session to a file, if you want to keep it.</p>
+        
+        <h2>Is this trading advice, or a broker?</h2>
+        <p>Neither. It is an educational practice tool. No orders are placed anywhere, no money is
+        involved, and nothing here is a recommendation. See the
+        <a href="../disclaimer/">risk disclaimer</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <a class="brand" href="../"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay</a>
+        <p>An independent research project building honest practice tools for discretionary
+           FX traders. Educational use only. Built by <span class="win">win</span>fromloss.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <ul>
+          <li><a href="../app/">Replay workspace</a></li>
+          <li><a href="../docs/">Documentation</a></li>
+          <li><a href="../changelog/">Changelog</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../about/">About</a></li>
+          <li><a href="../blog/">Research notes</a></li>
+          <li><a href="../questions/">Questions</a></li>
+          <li><a href="../contact/">Contact</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="../terms/">Terms of use</a></li>
+          <li><a href="../privacy/">Privacy</a></li>
+          <li><a href="../disclaimer/">Risk disclaimer</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal">
+      <span>© 2026 SMC Replay</span>
+      <span>Historical data: Dukascopy Bank SA public feed</span>
+      <span>Charting: <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a> (Apache-2.0)</span>
+      <span class="spacer"></span>
+      <span>Not financial advice. Trading carries risk of loss.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
