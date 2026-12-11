@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Changelog — SMC Replay</title>
 <meta name="description" content="Release history for SMC Replay." />
 <link rel="canonical" href="https://smcreplay.app/changelog/" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
 <link rel="stylesheet" href="../assets/css/fonts.css" />
 <link rel="stylesheet" href="../assets/css/site.css" />
 </head>
@@ -15,14 +18,14 @@
 
 <header class="masthead">
   <div class="masthead-in">
-    <a class="brand" href="../">SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
+    <a class="brand" href="../"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay <span class="brand-mark">beta</span></a>
     <nav class="nav" aria-label="Primary">
-      <a href="../app/">Replay</a>
       <a href="../docs/">Docs</a>
       <a href="../blog/">Notes</a>
       <a href="../about/">About</a>
       <a href="../contact/">Contact</a>
     </nav>
+    <a class="btn solid sm" href="../app/">Open the replay</a>
   </div>
 </header>
 
@@ -38,6 +41,24 @@
   <section>
     <div class="wrap-narrow">
       <div class="prose">
+        <h2>0.10.0 — 11 December 2026</h2>
+        <p>A new face for the site: a new mark, a new landing page, and the same look on every document
+        page. The replay workspace itself is unchanged.</p>
+        <h3>Changed</h3>
+        <ul>
+          <li><strong>The mark.</strong> The three candles are gone. The mark is a black L, down and across, with a turquoise stroke that turns up out of its foot and ends in an arrow above where the L began: take the loss, bring back the win. It is the tab icon of every page, the replay workspace included, and it sits beside the name in the header and the footer.</li>
+          <li><strong>The landing page</strong> is rebuilt on white paper with one black and one turquoise. The mark is sprayed onto a concrete wall as the page opens (click it to paint it again), the figures are stamped on as they count up, and a new block, <em>Win from loss</em>, shows twelve example trades as a ladder of R: seven losses of 1R and five wins of 1.9R finish at +2.5R. The text of the other blocks is the same as before.</li>
+          <li><strong>The chart on the landing page</strong> is now a poster in <em>How it works</em>. It replays forty-six real five-minute EURUSD bars from 10 March 2025 one at a time: a low, a lower low, then the break back up.</li>
+          <li><strong>Document pages</strong> (documentation, changelog, notes, about, contact and the legal pages) use the same paper, type and rules. Links are black with a turquoise underline.</li>
+          <li><strong>Light by default, dark with your system.</strong> The site used to be dark only. It now follows the colour scheme your device asks for.</li>
+          <li><strong>The header</strong> ends in one button, <em>Open the replay</em>, in place of the <em>Replay</em> link.</li>
+        </ul>
+        <h3>Notes</h3>
+        <ul>
+          <li>The six pictures of walls and paint under the landing page are generated images, not photographs of a place. They are decoration: every word, number and chart on the page is drawn by the page itself.</li>
+          <li>Nothing is fetched from another site. The two new typefaces, Instrument Sans and Big Shoulders Stencil, and the pictures are served from this domain like everything else.</li>
+          <li>With reduced motion set on your device, every block appears finished and nothing animates.</li>
+        </ul>
         <h2>0.9.2 — 10 December 2026</h2>
         <p>Term levels are marks at the swing, not lines across the chart.</p>
         <h3>Changed</h3>
@@ -354,9 +375,9 @@
   <div class="wrap">
     <div class="foot-grid">
       <div class="foot-brand">
-        <a class="brand" href="../">SMC&nbsp;Replay</a>
+        <a class="brand" href="../"><svg class="mk" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path class="w" d="M15 24h7.5V10" fill="none" stroke-width="5"/><path class="wf" d="M22.5 2.5l-6 8.5h12z"/><path class="l" d="M7 10v14h8" fill="none" stroke-width="5"/></svg>SMC&nbsp;Replay</a>
         <p>An independent research project building honest practice tools for discretionary
-           FX traders. Educational use only.</p>
+           FX traders. Educational use only. Built by <span class="win">win</span>fromloss.</p>
       </div>
       <div>
         <h4>Product</h4>
