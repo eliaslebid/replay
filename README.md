@@ -51,6 +51,8 @@ against you.
 
 ```
 index.html            landing page          (hand-written)
+src/landing/          the landing's walk into depth (three.js scene, generated score);
+                      bundled into assets/js/depth.js by `npm run build`
 app/                  the replay workspace  (hand-written)
 app/sessions/         sessions page: create, export, import, strategies
 app/analytics/        analytics page over every journal in the browser
@@ -71,6 +73,12 @@ data/<SYM>/m1/<YYYY-MM>.json   the same months at M1
 ## Editing
 
 The landing page and the app are plain HTML — edit them directly.
+
+The landing's words all live in `index.html`. With WebGL 2 and motion allowed,
+`assets/js/landing.js` loads `assets/js/depth.js`, which stands the six rooms up
+as a walk into depth; otherwise the same markup is a plain column (`?plain`
+forces it). After editing `src/landing/`, run `npm run build` and commit the
+bundle: an e2e test fails if `depth.js` is not what the source builds.
 
 Every other page (about, docs, changelog, contact, the legal pages and the
 research notes) is generated from a single template so that the header, footer

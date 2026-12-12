@@ -2,10 +2,13 @@
   "name": "smc-replay",
   "private": true,
   "scripts": {
+    "build": "esbuild src/landing/main.js --bundle --minify --format=iife --target=es2020 --legal-comments=none --outfile=assets/js/depth.js --log-level=warning",
     "test": "node --test tests/*.test.js",
     "e2e": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.49.1"
+    "@playwright/test": "1.49.1",
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
   }
 }
