@@ -11,7 +11,7 @@ them — spread paid on entry and exit, stops slipped, ambiguous bars resolved
 against you.
 
 - **6 instruments** — EURUSD, GBPUSD, AUDUSD, USDCAD, USDJPY, XAUUSD
-- **15,387,657 M1 bars and 3,092,119 M5 bars**, 1 Jan 2020 → 14 Dec 2026, Dukascopy
+- **15,388,017 M1 bars and 3,092,191 M5 bars**, 1 Jan 2020 → 14 Dec 2026, Dukascopy
   bid prices; every M1 month folds exactly into its M5 month
 - **A 1-minute clock** for new sessions (fills resolve on M1 bars); sessions and
   links from earlier versions stay on M5, and `clk=m5` forces M5
