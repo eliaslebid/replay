@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-24",
+ "generated": "2026-12-25",
  "base_timeframe": 300,
  "source": "Dukascopy Bank SA public historical feed",
  "timeframes": [
@@ -99,7 +99,7 @@
    "klass": "major",
    "symbol": "EURUSD",
    "digits": 5,
-   "bars": 522442,
+   "bars": 522454,
    "start": "2020-01-01",
    "end": "2026-12-24",
    "months": [
@@ -190,7 +190,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2598778,
+   "m1_bars": 2598838,
    "m1_end": "2026-12"
   },
   {
@@ -201,7 +201,7 @@
    "klass": "major",
    "symbol": "GBPUSD",
    "digits": 5,
-   "bars": 522324,
+   "bars": 522336,
    "start": "2020-01-01",
    "end": "2026-12-24",
    "months": [
@@ -292,7 +292,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2599455,
+   "m1_bars": 2599515,
    "m1_end": "2026-12"
   },
   {
@@ -303,7 +303,7 @@
    "klass": "major",
    "symbol": "AUDUSD",
    "digits": 5,
-   "bars": 522344,
+   "bars": 522356,
    "start": "2020-01-01",
    "end": "2026-12-24",
    "months": [
@@ -394,7 +394,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2594553,
+   "m1_bars": 2594613,
    "m1_end": "2026-12"
   },
   {
@@ -405,7 +405,7 @@
    "klass": "major",
    "symbol": "USDCAD",
    "digits": 5,
-   "bars": 522227,
+   "bars": 522239,
    "start": "2020-01-01",
    "end": "2026-12-24",
    "months": [
@@ -496,7 +496,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2594157,
+   "m1_bars": 2594217,
    "m1_end": "2026-12"
   },
   {
@@ -507,7 +507,7 @@
    "klass": "major",
    "symbol": "USDJPY",
    "digits": 3,
-   "bars": 522453,
+   "bars": 522465,
    "start": "2020-01-01",
    "end": "2026-12-24",
    "months": [
@@ -598,7 +598,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2599566,
+   "m1_bars": 2599625,
    "m1_end": "2026-12"
   },
   {
@@ -706,10 +706,10 @@
  ],
  "totals": {
   "instruments": 6,
-  "bars": 3107256,
+  "bars": 3107316,
   "start": "2020-01-01",
   "end": "2026-12-24",
-  "m1_bars": 15463201
+  "m1_bars": 15463500
  },
  "reference": [
   {
