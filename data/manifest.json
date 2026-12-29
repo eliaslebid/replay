@@ -99,7 +99,7 @@
    "klass": "major",
    "symbol": "EURUSD",
    "digits": 5,
-   "bars": 523026,
+   "bars": 523038,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -190,7 +190,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2601563,
+   "m1_bars": 2601623,
    "m1_end": "2026-12"
   },
   {
@@ -201,7 +201,7 @@
    "klass": "major",
    "symbol": "GBPUSD",
    "digits": 5,
-   "bars": 522910,
+   "bars": 522922,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -292,7 +292,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2602227,
+   "m1_bars": 2602287,
    "m1_end": "2026-12"
   },
   {
@@ -303,7 +303,7 @@
    "klass": "major",
    "symbol": "AUDUSD",
    "digits": 5,
-   "bars": 522902,
+   "bars": 522914,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -394,7 +394,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2597178,
+   "m1_bars": 2597238,
    "m1_end": "2026-12"
   },
   {
@@ -405,7 +405,7 @@
    "klass": "major",
    "symbol": "USDCAD",
    "digits": 5,
-   "bars": 522787,
+   "bars": 522799,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -496,7 +496,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2596827,
+   "m1_bars": 2596887,
    "m1_end": "2026-12"
   },
   {
@@ -507,7 +507,7 @@
    "klass": "major",
    "symbol": "USDJPY",
    "digits": 3,
-   "bars": 523039,
+   "bars": 523051,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -598,7 +598,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2602351,
+   "m1_bars": 2602411,
    "m1_end": "2026-12"
   },
   {
@@ -609,7 +609,7 @@
    "klass": "metal",
    "symbol": "XAUUSD",
    "digits": 3,
-   "bars": 495910,
+   "bars": 495922,
    "start": "2020-01-01",
    "end": "2026-12-29",
    "months": [
@@ -700,16 +700,16 @@
    ],
    "m1": true,
    "m1_start": "2020-01-01",
-   "m1_bars": 2478912,
+   "m1_bars": 2478972,
    "m1_end": "2026-12"
   }
  ],
  "totals": {
   "instruments": 6,
-  "bars": 3110574,
+  "bars": 3110646,
   "start": "2020-01-01",
   "end": "2026-12-29",
-  "m1_bars": 15479058
+  "m1_bars": 15479418
  },
  "reference": [
   {
@@ -718,7 +718,7 @@
    "klass": "index",
    "symbol": "DXY",
    "digits": 3,
-   "bars": 451473,
+   "bars": 451485,
    "start": "2020-01-02",
    "end": "2026-12-29",
    "months": [
@@ -841,7 +841,7 @@
    ],
    "m1": true,
    "m1_start": "2020-01-02",
-   "m1_bars": 2186749,
+   "m1_bars": 2186809,
    "m1_end": "2026-12"
   }
  ]
